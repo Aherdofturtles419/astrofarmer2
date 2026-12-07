@@ -10,6 +10,7 @@ This folder is the plan for the game. The code's how-to lives in the root `READM
 | `glossary.md` | The exact meaning of every game term. Every doc uses these words this way. |
 | `systems-map.md` | One diagram of how the systems connect, built from each doc's Consumes / Produces table. |
 | `roadmap.md` | Milestones as playable slices. |
+| `milestones/` | One file per milestone: what the player can do, and the checklist of questions to answer before building it. |
 | `open-questions.md` | One list of unresolved questions, each linked to the doc it blocks. |
 | `foundations/` | Time, scale, saving, platform. Decide these first; every system depends on them. |
 | `systems/` | One file per game system, all using the template below. |

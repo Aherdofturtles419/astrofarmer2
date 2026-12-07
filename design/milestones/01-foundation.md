@@ -1,0 +1,136 @@
+# Milestone 1: Foundation (creative mode)
+
+**Status:** specifying
+
+## What the player can do
+
+The player spawns as an astronaut on Earth, next to the launch site. Earth orbits the Sun and the Moon orbits Earth, all in real time. In **creative mode** every part is unlocked and free: the player designs a rocket, launches it, flies to orbit or the Moon, lands, gets out and walks around. Vessels left behind stay where they are (or keep orbiting) while the player does something else, or while the game is closed.
+
+This is the base every later system builds on. It has no resources, costs, machines, ecosystem or autopilot.
+
+## How to use this list
+
+Each item is a question that must be answered before this milestone can be built. Each one names the doc the answer goes in. Tick it when the answer is written there; a choice that is hard to undo also gets a decision record. Work through the sections roughly in order: later ones depend on earlier ones.
+
+**Already answered by the prototype** (still to be written into the docs): fixed 120 Hz physics step, inverse-square gravity, orbits on rails above the air, the predicted path with Ap/Pe markers, simple air drag, crash speeds, Earth's terrain, plants and weather, the hand-drawn launch site.
+
+---
+
+## 1. Scale and units → `foundations/scale-and-units.md`
+
+- [ ] **Earth:** radius, surface gravity, atmosphere height. The prototype uses 2,200 m, 7 m/s² and 380 m, which gives a 2.5-minute low orbit; the handoff estimated 15–20 minutes. Which is right?
+- [ ] **Moon:** radius, surface gravity, distance from Earth, orbital period. How long a trip to the Moon takes.
+- [ ] **Sun:** its gravity (μ), Earth's distance from it, Earth's year. Must fit the 6-hour Mars trip ([0004](../decisions/0004-mars-trip-six-hours.md)) even though Mars isn't in this milestone.
+- [ ] **Spheres of influence:** how far Earth's and the Moon's gravity "win". Usually computed from the masses and distances.
+- [ ] **Does Earth spin?** If yes: day length, day and night, and the launch site moving under the sky. Spinning also gives rockets free sideways speed at launch and makes "landed" vessels move with the ground. If no: no day/night, simpler. (Decision record.)
+- [ ] **Does the Moon spin?** Tidally locked (same face toward Earth), or not.
+- [ ] **The cheated scale:** how big the astronaut, rocket parts, buildings and trees are against the planet. The astronaut is new: how tall compared to the 105 m prototype rocket?
+
+## 2. Time and simulation → `foundations/time-and-simulation.md`
+
+- [ ] **The universe clock:** what time 0 is (the epoch), and where "now" comes from in this milestone: the phone's clock, or the server's ([0007](../decisions/0007-server-stores-saves-phone-simulates.md)).
+- [ ] **Coordinates:** the nesting (system → body → local), what each level's position is measured from, and drawing relative to the camera so numbers stay precise far from the Sun.
+- [ ] **Bodies on rails:** the Sun is fixed, Earth and Moon follow fixed orbits computed from the clock. Circular or elliptical?
+- [ ] **Patched conics:** how a vessel switches between the Sun's, Earth's and Moon's spheres of influence, and how the predicted path is drawn across a switch (for example, "Moon encounter in 2 h 10 m").
+- [ ] **Vessel states:** list every state a vessel can be in (on the ground, flying under power, coasting on rails, in the air, destroyed) and how each one moves when the player isn't watching it.
+- [ ] **Many vessels at once:** only the vessel being flown is simulated step by step; the rest are on rails or landed. What happens when the player switches away from a vessel that is in the air or under power?
+- [ ] **Closing the game mid-flight:** what happens to a vessel that is under power or in the air when the game closes. Pillar 6 says it must not just crash. Freeze it? Treat it as landed or on rails? Refuse to close?
+- [ ] **Catch-up:** in this milestone everything is on rails or landed, so catch-up is exact. Define the catch-up step anyway, as the hook later systems plug into.
+
+## 3. Saving → `foundations/persistence.md`
+
+- [ ] **What is saved:** the universe seed and epoch, the astronaut (where they are, and whether they are inside a vessel), every vessel (its parts, and its orbit or landed position), saved rocket designs, and the game mode.
+- [ ] **What is not saved:** anything rebuilt from the seed (terrain, plants, clouds).
+- [ ] **Where saves live in this milestone:** on the phone only for now, or on the server from the start? (Asks: is the server part of milestone 1?)
+- [ ] **When it saves:** on a timer, on leaving the game, on key events.
+- [ ] **Save versions:** each save carries a format version so older saves can be upgraded later.
+
+## 4. Platform → `foundations/platform.md`
+
+- [ ] **Is the server in milestone 1,** or does it come later, with saves on the phone for now?
+- [ ] **Devices:** phone portrait only, with desktop for development? Keyboard controls are kept for testing.
+- [ ] **Performance budget:** the target frame rate on the S23, and the time a catch-up may take.
+
+## 5. Glossary → `glossary.md`
+
+- [ ] Define at least: body, star, planet, moon, vessel, part, rocket design, astronaut, EVA, stage, sphere of influence, on rails, active vessel, launch site, landed, creative mode, epoch.
+
+## 6. The home star system → `systems/star-systems.md`
+
+- [ ] **Hand-made or generated?** The home system (Sun, Earth, Moon) fixed by hand like the launch site, or generated from the seed? (Decision record.) Later systems are generated either way; decide how the home system's data fits that format.
+- [ ] **What the Sun looks like** in the sky, and whether it lights planets from one side (day and night sides).
+- [ ] **The Moon in Earth's sky,** drawn where it really is in its orbit, as in the concept art.
+
+## 7. The Moon's surface → `systems/planets-and-terrain.md`
+
+- [ ] **Moon terrain:** crater style, colours, the crust cross-section, and its seed. No air, plants or weather.
+- [ ] **How bodies are described in data,** so Earth and the Moon are two entries of one format (radius, gravity, atmosphere or none, colours, terrain settings).
+- [ ] **Is there a landing site on the Moon,** or any flat place to land?
+
+## 8. Flight → `systems/orbits-and-flight.md`
+
+- [ ] **Fuel:** do rockets use fuel in creative mode? (Recommended: yes, so fuel and Δv matter, with an optional "infinite fuel" setting.) Thrust and fuel use per engine (the rocket equation).
+- [ ] **Staging:** firing stages in order, decouplers, and what happens to dropped stages (they become separate vessels, or debris that is deleted).
+- [ ] **Rigid vessels:** each vessel is one rigid body, no wobbly joints. (Decision record.) Centre of mass and turning from the parts.
+- [ ] **Steering:** where turning force comes from (reaction wheels, fins in the air, engines that swivel), and whether the SAS "hold this direction" from the prototype stays free.
+- [ ] **Off-centre designs:** what happens when engines are not balanced around the centre of mass.
+- [ ] **Breaking:** does the whole vessel explode on a hard hit (prototype), or do single parts break off?
+- [ ] **Landing on Earth:** parachutes, or powered landing only?
+- [ ] **Planning burns:** are maneuver nodes (planned burns shown on the map) in this milestone, or only the live predicted path? Getting to the Moon without them is hard.
+- [ ] **Docking:** in or out of this milestone. (Recommended: out.)
+
+## 9. Rocket parts → `systems/rocket-parts.md`, numbers in `data/parts.csv`
+
+- [ ] **How parts attach in 2D:** stacked top to bottom only, or also on the sides (radial)? Mirror symmetry for side parts? (Decision record; it shapes the whole editor.)
+- [ ] **The minimum part list.** A suggested start: capsule, 2–3 fuel tank sizes, a launch engine, a vacuum engine, decoupler, nose cone, fins, landing legs, parachute, reaction wheel.
+- [ ] **Each part's numbers:** size, mass empty and full, attach points, thrust, fuel use, crash speed. These go in `data/parts.csv`.
+- [ ] **How parts are drawn:** in code, in the prototype rocket's style, so any stack looks like it belongs.
+- [ ] **Crew:** which parts can hold the astronaut, and whether a vessel without one can be flown.
+
+## 10. Building rockets → `systems/vehicle-assembly.md`
+
+- [ ] **Where building happens:** the astronaut walks into the VAB, or an editor screen opens from anywhere?
+- [ ] **The editor on a phone:** how parts are picked, placed, moved and removed with thumbs, on a 360 px wide screen.
+- [ ] **Readouts:** Δv per stage, thrust-to-weight ratio, total mass.
+- [ ] **Staging editor:** how the player orders stages.
+- [ ] **Designs:** save, name, load and copy rocket designs.
+- [ ] **Rollout:** how a design gets to the pad, whether only one vessel can sit on the pad, and how vessels are removed (recover or delete).
+
+## 11. The astronaut → `systems/astronaut.md`
+
+- [ ] **Spawn:** where on Earth they appear (next to the VAB?), and where they respawn.
+- [ ] **Walking on a round planet:** speed, jumping, slopes, what they can't walk through (buildings, water).
+- [ ] **Low gravity:** walking and jumping on the Moon.
+- [ ] **Getting in and out of vessels:** walk up to the capsule, enter, exit. Climbing a ladder or using the tower's swing arm, or simply teleporting in?
+- [ ] **EVA in space:** can they leave a vessel in orbit? If yes, a jetpack and its limits.
+- [ ] **Danger:** can the astronaut die (falling, explosions, drifting away)? In creative mode, do they just respawn?
+- [ ] **Look:** how the astronaut is drawn, in the art style of the rocket and launch site.
+
+## 12. Screens and controls → `systems/ui-mobile.md`
+
+- [ ] **The screens:** walking on the surface, flying, the map (now covering the Sun, Earth and Moon), the rocket editor, and a vessel list for switching between vessels.
+- [ ] **Getting between them:** which buttons lead where.
+- [ ] **Controls per screen:** walking controls (move, jump, enter), flight controls (prototype's, plus staging), map controls (zoom from the surface to the whole system).
+- [ ] **The camera:** zooming from a 2 m astronaut to the whole Earth–Moon system, and following the right thing.
+
+## 13. Creative mode → `systems/progression.md`
+
+- [ ] **What creative mode means exactly:** every part unlocked, no costs, fuel as settled in section 8, the astronaut can't die or respawns at once.
+- [ ] **Is the mode stored in the save,** so later modes (survival) can share the same code?
+- [ ] Note in the doc: creative mode deliberately skips pillar 4 ("Do it by hand first"); that pillar applies to the later survival mode.
+
+---
+
+## Out of this milestone
+
+Resources and deposits, production, logistics, construction (beyond the fixed launch site), the economy, the ecosystem, the autopilot, notifications, other planets and stars, galaxy generation, research and unlocks, docking (unless section 8 adds it), and multiplayer.
+
+Their docs stay at **idea**. Each answer above should still leave room for them, for example by giving parts a cost field that creative mode ignores.
+
+## Decision records this milestone will probably need
+
+- Earth spins, or doesn't.
+- The home system is hand-made, or generated.
+- Vessels are single rigid bodies.
+- Parts attach top to bottom only, or also on the sides.
+- Whether the server is part of milestone 1.
