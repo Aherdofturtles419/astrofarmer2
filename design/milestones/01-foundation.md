@@ -20,7 +20,8 @@ Each item is a question that must be answered before this milestone can be built
 
 - [x] **Earth:** radius, surface gravity, atmosphere height. The prototype uses 2,200 m, 7 m/s² and 380 m, which gives a 2.5-minute low orbit; the handoff estimated 15–20 minutes. Which is right?
   → **Answered 2026-12-07:** about a 1-minute climb to orbit: radius 30 km, gravity 7 m/s², atmosphere 3 km (~8 min low orbit). In `data/bodies.csv`.
-- [ ] **Moon:** radius, surface gravity, distance from Earth, orbital period. How long a trip to the Moon takes.
+- [x] **Moon:** radius, surface gravity, distance from Earth, orbital period. How long a trip to the Moon takes.
+  → **Answered 2026-12-07:** real size and gravity ratios (8.2 km, 1.16 m/s²), a 30-minute trip from low orbit, so 222 km from Earth with a ~2.3 h orbit. In `data/bodies.csv`.
 - [ ] **Sun:** its gravity (μ), Earth's distance from it, Earth's year. Must fit the 6-hour Mars trip ([0004](../decisions/0004-mars-trip-six-hours.md)) even though Mars isn't in this milestone.
 - [ ] **Spheres of influence:** how far Earth's and the Moon's gravity "win". Usually computed from the masses and distances.
 - [ ] **Does Earth spin?** If yes: day length, day and night, and the launch site moving under the sky. Spinning also gives rockets free sideways speed at launch and makes "landed" vessels move with the ground. If no: no day/night, simpler. (Decision record.)

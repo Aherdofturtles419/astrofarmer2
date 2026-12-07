@@ -1,2 +1,3 @@
 id,name,parent,radius_m,surface_gravity_ms2,atmosphere_height_m,notes
 earth,Earth,sun,30000,7,3000,"Sized for a ~1 minute climb to low orbit (milestone 1, Q1). Derived: mu = 6.3e9 m^3/s^2, surface orbital speed ~458 m/s, low orbit just above the air ~8 min, delta-v to orbit ~600 m/s (estimate, check in the sim)."
+moon,Moon,earth,8181,1.156,0,"Radius and gravity at the real Moon/Earth ratios (27.3% and 16.5%), which also keeps the real 1/81 mass ratio. Orbit: circular, 221,800 m from Earth's centre (about 7.4 Earth radii), chosen so a minimum-energy trip from low Earth orbit (33 km) takes 30 min. Derived: Moon goes round Earth in ~2.3 h, sphere of influence ~38 km, low Moon orbit ~10 min at ~97 m/s, ~4.9 degrees wide in Earth's sky."

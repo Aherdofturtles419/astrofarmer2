@@ -41,6 +41,15 @@ The size is set by how the climb to orbit feels: **launch to low orbit should ta
 Earlier values: the prototype used 2.2 km, 7 m/s² and 380 m (a ~12 s climb and a 2.5 min orbit). The handoff estimated 15–20 minute orbits, which would mean a ~150–200 km planet and a ~2.5 minute climb. 0004 doesn't depend on either one.
 
 Making rockets punchier (higher thrust-to-weight) shortens the climb without changing the planet; that is tuned in rocket parts, not here.
+
+### The Moon
+Numbers: [`../data/bodies.csv`](../data/bodies.csv), row `moon`.
+
+- **Size:** the real Moon's ratios to Earth: radius 27.3% (8.2 km) and surface gravity 16.5% (about 1.16 m/s²). This also keeps the real mass ratio of about 1/81.
+- **Distance:** set by trip time. **A minimum-energy trip from low Earth orbit to the Moon takes about 30 minutes.** That puts the Moon about 222 km from Earth's centre, about 7.4 Earth radii. The real Moon is at 60 Earth radii, but at that distance the trip would take about 10 hours, longer than the 6-hour Mars trip ([0004](../decisions/0004-mars-trip-six-hours.md)).
+- **What follows:** the Moon goes round Earth in about 2.3 hours, so it visibly moves across the sky during a session. In Earth's sky it is about 4.9° wide, roughly ten times the real Moon, which suits the concept art. Its sphere of influence reaches about 38 km from its centre.
+- **Low Moon orbit:** about 10 minutes at about 97 m/s. Climbing to it takes about 1.5 minutes at a thrust-to-weight ratio of 2, using the same estimate as Earth.
+- Faster trips are possible by spending more Δv; 30 minutes is the cheap route.
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
 
 ## Mobile UI
