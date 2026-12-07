@@ -18,7 +18,8 @@ Each item is a question that must be answered before this milestone can be built
 
 ## 1. Scale and units → `foundations/scale-and-units.md`
 
-- [ ] **Earth:** radius, surface gravity, atmosphere height. The prototype uses 2,200 m, 7 m/s² and 380 m, which gives a 2.5-minute low orbit; the handoff estimated 15–20 minutes. Which is right?
+- [x] **Earth:** radius, surface gravity, atmosphere height. The prototype uses 2,200 m, 7 m/s² and 380 m, which gives a 2.5-minute low orbit; the handoff estimated 15–20 minutes. Which is right?
+  → **Answered 2026-12-07:** about a 1-minute climb to orbit: radius 30 km, gravity 7 m/s², atmosphere 3 km (~8 min low orbit). In `data/bodies.csv`.
 - [ ] **Moon:** radius, surface gravity, distance from Earth, orbital period. How long a trip to the Moon takes.
 - [ ] **Sun:** its gravity (μ), Earth's distance from it, Earth's year. Must fit the 6-hour Mars trip ([0004](../decisions/0004-mars-trip-six-hours.md)) even though Mars isn't in this milestone.
 - [ ] **Spheres of influence:** how far Earth's and the Moon's gravity "win". Usually computed from the masses and distances.
