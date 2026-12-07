@@ -21,6 +21,7 @@
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->
 
 ## Offline behavior
+The game has a server ([0006](../decisions/0006-game-server.md)). Whether the server or the phone computes the catch-up is an open question.
 <!-- Pick one and explain: calculable for any moment (closed-form) / rates until the next event / scheduled events / feedback system (coarse model) / not allowed offline (frozen). -->
 
 ## Rules and numbers

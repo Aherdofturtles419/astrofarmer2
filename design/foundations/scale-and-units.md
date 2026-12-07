@@ -24,6 +24,7 @@
 <!-- Pick one and explain: calculable for any moment (closed-form) / rates until the next event / scheduled events / feedback system (coarse model) / not allowed offline (frozen). -->
 
 ## Rules and numbers
+Anchor: a Mars-equivalent transfer takes about 6 real hours ([0004](../decisions/0004-mars-trip-six-hours.md)). Derive everything else from that.
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
 
 ## Mobile UI

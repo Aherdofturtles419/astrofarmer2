@@ -8,6 +8,7 @@
 
 ## Purpose
 <!-- What the player does and feels. Why this system exists in the game. -->
+Not every world is worth going to. Many are barren or poor, which makes the galaxy feel huge and makes finding the good ones gameplay: probes and long-range sensors (see open-questions.md).
 
 ## Consumes / Produces
 <!-- Everything that crosses into or out of this system. These lists feed ../systems-map.md. -->
