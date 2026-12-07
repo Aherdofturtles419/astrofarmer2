@@ -29,4 +29,5 @@ The project is in a planning phase. Design docs come before code for anything ne
 - If an approach isn't working, restart that piece rather than piling on patches.
 - Before calling a change done: `npm run check`, `npm test`, and `npm run shots` (look at the screenshots and the console errors).
 - Tuning numbers live in `src/config.ts`.
+- Simulation code (physics, production, ecosystem, autopilot, catch-up) must not touch the browser: no DOM, canvas or `window`. It must be able to run in Node, for tests and possibly on the server later (decision 0007).
 - The world is deterministic: the same seed builds the same world. Use the seeded RNG and noise in `src/math/`, never `Math.random()` for world content.

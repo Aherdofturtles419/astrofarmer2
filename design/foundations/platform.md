@@ -21,7 +21,7 @@
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->
 
 ## Offline behavior
-The game has a server ([0006](../decisions/0006-game-server.md)). Whether the server or the phone computes the catch-up is an open question.
+The game has a thin server ([0006](../decisions/0006-game-server.md), [0007](../decisions/0007-server-stores-saves-phone-simulates.md)): it stores saves, keeps the trusted clock and sends notifications. The phone computes the catch-up, and uploads its predicted timeline of upcoming events so the server can notify the player.
 <!-- Pick one and explain: calculable for any moment (closed-form) / rates until the next event / scheduled events / feedback system (coarse model) / not allowed offline (frozen). -->
 
 ## Rules and numbers
