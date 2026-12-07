@@ -1,0 +1,26 @@
+﻿// Run and Debug (F5). Both attach VS Code's debugger to the phone-sized game window, so
+// breakpoints in the .ts files work and console.log output shows in the Debug Console.
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Play (start the game and debug it)",
+      "type": "chrome",
+      "request": "attach",
+      "port": 9222,
+      "urlFilter": "*window=phone*",
+      "webRoot": "${workspaceFolder}",
+      "timeout": 30000,
+      "preLaunchTask": "dev"
+    },
+    {
+      // Use this when `npm run dev` is already running.
+      "name": "Attach to the running game window",
+      "type": "chrome",
+      "request": "attach",
+      "port": 9222,
+      "urlFilter": "*window=phone*",
+      "webRoot": "${workspaceFolder}"
+    }
+  ]
+}

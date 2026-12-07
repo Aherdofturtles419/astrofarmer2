@@ -1,0 +1,8 @@
+// Workspace settings for this project.
+{
+  // Node.js is installed with fnm. This puts its folder at the front of PATH in VS Code's
+  // terminals, so `npm` works there even when VS Code was opened before Node was installed.
+  "terminal.integrated.env.windows": {
+    "Path": "${env:APPDATA}\\fnm\\aliases\\default;${env:Path}"
+  }
+}

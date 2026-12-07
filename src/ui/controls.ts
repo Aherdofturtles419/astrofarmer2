@@ -1,0 +1,200 @@
+import { KEY_THROTTLE_RATE } from '../config';
+import { clamp } from '../math/util';
+
+export interface ControlActions {
+  toggleMap(): void;
+  reset(): void;
+  /** Multiply the zoom by this factor. */
+  zoom(factor: number): void;
+}
+
+function byId<T extends HTMLElement>(id: string): T {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`Missing element #${id}`);
+  return el as T;
+}
+
+/**
+ * Touch, mouse and keyboard input.
+ *
+ * Touch / mouse: drag the throttle bar, hold the rotate buttons, pinch or scroll to zoom.
+ * Keyboard: W/S or ↑/↓ or Shift throttle up/down, Z full, X cut, A/D or ←/→ rotate,
+ * M map, R reset, +/− zoom. (Ctrl is avoided on purpose: Ctrl+W would close the window.)
+ */
+export class Controls {
+  /** 0..1 */
+  throttle = 0;
+  private readonly held = new Set<string>();
+  private readonly leftPointers = new Set<number>();
+  private readonly rightPointers = new Set<number>();
+  private readonly canvasPointers = new Map<number, { x: number; y: number }>();
+  private pinchDistance = 0;
+  private readonly actions: ControlActions;
+  private readonly throttleEl: HTMLElement;
+  private readonly leftEl: HTMLElement;
+  private readonly rightEl: HTMLElement;
+
+  constructor(canvas: HTMLCanvasElement, actions: ControlActions) {
+    this.actions = actions;
+    this.throttleEl = byId('throttle');
+    this.leftEl = byId('b-left');
+    this.rightEl = byId('b-right');
+    this.setupThrottle();
+    this.setupTurnButton(this.leftEl, this.leftPointers);
+    this.setupTurnButton(this.rightEl, this.rightPointers);
+    this.setupCanvas(canvas);
+    this.setupKeys();
+    byId('b-map').addEventListener('click', () => actions.toggleMap());
+    byId('b-reset').addEventListener('click', () => actions.reset());
+    // Stop long-presses from opening menus on phones.
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  /** +1 = rotate left (anticlockwise), −1 = rotate right, 0 = hold attitude. */
+  get turn(): number {
+    const left = this.leftPointers.size > 0 || this.held.has('left');
+    const right = this.rightPointers.size > 0 || this.held.has('right');
+    return (left ? 1 : 0) - (right ? 1 : 0);
+  }
+
+  /** Apply held keys. Call once per frame. */
+  update(dt: number): void {
+    if (this.held.has('up')) this.throttle = clamp(this.throttle + KEY_THROTTLE_RATE * dt, 0, 1);
+    if (this.held.has('down')) this.throttle = clamp(this.throttle - KEY_THROTTLE_RATE * dt, 0, 1);
+    this.leftEl.classList.toggle('pressed', this.leftPointers.size > 0 || this.held.has('left'));
+    this.rightEl.classList.toggle('pressed', this.rightPointers.size > 0 || this.held.has('right'));
+  }
+
+  private setupThrottle(): void {
+    const el = this.throttleEl;
+    let active: number | null = null;
+    const setFrom = (e: PointerEvent): void => {
+      const rect = el.getBoundingClientRect();
+      // A little dead zone at each end makes 0% and 100% easy to hit with a thumb.
+      const t = (rect.bottom - e.clientY) / rect.height;
+      this.throttle = clamp((t - 0.04) / 0.92, 0, 1);
+    };
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      active = e.pointerId;
+      el.setPointerCapture(e.pointerId);
+      setFrom(e);
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (e.pointerId === active) setFrom(e);
+    });
+    const end = (e: PointerEvent): void => {
+      if (e.pointerId === active) active = null;
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  }
+
+  private setupTurnButton(el: HTMLElement, pointers: Set<number>): void {
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      pointers.add(e.pointerId);
+      el.setPointerCapture(e.pointerId);
+    });
+    const end = (e: PointerEvent): void => {
+      pointers.delete(e.pointerId);
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('lostpointercapture', end);
+  }
+
+  private setupCanvas(canvas: HTMLCanvasElement): void {
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        this.actions.zoom(Math.exp(-e.deltaY * 0.0015));
+      },
+      { passive: false },
+    );
+    const distance = (): number => {
+      const [a, b] = [...this.canvasPointers.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    canvas.addEventListener('pointerdown', (e) => {
+      canvas.setPointerCapture(e.pointerId);
+      this.canvasPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.canvasPointers.size === 2) this.pinchDistance = distance();
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      const p = this.canvasPointers.get(e.pointerId);
+      if (!p) return;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      if (this.canvasPointers.size === 2 && this.pinchDistance > 0) {
+        const d = distance();
+        if (d > 0) {
+          this.actions.zoom(d / this.pinchDistance);
+          this.pinchDistance = d;
+        }
+      }
+    });
+    const end = (e: PointerEvent): void => {
+      this.canvasPointers.delete(e.pointerId);
+      this.pinchDistance = this.canvasPointers.size === 2 ? distance() : 0;
+    };
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+  }
+
+  private setupKeys(): void {
+    const holdKeys: Record<string, string> = {
+      KeyW: 'up',
+      ArrowUp: 'up',
+      ShiftLeft: 'up',
+      ShiftRight: 'up',
+      KeyS: 'down',
+      ArrowDown: 'down',
+      KeyA: 'left',
+      ArrowLeft: 'left',
+      KeyD: 'right',
+      ArrowRight: 'right',
+    };
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const hold = holdKeys[e.code];
+      if (hold) {
+        e.preventDefault();
+        this.held.add(hold);
+        return;
+      }
+      if (e.repeat) return;
+      switch (e.code) {
+        case 'KeyZ':
+          this.throttle = 1;
+          break;
+        case 'KeyX':
+          this.throttle = 0;
+          break;
+        case 'KeyM':
+          this.actions.toggleMap();
+          break;
+        case 'KeyR':
+          this.actions.reset();
+          break;
+        case 'Equal':
+        case 'NumpadAdd':
+          this.actions.zoom(1.25);
+          break;
+        case 'Minus':
+        case 'NumpadSubtract':
+          this.actions.zoom(0.8);
+          break;
+        default:
+          return;
+      }
+      e.preventDefault();
+    });
+    window.addEventListener('keyup', (e) => {
+      const hold = holdKeys[e.code];
+      if (hold) this.held.delete(hold);
+    });
+    window.addEventListener('blur', () => this.held.clear());
+  }
+}

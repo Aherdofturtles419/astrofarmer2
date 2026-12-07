@@ -1,0 +1,10 @@
+{
+  "name": "AstroFarmer prototype",
+  "short_name": "AstroFarmer",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#03040b",
+  "theme_color": "#03040b",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

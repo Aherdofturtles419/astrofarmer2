@@ -1,0 +1,168 @@
+// `npm run shots`: open the game in a headless browser at the Galaxy S23's portrait size
+// (360×780 CSS px at 3× density), take screenshots of a few situations and report any
+// errors from the browser console. Screenshots go to the screenshots/ folder.
+
+import { existsSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { chromium } from 'playwright-core';
+import { createServer } from 'vite';
+
+const OUT = 'screenshots';
+mkdirSync(OUT, { recursive: true });
+
+function findBrowser() {
+  const env = process.env;
+  const pf = env.ProgramFiles ?? 'C:\\Program Files';
+  const pf86 = env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)';
+  return [
+    env.PHONE_BROWSER,
+    join(pf, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    join(pf86, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    env.LOCALAPPDATA && join(env.LOCALAPPDATA, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    join(pf86, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+    join(pf, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+  ].find((p) => p && existsSync(p));
+}
+
+const only = process.argv.slice(2);
+const server = await createServer({ server: { port: 5199, strictPort: false }, logLevel: 'warn' });
+await server.listen();
+const base = server.resolvedUrls?.local[0] ?? 'http://localhost:5199/';
+
+const browser = await chromium.launch({ executablePath: findBrowser(), headless: true });
+const context = await browser.newContext({
+  viewport: { width: 360, height: 780 },
+  deviceScaleFactor: 3,
+  isMobile: true,
+  hasTouch: true,
+});
+const page = await context.newPage();
+const errors = [];
+page.on('console', (msg) => {
+  if (msg.type() === 'error') errors.push(msg.text());
+});
+page.on('pageerror', (err) => errors.push(String(err)));
+
+const t0 = Date.now();
+await page.goto(base);
+await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60000 });
+console.log(`game ready after ${Date.now() - t0} ms`);
+await page.evaluate(() => window.__game.debug.paintAllClouds());
+
+const shot = async (name, setup) => {
+  if (only.length && !only.includes(name)) return;
+  await page.evaluate(() => window.__game.game.reset());
+  await page.evaluate(setup);
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: join(OUT, `${name}.png`) });
+  const state = await page.evaluate(() => window.__game.debug.state());
+  console.log(`${name}.png  ${JSON.stringify(state)}`);
+};
+
+await shot('pad', () => window.__game.debug.advance(2));
+await shot('launch', () => {
+  window.__game.debug.setThrottle(1);
+  window.__game.debug.advance(5);
+});
+await shot('ascent', () => {
+  const d = window.__game.debug;
+  const g = window.__game.game;
+  d.setThrottle(1);
+  // Lean right a little after clearing the tower, like the start of a gravity turn.
+  for (let i = 0; i < 60 * 12; i++) {
+    const r = g.rocket;
+    const up = Math.atan2(r.y, r.x);
+    const pitch = Math.min(1, Math.max(0, (r.altitude - 50) / 170)) * 1.2;
+    const err = up - pitch - r.angle;
+    g.controls.held.delete('left');
+    g.controls.held.delete('right');
+    if (err > 0.03) g.controls.held.add('left');
+    if (err < -0.03) g.controls.held.add('right');
+    g.update(1 / 60);
+  }
+  g.controls.held.clear();
+  g.draw();
+});
+await shot('orbit', () => {
+  window.__game.debug.orbit(600);
+  window.__game.debug.advance(1.5);
+});
+await shot('map', () => {
+  window.__game.debug.orbit(600);
+  window.__game.debug.map(true);
+  window.__game.debug.advance(2);
+});
+await shot('rain', () => {
+  window.__game.debug.rainAll();
+  window.__game.debug.zoom(0.7);
+  window.__game.debug.advance(2);
+});
+await shot('crash', () => {
+  const d = window.__game.debug;
+  d.crash();
+  for (let i = 0; i < 400 && !d.state().crashed; i++) window.__game.game.update(1 / 60);
+  d.advance(0.35);
+});
+await shot('zoomed', () => {
+  window.__game.debug.zoom(4);
+  window.__game.debug.advance(1.5);
+});
+
+// Real input, with the game running in real time: keyboard first, then touch.
+const problems = [];
+const state = () => page.evaluate(() => window.__game.debug.state());
+const extra = () =>
+  page.evaluate(() => {
+    const g = window.__game.game;
+    return { throttle: g.controls.throttle, angle: g.rocket.angle, map: document.getElementById('b-map').classList.contains('active') };
+  });
+if (!only.length || only.includes('controls')) {
+  await page.evaluate(() => window.__game.game.reset());
+  const start = await extra();
+  await page.keyboard.press('KeyZ');
+  await page.waitForTimeout(2500);
+  const climbing = await state();
+  // Thrust is twice the weight, so the rocket climbs at 7 m/s²: about 20 m in the first 2.5 s.
+  if (climbing.altitude < 62) problems.push(`Z (full throttle) did not lift off: altitude ${climbing.altitude.toFixed(1)}`);
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(700);
+  await page.keyboard.up('KeyD');
+  const turned = await extra();
+  if (!(turned.angle < start.angle - 0.2)) problems.push(`D did not turn right: angle ${start.angle} -> ${turned.angle}`);
+  await page.keyboard.press('KeyX');
+  if ((await extra()).throttle !== 0) problems.push('X did not cut the throttle');
+  const box = await page.locator('#throttle').boundingBox();
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.5);
+  const tapped = await extra();
+  if (Math.abs(tapped.throttle - 0.5) > 0.06) problems.push(`tapping the middle of the throttle bar gave ${tapped.throttle}`);
+  await page.locator('#b-map').tap();
+  await page.waitForTimeout(800);
+  if (!(await extra()).map) problems.push('MAP button did not switch to the map');
+  await page.screenshot({ path: join(OUT, 'controls-map.png') });
+  await page.locator('#b-reset').tap();
+  await page.waitForTimeout(300);
+  const after = await state();
+  if (!after.landed || after.status !== 'READY') problems.push(`RESET did not put the rocket back: ${JSON.stringify(after)}`);
+  console.log(problems.length ? `controls: ${problems.length} problem(s)` : 'controls: keyboard, touch and buttons all work');
+  for (const p of problems) console.log(`  ${p}`);
+}
+
+// Rough speed check: time 120 frames of update + draw.
+const ms = await page.evaluate(() => {
+  const g = window.__game.game;
+  g.reset();
+  g.update(1 / 60);
+  const start = performance.now();
+  for (let i = 0; i < 120; i++) g.frame(1 / 60);
+  return (performance.now() - start) / 120;
+});
+console.log(`average frame time (headless, software drawing): ${ms.toFixed(1)} ms`);
+
+await browser.close();
+await server.close();
+if (errors.length) {
+  console.log(`\n${errors.length} console error(s):`);
+  for (const e of errors) console.log(`  ${e}`);
+}
+if (errors.length || problems.length) process.exit(1);
+console.log('no console errors');

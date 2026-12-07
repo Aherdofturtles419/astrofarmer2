@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#03040b" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <title>AstroFarmer prototype</title>
+  </head>
+  <body>
+    <div id="stage">
+      <div id="phone">
+        <canvas id="game"></canvas>
+
+        <div id="hud">
+          <div class="cell"><span class="k">ALTITUDE</span><span class="v" id="h-alt">0 m</span></div>
+          <div class="cell"><span class="k">SPEED</span><span class="v" id="h-spd">0.0 m/s</span></div>
+          <div class="cell"><span class="k">VERTICAL</span><span class="v" id="h-vs">0.0 m/s</span></div>
+          <div class="cell"><span class="k">APOAPSIS</span><span class="v" id="h-ap">—</span></div>
+          <div class="cell"><span class="k">PERIAPSIS</span><span class="v" id="h-pe">—</span></div>
+          <div class="cell"><span class="k">HORIZONTAL</span><span class="v" id="h-hs">0.0 m/s</span></div>
+        </div>
+        <div id="status">READY</div>
+
+        <div id="top-buttons">
+          <button id="b-map" class="small" type="button">MAP</button>
+          <button id="b-reset" class="small" type="button">RESET</button>
+        </div>
+
+        <div id="message"></div>
+
+        <div id="turn-buttons">
+          <button id="b-left" class="round" type="button" aria-label="Rotate left">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7.5 6.64 A7 7 0 1 0 16.5 6.64" />
+              <polygon points="14.51,4.97 15.42,8.87 18.5,5.19" />
+            </svg>
+          </button>
+          <button id="b-right" class="round" type="button" aria-label="Rotate right">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M16.5 6.64 A7 7 0 1 1 7.5 6.64" />
+              <polygon points="9.49,4.97 8.58,8.87 5.5,5.19" />
+            </svg>
+          </button>
+        </div>
+
+        <div id="throttle" role="slider" aria-label="Throttle" aria-valuemin="0" aria-valuemax="100">
+          <div id="throttle-fill"></div>
+          <div id="throttle-knob"></div>
+          <div id="throttle-label">0%</div>
+        </div>
+
+        <div id="stamp"></div>
+        <div id="loading"><div>Building planet…</div></div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

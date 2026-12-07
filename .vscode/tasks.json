@@ -1,0 +1,55 @@
+// VS Code tasks: Terminal > Run Task... (or Ctrl+Shift+B for the first one).
+{
+  "version": "2.0.0",
+  // Node.js is installed with fnm. Putting its folder at the front of PATH here means the tasks
+  // find npm even when VS Code was opened before Node was installed.
+  // The commands use npm.cmd, not npm: in PowerShell, plain npm runs npm.ps1, a script that
+  // Windows blocks by default ("running scripts is disabled on this system").
+  "options": {
+    "env": { "Path": "${env:APPDATA}\\fnm\\aliases\\default;${env:Path}" }
+  },
+  "tasks": [
+    {
+      // Starts the dev server and opens the game in a 360x780 window (Galaxy S23 portrait).
+      // Keeps running; saving a file reloads the game. Press q in its terminal to stop.
+      "label": "dev",
+      "type": "shell",
+      "command": "npm.cmd run dev",
+      "isBackground": true,
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      // Tells VS Code when the server is up, so F5 can attach the debugger after it.
+      "problemMatcher": {
+        "owner": "astrofarmer",
+        "pattern": { "regexp": "^__no_problems_reported__$" },
+        "background": {
+          "activesBegin": true,
+          "beginsPattern": "\\[astrofarmer\\] starting",
+          "endsPattern": "\\[astrofarmer\\] ready"
+        }
+      }
+    },
+    {
+      // Unit tests (physics, orbits, terrain).
+      "label": "test",
+      "type": "shell",
+      "command": "npm.cmd test",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      // TypeScript type check; errors show up in the Problems panel.
+      "label": "check types",
+      "type": "shell",
+      "command": "npm.cmd run check",
+      "problemMatcher": ["$tsc"]
+    },
+    {
+      // Headless phone-sized run: screenshots into screenshots/, control checks, console errors.
+      "label": "screenshots",
+      "type": "shell",
+      "command": "npm.cmd run shots",
+      "problemMatcher": []
+    }
+  ]
+}

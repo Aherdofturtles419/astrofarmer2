@@ -1,0 +1,122 @@
+function byId(id: string): HTMLElement {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`Missing element #${id}`);
+  return el;
+}
+
+/** Metres, switching to kilometres for big numbers: "1,234 m", "12.3 km". */
+export function formatDistance(m: number): string {
+  if (!Number.isFinite(m)) return '∞';
+  if (Math.abs(m) >= 10000) return `${(m / 1000).toFixed(1)} km`;
+  return `${Math.round(m).toLocaleString('en-US')} m`;
+}
+
+export function formatSpeed(v: number, signed = false): string {
+  const text = `${Math.abs(v).toFixed(1)} m/s`;
+  if (!signed || Math.abs(v) < 0.05) return text;
+  return `${v > 0 ? '+' : '−'}${text}`;
+}
+
+/** Seconds for a message to fade in or out. */
+const MESSAGE_FADE = 0.35;
+
+export interface HudValues {
+  altitude: number;
+  speed: number;
+  vertical: number;
+  horizontal: number;
+  /** Heights of the high and low points above the base radius, or null when not flying. */
+  apoapsis: number | null;
+  periapsis: number | null;
+}
+
+/** The text on top of the game: flight numbers, status badge, messages, throttle bar and build stamp. */
+export class Hud {
+  private readonly fields = {
+    alt: byId('h-alt'),
+    spd: byId('h-spd'),
+    vs: byId('h-vs'),
+    ap: byId('h-ap'),
+    pe: byId('h-pe'),
+    hs: byId('h-hs'),
+  };
+  private readonly status = byId('status');
+  private readonly message = byId('message');
+  private readonly fill = byId('throttle-fill');
+  private readonly knob = byId('throttle-knob');
+  private readonly throttleLabel = byId('throttle-label');
+  private readonly throttleEl = byId('throttle');
+  private readonly mapButton = byId('b-map');
+  private messageTime = 0;
+  private messageAlpha = 0;
+  private lastThrottle = -1;
+
+  /** Only touch the page when the text really changes (cheaper for the browser). */
+  private set(el: HTMLElement, text: string): void {
+    if (el.textContent !== text) el.textContent = text;
+  }
+
+  update(v: HudValues): void {
+    this.set(this.fields.alt, formatDistance(v.altitude));
+    this.set(this.fields.spd, formatSpeed(v.speed));
+    this.set(this.fields.vs, formatSpeed(v.vertical, true));
+    this.set(this.fields.hs, formatSpeed(v.horizontal));
+    this.set(this.fields.ap, v.apoapsis === null ? '—' : formatDistance(v.apoapsis));
+    this.set(this.fields.pe, v.periapsis === null ? '—' : formatDistance(v.periapsis));
+  }
+
+  setStatus(text: string, kind: '' | 'good' | 'warn' | 'bad'): void {
+    this.set(this.status, text);
+    const cls = kind ? kind : '';
+    if (this.status.className !== cls) this.status.className = cls;
+  }
+
+  showMessage(text: string, kind: 'good' | 'bad', seconds: number): void {
+    this.message.textContent = text;
+    this.message.className = kind;
+    this.messageTime = seconds;
+  }
+
+  /** Fade the message out (or hide it at once with `instant`). */
+  clearMessage(instant = false): void {
+    this.messageTime = 0;
+    if (instant) this.setMessageAlpha(0);
+  }
+
+  private setMessageAlpha(alpha: number): void {
+    if (alpha === this.messageAlpha) return;
+    this.messageAlpha = alpha;
+    this.message.style.opacity = alpha.toFixed(3);
+  }
+
+  setThrottle(value: number): void {
+    const pct = Math.round(value * 100);
+    if (pct === this.lastThrottle) return;
+    this.lastThrottle = pct;
+    this.fill.style.height = `${pct}%`;
+    this.knob.style.bottom = `${pct}%`;
+    this.throttleLabel.textContent = `${pct}%`;
+    this.throttleEl.setAttribute('aria-valuenow', String(pct));
+  }
+
+  setMapActive(on: boolean): void {
+    this.mapButton.classList.toggle('active', on);
+  }
+
+  setStamp(text: string): void {
+    byId('stamp').textContent = text;
+  }
+
+  hideLoading(): void {
+    byId('loading').classList.add('done');
+  }
+
+  tick(dt: number): void {
+    this.messageTime = Math.max(0, this.messageTime - dt);
+    // The fade is done here instead of with a CSS transition: the page's first CSS transition
+    // froze the game for about 50 ms, and the first message appears right at liftoff.
+    const target = this.messageTime > 0 ? 1 : 0;
+    const step = dt / MESSAGE_FADE;
+    this.setMessageAlpha(Math.min(this.messageAlpha + step, Math.max(this.messageAlpha - step, target)));
+  }
+}
