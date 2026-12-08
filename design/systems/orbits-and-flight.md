@@ -73,6 +73,16 @@ KSP style, decided 2026-12-08. Numbers in [`../data/map.csv`](../data/map.csv).
 - **Ghosts:** when a patch passes close to a body's orbital path (within 2× that body's sphere of influence), a ghost of the body is drawn where it will be at the moment the vessel is closest to that orbital path. With a real encounter, the ghost shows where the body will be on arrival. Without one, it shows by how much the vessel will miss, and whether it is early or late.
 - All of this is worked out from orbit elements and universe time, so it costs nothing to keep correct while the game is closed.
 
+### Maneuver nodes (decided 2026-12-08)
+- In milestone 1, so trips to the Moon can be planned (pillar 7, "Plan, then let it fly"). Later, the autopilot carries them out.
+- In 2D a node has only **two handles:** prograde / retrograde (speed up or slow down along the path) and radial in / out (toward or away from the body).
+- **Tap the predicted path** to place a node; drag its handles with a thumb. The path after the node (with encounters, ghosts and Pe) updates live.
+- Each node shows the Δv needed, the burn time and a countdown ("Burn in 4 m 12 s"). In flight, a marker shows which way to point, and SAS has a **point at node** mode.
+- Several nodes in a row are allowed. Nodes are saved with the vessel.
+- With no autopilot yet, the player does the burn. A missed node stays a plan; nothing happens on its own.
+
+**Docking** is not in milestone 1.
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 

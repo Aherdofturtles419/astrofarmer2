@@ -20,6 +20,7 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Interstellar space | Outside every star's system edge. Nothing pulls on a ship there, so a coasting ship moves in a straight line. | `foundations/time-and-simulation.md` |
 | Landed | Vessel state: resting on the ground or floating on water. Stored as angle + height on the surface, turning with the body. | `foundations/time-and-simulation.md` |
 | Launch site | The fixed, hand-made area on Earth with the launch pad and the VAB, where rockets are rolled out and launched. | `systems/vehicle-assembly.md` |
+| Maneuver node | A planned burn placed on the predicted path, with prograde and radial handles, showing the Δv, burn time and countdown. | `systems/orbits-and-flight.md` |
 | Moon | Any body that orbits a planet. "The Moon" (capitalised) is Earth's moon. | `systems/star-systems.md` |
 | On rails | Vessel state: above the air with engines off. Its position is worked out from universe time (a Kepler orbit, or a straight line between stars). | `foundations/time-and-simulation.md` |
 | Part | One building block of a vessel (capsule, fuel tank, engine, decoupler…), with its own numbers in `data/parts.csv`. | `systems/rocket-parts.md` |

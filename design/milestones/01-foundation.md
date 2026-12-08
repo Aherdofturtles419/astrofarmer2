@@ -117,8 +117,10 @@ Each item is a question that must be answered before this milestone can be built
   → **Answered 2026-12-08:** single parts break off at their own crash speed; pieces become separate vessels. Re-entry heating is left for a later milestone.
 - [x] **Landing on Earth:** parachutes, or powered landing only?
   → **Answered 2026-12-08:** parachutes (which tear if opened too fast) and powered landings. The air turns with the ground (settles the question left in 0008).
-- [ ] **Planning burns:** are maneuver nodes (planned burns shown on the map) in this milestone, or only the live predicted path? Getting to the Moon without them is hard.
-- [ ] **Docking:** in or out of this milestone. (Recommended: out.)
+- [x] **Planning burns:** are maneuver nodes (planned burns shown on the map) in this milestone, or only the live predicted path? Getting to the Moon without them is hard.
+  → **Answered 2026-12-08:** maneuver nodes are in: two handles (prograde, radial), tap to place, point-at-node SAS; the player does the burn.
+- [x] **Docking:** in or out of this milestone. (Recommended: out.)
+  → **Answered 2026-12-08:** out of milestone 1.
 
 ## 9. Rocket parts → `systems/rocket-parts.md`, numbers in `data/parts.csv`
 

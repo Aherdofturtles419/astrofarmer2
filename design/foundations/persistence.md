@@ -29,6 +29,7 @@
 - Saved rocket designs.
 - Creative-mode settings: infinite fuel and power, auto-delete debris.
 - Each vessel's stored electricity (part of its parts' state).
+- Each vessel's maneuver nodes.
 
 **Not saved:** anything rebuilt from the seed and universe time: terrain, plants, clouds and weather, stars and planets, and predicted paths.
 
