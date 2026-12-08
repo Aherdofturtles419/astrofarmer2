@@ -22,6 +22,7 @@
 
 ## Offline behavior
 <!-- Pick one and explain: calculable for any moment (closed-form) / rates until the next event / scheduled events / feedback system (coarse model) / not allowed offline (frozen). -->
+Calculable for any moment: clouds and weather are not saved, so they must be worked out from the seed **and universe time**, not drifted along only while the game is open. Otherwise they would jump when the player returns. (The prototype's clouds drift frame by frame; this needs changing.)
 
 ## Rules and numbers
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->

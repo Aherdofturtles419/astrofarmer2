@@ -54,15 +54,19 @@ Each item is a question that must be answered before this milestone can be built
 
 ## 3. Saving → `foundations/persistence.md`
 
-- [ ] **What is saved:** the universe seed and epoch, the astronaut (where they are, and whether they are inside a vessel), every vessel (its parts, and its orbit or landed position), saved rocket designs, and the game mode.
-- [ ] **What is not saved:** anything rebuilt from the seed (terrain, plants, clouds).
-- [ ] **Where saves live in this milestone:** on the phone only for now, or on the server from the start? (Asks: is the server part of milestone 1?)
+- [x] **What is saved:** the universe seed and epoch, the astronaut (where they are, and whether they are inside a vessel), every vessel (its parts, and its orbit or landed position), saved rocket designs, and the game mode.
+  → **Answered 2026-12-08:** as listed, plus the clock (universe time, real time, paused), the event queue, vessel controls and creative settings. In `foundations/persistence.md`.
+- [x] **What is not saved:** anything rebuilt from the seed (terrain, plants, clouds).
+  → **Answered 2026-12-08:** terrain, plants, clouds and weather, stars and planets, predicted paths. Weather must be worked out from the seed and universe time.
+- [x] **Where saves live in this milestone:** on the phone only for now, or on the server from the start? (Asks: is the server part of milestone 1?)
+  → **Answered 2026-12-08:** on the device (IndexedDB) with Export / Import; no server ([0010](../decisions/0010-no-server-in-milestone-1.md)).
 - [ ] **When it saves:** on a timer, on leaving the game, on key events.
 - [ ] **Save versions:** each save carries a format version so older saves can be upgraded later.
 
 ## 4. Platform → `foundations/platform.md`
 
-- [ ] **Is the server in milestone 1,** or does it come later, with saves on the phone for now?
+- [x] **Is the server in milestone 1,** or does it come later, with saves on the phone for now?
+  → **Answered 2026-12-08:** no ([0010](../decisions/0010-no-server-in-milestone-1.md)).
 - [ ] **Devices:** phone portrait only, with desktop for development? Keyboard controls are kept for testing.
 - [ ] **Performance budget:** the target frame rate on the S23, and the time a catch-up may take.
 

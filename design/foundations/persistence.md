@@ -2,9 +2,9 @@
 
 > What gets saved, seeds vs. player changes, and save versioning.
 
-**Status:** idea  <!-- idea | draft | agreed | built -->
+**Status:** draft  <!-- idea | draft | agreed | built -->
 **Code:** <!-- where it lives in src/ once built -->
-**Last reviewed:** —
+**Last reviewed:** 2026-12-08
 
 ## Purpose
 <!-- What the player does and feels. Why this system exists in the game. -->
@@ -19,12 +19,25 @@
 
 ## State
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->
+**Saved:**
+- Save format version.
+- Galaxy seed and game mode (creative in milestone 1).
+- Clock: universe time, real time at saving, and the paused flag (`foundations/time-and-simulation.md`).
+- The astronaut: their surface position on a body, or which vessel they are inside.
+- Every vessel: its parts (with fuel left and which stages are used up), its state and position (landed angle and height, orbit elements, or the full physics state if flying), and its controls (throttle, SAS).
+- The event queue.
+- Saved rocket designs.
+- Creative-mode settings (for example infinite fuel, if added).
+
+**Not saved:** anything rebuilt from the seed and universe time: terrain, plants, clouds and weather, stars and planets, and predicted paths.
 
 ## Offline behavior
 <!-- Pick one and explain: calculable for any moment (closed-form) / rates until the next event / scheduled events / feedback system (coarse model) / not allowed offline (frozen). -->
 
 ## Rules and numbers
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
+### Where saves live (milestone 1)
+No server in milestone 1 ([0010](../decisions/0010-no-server-in-milestone-1.md)). The save is a versioned JSON file kept in the browser's storage (IndexedDB) on the device. **Export** and **Import** buttons write it to a file and read it back, for backups and for moving saves between the desktop and the phone. The same file is uploaded once the server exists ([0007](../decisions/0007-server-stores-saves-phone-simulates.md)).
 
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->

@@ -26,6 +26,7 @@ The game has a thin server ([0006](../decisions/0006-game-server.md), [0007](../
 
 ## Rules and numbers
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
+Milestone 1 has no server ([0010](../decisions/0010-no-server-in-milestone-1.md)): saves stay on the device and the clock is the device's own. The server from 0007 comes in a later milestone.
 
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
