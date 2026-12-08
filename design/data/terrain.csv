@@ -1,0 +1,12 @@
+body,id,value,unit,notes
+moon,seed,fixed,,"Same Moon in every save (0011). The value is chosen when it is built."
+moon,maria_share,0.3,fraction of circumference,"Large flat dark lava plains ('seas'), with only small craters. The natural landing areas; no marked landing site."
+moon,mountain_height_max,600,m,"Highland mountains and crater rims. Real lunar ranges reach ~5 km, but the game's Moon is only 8.2 km in radius, so the biggest features are scaled down. Starting value, to tune."
+moon,crater_diameter_min,5,m,"Craters at every scale: many small, few large (a power law, as on the real Moon)."
+moon,crater_diameter_max,2000,m,"Largest craters; capped for the 51 km circumference."
+moon,crater_depth_ratio_small,0.2,depth / diameter,"Simple bowl craters, as on the real Moon."
+moon,crater_depth_ratio_large,0.1,depth / diameter,"Large craters (over ~500 m) are shallower, with flat floors and a central peak."
+moon,regolith_depth,5,m,"Top layer of fine grey dust. Below it: broken rock, then bedrock fading to near-black."
+moon,colour_highlands,#A3A29E,,"Light grey highlands. Fresh craters slightly brighter."
+moon,colour_maria,#6B6B69,,"Dark grey lava plains."
+moon,colour_bedrock,#4A4A48,,"Then fading to near-black deep down, in the same banding style as Earth's crust."

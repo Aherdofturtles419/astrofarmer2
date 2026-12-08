@@ -4,7 +4,7 @@
 
 **Status:** idea  <!-- idea | draft | agreed | built -->
 **Code:** <!-- where it lives in src/ once built -->
-**Last reviewed:** —
+**Last reviewed:** 2026-12-08
 
 ## Purpose
 <!-- What the player does and feels. Why this system exists in the game. -->
@@ -25,6 +25,16 @@
 
 ## Rules and numbers
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
+### The Moon's surface (decided 2026-12-08)
+Mimic the real lunar landscape. Numbers and colours in [`../data/terrain.csv`](../data/terrain.csv).
+
+- **Large flat areas:** the maria, dark grey lava plains with only small craters, about a third of the way round. These are where players land; there is **no marked landing site**.
+- **Mountains:** light grey cratered highlands and mountain ranges. Real lunar ranges are far taller than this small Moon allows, so the biggest features are scaled down (starting at 600 m).
+- **Craters of every scale,** from a few metres to about 2 km across: many small ones, few big ones, as on the real Moon. Small craters are bowls with a raised rim (depth about 1/5 of the width); big ones are shallower, with flat floors and central peaks. Fresh craters are slightly brighter.
+- **Crust cross-section:** a few metres of fine grey dust (regolith), then broken rock, then bedrock fading to near-black, in the same banding style as Earth's crust.
+- No air, plants, water or weather. The sky is black, with Earth and the Sun in it.
+- The seed is fixed, so the Moon is the same in every save ([0011](../decisions/0011-real-neighbourhood-procedural-beyond.md)).
+
 
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
