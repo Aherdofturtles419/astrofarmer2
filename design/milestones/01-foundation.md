@@ -30,7 +30,8 @@ Each item is a question that must be answered before this milestone can be built
   → **Answered 2026-12-08:** yes, once an hour (visible day ~68 min, ground ~52 m/s). Decision [0008](../decisions/0008-earth-spins-once-an-hour.md).
 - [x] **Does the Moon spin?** Tidally locked (same face toward Earth), or not.
   → **Answered 2026-12-08:** tidally locked (one spin per ~2.3 h orbit, visible day ~3.15 h).
-- [ ] **The cheated scale:** how big the astronaut, rocket parts, buildings and trees are against the planet. The astronaut is new: how tall compared to the 105 m prototype rocket?
+- [x] **The cheated scale:** how big the astronaut, rocket parts, buildings and trees are against the planet. The astronaut is new: how tall compared to the 105 m prototype rocket?
+  → **Answered 2026-12-08:** real sizes everywhere (astronaut 1.8 m); only planets, distances and times are shrunk. To be tuned once seen. In `data/sizes.csv`.
 
 ## 2. Time and simulation → `foundations/time-and-simulation.md`
 

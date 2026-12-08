@@ -76,6 +76,13 @@ Earth spins once an hour ([0008](../decisions/0008-earth-spins-once-an-hour.md))
 
 ### The Moon's spin
 The Moon is tidally locked, like the real one: it spins once per orbit (~2.3 h), so the same face always points at Earth. From the near side, Earth stays at one spot in the sky. The visible day on the Moon is about 3.15 h, and its ground moves at about 6 m/s.
+
+### The cheated scale
+Only the planets, distances and times are shrunk. **Everything the player builds or walks past is real-sized:** the astronaut (1.8 m), rocket parts, buildings and trees. Sizes go in [`../data/sizes.csv`](../data/sizes.csv), and part sizes in [`../data/parts.csv`](../data/parts.csv).
+
+- The camera zooms in for walking and out for flying, so the astronaut doesn't have to be readable when a whole rocket fills the screen. When zoomed out, a marker shows where they are.
+- Earth is about 200× smaller than the real one, while things on it are full size. That is the cheat.
+- These are starting values. The developer expects to tune them once they are seen on the phone.
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
 
 ## Mobile UI
