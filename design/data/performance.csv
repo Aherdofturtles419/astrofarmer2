@@ -1,0 +1,6 @@
+id,value,unit,notes
+target_fps,60,frames/s,"On the Samsung Galaxy S23. 120 Hz is possible but costs battery and heat for little gain in 2D."
+physics_rate,120,steps/s,"Fixed, whatever the frame rate (see physics_step in simulation.csv)."
+catch_up_week,2,s,"A week away must catch up in at most this long on the S23 (0007: 'a week in seconds')."
+catch_up_screen_after,0.3,s,"Show a short 'catching up...' screen if catch-up takes longer than this."
+max_pixel_ratio,2,x,"Canvas sharpness cap. The S23 screen is 3x; capped at 2x to keep drawing fast (from the prototype)."

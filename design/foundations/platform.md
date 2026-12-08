@@ -4,7 +4,7 @@
 
 **Status:** idea  <!-- idea | draft | agreed | built -->
 **Code:** <!-- where it lives in src/ once built -->
-**Last reviewed:** —
+**Last reviewed:** 2026-12-08
 
 ## Purpose
 <!-- What the player does and feels. Why this system exists in the game. -->
@@ -27,6 +27,13 @@ The game has a thin server ([0006](../decisions/0006-game-server.md), [0007](../
 ## Rules and numbers
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
 Milestone 1 has no server ([0010](../decisions/0010-no-server-in-milestone-1.md)): saves stay on the device and the clock is the device's own. The server from 0007 comes in a later milestone.
+
+### Devices
+- **Portrait phone only.** The Samsung Galaxy S23 (360×780 CSS pixels) is the target. No landscape mode.
+- **Desktop is for development:** the same 360×780 portrait view, with keyboard controls kept for testing. No wider desktop layout.
+
+### Performance budget
+Numbers in [`../data/performance.csv`](../data/performance.csv): 60 fps on the S23, physics at a fixed 120 steps/s, a week of catch-up in at most 2 s (with a "catching up…" screen past 0.3 s), and canvas sharpness capped at 2×. Every later system must fit inside these.
 
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->

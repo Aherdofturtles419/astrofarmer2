@@ -69,8 +69,10 @@ Each item is a question that must be answered before this milestone can be built
 
 - [x] **Is the server in milestone 1,** or does it come later, with saves on the phone for now?
   → **Answered 2026-12-08:** no ([0010](../decisions/0010-no-server-in-milestone-1.md)).
-- [ ] **Devices:** phone portrait only, with desktop for development? Keyboard controls are kept for testing.
-- [ ] **Performance budget:** the target frame rate on the S23, and the time a catch-up may take.
+- [x] **Devices:** phone portrait only, with desktop for development? Keyboard controls are kept for testing.
+  → **Answered 2026-12-08:** portrait phone only; desktop for development with the same view and keyboard controls.
+- [x] **Performance budget:** the target frame rate on the S23, and the time a catch-up may take.
+  → **Answered 2026-12-08:** 60 fps on the S23, physics 120 steps/s, a week of catch-up in ≤ 2 s. In `data/performance.csv`.
 
 ## 5. Glossary → `glossary.md`
 
