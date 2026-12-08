@@ -60,6 +60,10 @@
 - A vessel with no parts left is destroyed.
 - **No re-entry heating in milestone 1:** air only slows vessels down (drag). Heat shields and burning up come in a later milestone.
 
+### Landing and air (decided 2026-12-08)
+- **Parachutes:** a parachute part opens when its stage fires, or with its own button. It **tears** if opened faster than its tear speed (placeholder in `../data/flight.csv`), so the player lets drag slow the vessel first. Landing in water under a parachute is safe (floating counts as landed). Powered landings work everywhere, and are the only way on bodies with no air, like the Moon.
+- **The air turns with the ground** (as in reality): drag is measured against air moving with the body's spin. A vessel standing on the ground feels no wind; launching eastward still gains the ground's speed. Weather winds on top of this belong to `climate-and-weather.md`.
+
 ### The predicted path across spheres of influence
 KSP style, decided 2026-12-08. Numbers in [`../data/map.csv`](../data/map.csv).
 

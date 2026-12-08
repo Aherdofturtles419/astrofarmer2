@@ -115,7 +115,8 @@ Each item is a question that must be answered before this milestone can be built
   → **Answered 2026-12-08:** batteries, fixed solar panels and engine alternators; used by reaction wheels and probe cores; probes lose control when empty; charged at the orbit's average sunlight while away; creative switch is "infinite fuel and power".
 - [x] **Breaking:** does the whole vessel explode on a hard hit (prototype), or do single parts break off?
   → **Answered 2026-12-08:** single parts break off at their own crash speed; pieces become separate vessels. Re-entry heating is left for a later milestone.
-- [ ] **Landing on Earth:** parachutes, or powered landing only?
+- [x] **Landing on Earth:** parachutes, or powered landing only?
+  → **Answered 2026-12-08:** parachutes (which tear if opened too fast) and powered landings. The air turns with the ground (settles the question left in 0008).
 - [ ] **Planning burns:** are maneuver nodes (planned burns shown on the map) in this milestone, or only the live predicted path? Getting to the Moon without them is hard.
 - [ ] **Docking:** in or out of this milestone. (Recommended: out.)
 
