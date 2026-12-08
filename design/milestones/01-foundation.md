@@ -137,12 +137,14 @@ Each item is a question that must be answered before this milestone can be built
 
 ## 10. Building rockets → `systems/vehicle-assembly.md`
 
-- [ ] **Where building happens:** the astronaut walks into the VAB, or an editor screen opens from anywhere?
+- [x] **Where building happens:** the astronaut walks into the VAB, or an editor screen opens from anywhere?
+  → **Answered 2026-12-08:** walk into the VAB; creative also has an editor button anywhere.
 - [ ] **The editor on a phone:** how parts are picked, placed, moved and removed with thumbs, on a 360 px wide screen.
 - [ ] **Readouts:** Δv per stage, thrust-to-weight ratio, total mass.
 - [ ] **Staging editor:** how the player orders stages.
 - [ ] **Designs:** save, name, load and copy rocket designs.
-- [ ] **Rollout:** how a design gets to the pad, whether only one vessel can sit on the pad, and how vessels are removed (recover or delete).
+- [x] **Rollout:** how a design gets to the pad, whether only one vessel can sit on the pad, and how vessels are removed (recover or delete).
+  → **Answered 2026-12-08:** Launch rolls the design to the pad; one vessel on the pad (recover it or cancel); recover any vessel from the vessel list in creative.
 
 ## 11. The astronaut → `systems/astronaut.md`
 

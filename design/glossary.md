@@ -31,6 +31,7 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Planet | A body that orbits a star. Earth is the home planet. | `systems/star-systems.md` |
 | Probe core | A part that lets a vessel be controlled without crew. Needs electricity. | `systems/rocket-parts.md` |
 | Reaction wheel | Turns a vessel using electricity, in air or in space. Built into capsules and probe cores, and a separate, stronger part. | `systems/orbits-and-flight.md` |
+| Recover | Remove a vessel from the game on purpose. In creative mode, any vessel anywhere. | `systems/vehicle-assembly.md` |
 | Rocket design | A saved plan of parts and stages, built in the editor. Launching it makes a new vessel. | `systems/vehicle-assembly.md` |
 | SAS | Holds the vessel pointing in one direction, using whatever turning force it has. Built into capsules and probe cores. | `systems/orbits-and-flight.md` |
 | Sector | One square of the grid the galaxy is split into. Its stars are generated from the galaxy seed when first needed. | `systems/galaxy-generation.md` |
@@ -42,4 +43,5 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Time skip | Creative mode only: jump universe time ahead by a chosen amount, using the same catch-up as returning after time away. | [0001](decisions/0001-no-time-warp.md) |
 | Time warp | Creative mode only: universe time runs faster than real time while the game is open. Not in normal play. | [0001](decisions/0001-no-time-warp.md) |
 | Universe time | Seconds since the save's epoch. Everything on rails is worked out from it. Real time plus an offset that only creative-mode warp, skip and pause change. | `foundations/time-and-simulation.md` |
+| VAB | Vehicle Assembly Building, at the launch site. The astronaut walks in to open the rocket editor. | `systems/vehicle-assembly.md` |
 | Vessel | Anything built from parts that exists in the world: a rocket in flight, a landed lander, or a dropped stage. Always in one vessel state (landed, on rails, flying or destroyed). | `foundations/time-and-simulation.md` |
