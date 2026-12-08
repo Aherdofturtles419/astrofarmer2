@@ -57,6 +57,7 @@ Numbers: [`../data/bodies.csv`](../data/bodies.csv), rows `sun` and `earth`.
 - **Earth's year: 8.5 hours.** This follows from the 6-hour Mars trip ([0004](../decisions/0004-mars-trip-six-hours.md)), with Mars at its real distance ratio of 1.52× Earth's: a minimum-energy trip takes about 71% of the home year. Check: 6.0 h.
 - **Earth–Sun distance: 5,000 km.** This fixes the Sun's gravity (μ ≈ 5.27 × 10¹² m³/s²), about 840 times Earth's mass where the real Sun is about 333,000 times. Nothing on screen shows this; it is part of the cheated scale.
 - **Why 5,000 km:** the farther the Sun, the smaller Earth's sphere of influence. At 5,000 km it reaches about 340 km, which leaves room for the Moon (222 km away, with its own ~38 km sphere). Beyond about 20,000 km the Moon would fall outside it.
+- **The Sun's size: 213 km radius.** At 5,000 km it looks 4.9° wide from Earth, exactly the Moon's size, so total solar eclipses happen, as in real life. Real ratios can't all hold: at Earth's size ratio the Sun would nearly reach Earth's orbit, and at its real size compared with Earth's orbit it would be smaller than Earth. Its surface gravity comes out at about 116 m/s².
 - **Mars launch windows** (for later milestones): Mars's year is about 16 h, so Earth lines up with Mars every **~18.1 hours**. Each window comes about 6 hours earlier on the clock than the one before and repeats about every 3 days. Many fall at night, which later systems (autopilot, notifications) must handle.
 
 ### Spheres of influence
