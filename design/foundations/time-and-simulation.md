@@ -27,6 +27,14 @@
 The game has a thin server ([0006](../decisions/0006-game-server.md), [0007](../decisions/0007-server-stores-saves-phone-simulates.md)): it stores saves, keeps the trusted clock and sends notifications. The phone computes the catch-up, and uploads its predicted timeline of upcoming events so the server can notify the player.
 <!-- Pick one and explain: calculable for any moment (closed-form) / rates until the next event / scheduled events / feedback system (coarse model) / not allowed offline (frozen). -->
 
+### The catch-up step
+Decided 2026-12-08. Every system's offline behavior plugs into this.
+
+- **The event queue:** a list of future moments sorted by universe time (in Python, a `heapq` of `(time, event)`). Systems schedule events in it: "vessel 7 lands at t = 5,230", and later "storage full", "burn due".
+- **Catch-up from universe time A to B:** take events in time order up to B. Before each one, every system advances its steady change from the current time to the event's time; then the event is applied, which may schedule new events. Finally every system advances to B.
+- **Each system provides two things:** `advance(from, to)` for steady change between events, and the events it schedules. In milestone 1 nothing needs `advance` (everything on rails is worked out from the time); the only events are the results of background flights.
+- **One function, three uses:** opening the game (last save → now), creative-mode time skip (now → now + skip), and the predicted timeline for notifications (run ahead on a copy of the world, collect the events, keep nothing else). So a time skip tests exactly the code that runs when a player returns after a day away.
+
 ## Rules and numbers
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
 ### The universe clock

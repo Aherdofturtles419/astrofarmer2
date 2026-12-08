@@ -49,7 +49,8 @@ Each item is a question that must be answered before this milestone can be built
   → **Answered 2026-12-08:** flying vessels the player stops watching carry on with their controls as they were, computed at once until on rails, landed or destroyed.
 - [x] **Closing the game mid-flight:** what happens to a vessel that is under power or in the air when the game closes. Pillar 6 says it must not just crash. Freeze it? Treat it as landed or on rails? Refuse to close?
   → **Answered 2026-12-08:** same rule: the vessel carries on. Pillar 6 was redefined ([0009](../decisions/0009-pillar-6-foreseeable-consequences.md)): bad outcomes are fine when the player could have seen them coming.
-- [ ] **Catch-up:** in this milestone everything is on rails or landed, so catch-up is exact. Define the catch-up step anyway, as the hook later systems plug into.
+- [x] **Catch-up:** in this milestone everything is on rails or landed, so catch-up is exact. Define the catch-up step anyway, as the hook later systems plug into.
+  → **Answered 2026-12-08:** an event queue sorted by universe time; each system gives `advance(from, to)` and the events it schedules. One function serves opening the game, time skip and the notification timeline.
 
 ## 3. Saving → `foundations/persistence.md`
 
