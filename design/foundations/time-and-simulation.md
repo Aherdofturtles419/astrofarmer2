@@ -74,6 +74,18 @@ Every object's position is "which parent, plus where in that parent's frame", fo
 
 Distances between stars depend on how fast interstellar travel is, which is not designed yet ([open questions](../open-questions.md)).
 
+### Vessel states
+Every vessel is in exactly one state. The state says how it moves, including when nobody is watching.
+
+| State | When | How it moves | Unwatched / game closed |
+|---|---|---|---|
+| **Landed** | Resting on the ground, or floating on water | Stuck to the surface as "angle + height", turning with the body | Exact: worked out from universe time |
+| **On rails** | Above the air, engines off | Kepler orbit in its sphere of influence, or a straight line in interstellar space | Exact: worked out from universe time |
+| **Flying** | Engines on, in the air, or touching the ground while moving | Step-by-step physics at 120 Hz | Only while inside the physics bubble (see below) |
+| **Destroyed** | Crashed or deleted | Removed from the save | — |
+
+**Physics bubble:** the active vessel, and every *flying* vessel within 2.5 km of it, gets step-by-step physics. So a dropped stage falling nearby is simulated. Numbers in [`../data/simulation.csv`](../data/simulation.csv). What happens to a flying vessel that leaves the bubble, or when the player switches away or closes the game, is not decided yet (milestone 1, section 2).
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 

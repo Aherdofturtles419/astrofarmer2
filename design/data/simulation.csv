@@ -1,0 +1,3 @@
+id,value,unit,notes
+physics_step,0.008333,s,"Fixed physics step: 1/120 s (from the prototype)."
+physics_bubble,2500,m,"Vessels within this distance of the active vessel that are in the flying state also get step-by-step physics (KSP style)."
