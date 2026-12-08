@@ -81,7 +81,8 @@ Each item is a question that must be answered before this milestone can be built
 
 ## 6. The home star system → `systems/star-systems.md`
 
-- [ ] **Hand-made or generated?** The home system (Sun, Earth, Moon) fixed by hand like the launch site, or generated from the seed? (Decision record.) Later systems are generated either way; decide how the home system's data fits that format.
+- [x] **Hand-made or generated?** The home system (Sun, Earth, Moon) fixed by hand like the launch site, or generated from the seed? (Decision record.) Later systems are generated either way; decide how the home system's data fits that format.
+  → **Answered 2026-12-08:** the Solar System is hand-made and the same every time; nearby stars are real (real names, known exoplanets); beyond that, generated. Same data format for all ([0011](../decisions/0011-real-neighbourhood-procedural-beyond.md)).
 - [ ] **What the Sun looks like** in the sky, and whether it lights planets from one side (day and night sides).
 - [ ] **The Moon in Earth's sky,** drawn where it really is in its orbit, as in the concept art.
 - [ ] **Sunrise and sunset colours** (developer's requirement, 2026-12-08): on planets with an atmosphere, sunrise and sunset colours must be shown accurately in the sky, the air and the clouds. Decide how: real light scattering (blue sky and red sunsets come out of the physics, and other planets' air gives its own colours), or a hand-tuned colour ramp by Sun angle. Also how it stays fast enough on the phone, since the prototype's clouds are pre-painted with the Sun fixed at the upper left.

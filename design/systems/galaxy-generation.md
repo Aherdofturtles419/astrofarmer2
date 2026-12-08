@@ -28,6 +28,9 @@ Calculable for any moment. Stars don't move; planets follow fixed rails worked o
 
 ## Rules and numbers
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
+### Three zones
+[0011](../decisions/0011-real-neighbourhood-procedural-beyond.md): the **Solar System** is hand-made; the **real neighbourhood** (stars near the Sun) comes from real star catalogues, with real names and known exoplanets, and missing data filled in by fixed generation; **beyond** that, everything is generated from the save's galaxy seed as below. The first two zones are the same in every save. Real 3D positions are flattened onto the galaxy's plane.
+
 ### Layout and generating on demand
 - The galaxy is a flat 2D disc of stars at fixed spots, in the galaxy frame (see coordinates in [`../foundations/time-and-simulation.md`](../foundations/time-and-simulation.md)).
 - The disc is split into a grid of **sectors**. A sector's stars are generated from (galaxy seed, sector x, sector y) only when something needs them, so the galaxy can hold millions of stars at no cost until visited.
@@ -43,5 +46,7 @@ Calculable for any moment. Stars don't move; planets follow fixed rails worked o
 ## Open questions
 <!-- Also add blocking ones to ../open-questions.md. -->
 - How fast is interstellar travel? It sets the distance between stars. See [`../open-questions.md`](../open-questions.md).
+- How big is the real neighbourhood, and where does generation take over?
+- Star systems with two or three stars (common nearby, such as Alpha Centauri).
 
 ## Out of scope
