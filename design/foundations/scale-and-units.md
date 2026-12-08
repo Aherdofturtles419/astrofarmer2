@@ -50,6 +50,14 @@ Numbers: [`../data/bodies.csv`](../data/bodies.csv), row `moon`.
 - **What follows:** the Moon goes round Earth in about 2.3 hours, so it visibly moves across the sky during a session. In Earth's sky it is about 4.9° wide, roughly ten times the real Moon, which suits the concept art. Its sphere of influence reaches about 38 km from its centre.
 - **Low Moon orbit:** about 10 minutes at about 97 m/s. Climbing to it takes about 1.5 minutes at a thrust-to-weight ratio of 2, using the same estimate as Earth.
 - Faster trips are possible by spending more Δv; 30 minutes is the cheap route.
+
+### The Sun and Earth's year
+Numbers: [`../data/bodies.csv`](../data/bodies.csv), rows `sun` and `earth`.
+
+- **Earth's year: 8.5 hours.** This follows from the 6-hour Mars trip ([0004](../decisions/0004-mars-trip-six-hours.md)), with Mars at its real distance ratio of 1.52× Earth's: a minimum-energy trip takes about 71% of the home year. Check: 6.0 h.
+- **Earth–Sun distance: 5,000 km.** This fixes the Sun's gravity (μ ≈ 5.27 × 10¹² m³/s²), about 840 times Earth's mass where the real Sun is about 333,000 times. Nothing on screen shows this; it is part of the cheated scale.
+- **Why 5,000 km:** the farther the Sun, the smaller Earth's sphere of influence. At 5,000 km it reaches about 340 km, which leaves room for the Moon (222 km away, with its own ~38 km sphere). Beyond about 20,000 km the Moon would fall outside it.
+- **Mars launch windows** (for later milestones): Mars's year is about 16 h, so Earth lines up with Mars every **~18.1 hours**. Each window comes about 6 hours earlier on the clock than the one before and repeats about every 3 days. Many fall at night, which later systems (autopilot, notifications) must handle.
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
 
 ## Mobile UI
