@@ -41,6 +41,11 @@ Normal play has no time warp ([0001](../decisions/0001-no-time-warp.md)). Creati
 
 Both just add to the offset between universe time and real time. After a warp or skip, the world carries on at normal speed from the new time, including while the game is closed; nothing is lost and nothing stops.
 
+Warp is split in two, as in KSP. Levels and presets are in [`../data/time-warp.csv`](../data/time-warp.csv).
+- **On-rails warp** (up to 1,000×): only while the active vessel is coasting on rails or landed. Everything is worked out straight from universe time, so speed costs nothing.
+- **Physics warp** (up to 4×): while under power or in the air. Runs several fixed 1/120 s physics steps per real step, so it is kept low for the phone.
+- **Time skip:** same rule as on-rails warp. Presets: +10 min, +1 h, +6 h, +1 day.
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 

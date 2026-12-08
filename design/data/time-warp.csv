@@ -1,0 +1,4 @@
+kind,levels,allowed_when,notes
+rails_warp,"1,5,10,50,100,1000",Active vessel coasting on rails or landed (or the astronaut on the ground),"Creative mode only (0001). Positions worked out straight from universe time, so any speed is cheap. At 1000x, Earth's 8.5 h year passes in about 30 s."
+physics_warp,"1,2,3,4",Active vessel under power or in the air,"Creative mode only. Runs 2-4 physics steps (1/120 s each) per step of real time."
+time_skip,"600,3600,21600,86400",Same as rails_warp,"Creative mode only. Presets in seconds: +10 min, +1 h, +6 h, +1 day. Runs the same catch-up as returning after time away."
