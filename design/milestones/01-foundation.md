@@ -103,7 +103,8 @@ Each item is a question that must be answered before this milestone can be built
 
 - [x] **Fuel:** do rockets use fuel in creative mode? (Recommended: yes, so fuel and Δv matter, with an optional "infinite fuel" setting.) Thrust and fuel use per engine (the rocket equation).
   → **Answered 2026-12-08:** yes, with an infinite-fuel switch in creative. Engines are tuned for fun (roughly KSP feel), with placeholder numbers in `data/flight.csv`, to tune after play testing.
-- [ ] **Staging:** firing stages in order, decouplers, and what happens to dropped stages (they become separate vessels, or debris that is deleted).
+- [x] **Staging:** firing stages in order, decouplers, and what happens to dropped stages (they become separate vessels, or debris that is deleted).
+  → **Answered 2026-12-08:** KSP-style stage list and decoupler parts; dropped stages stay as vessels, with "delete all debris" and auto-delete in creative.
 - [ ] **Rigid vessels:** each vessel is one rigid body, no wobbly joints. (Decision record.) Centre of mass and turning from the parts.
 - [ ] **Steering:** where turning force comes from (reaction wheels, fins in the air, engines that swivel), and whether the SAS "hold this direction" from the prototype stays free.
 - [ ] **Off-centre designs:** what happens when engines are not balanced around the centre of mass.

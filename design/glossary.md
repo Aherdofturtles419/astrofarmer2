@@ -8,6 +8,8 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Astronaut | The player's character: walks on surfaces, gets into and out of vessels. | `systems/astronaut.md` |
 | Body | Any natural object with gravity that things can orbit or land on: a star, planet or moon. Has a sphere of influence. | `systems/star-systems.md` |
 | Creative mode | The game mode of milestone 1: every part unlocked and free, plus time warp, time skip and pause for testing. Stored in the save. | `systems/progression.md` |
+| Debris | A vessel with no crew and no probe core, such as a dropped stage. Creative mode can delete it. | `systems/orbits-and-flight.md` |
+| Decoupler | A part that, when its stage fires, splits the vessel in two at that point. | `systems/orbits-and-flight.md` |
 | Destroyed | Vessel state: crashed or deleted, and removed from the save. | `foundations/time-and-simulation.md` |
 | Encounter | The point where a predicted path enters another body's sphere of influence. | `systems/orbits-and-flight.md` |
 | Epoch | Universe time 0: the moment a save's new game was created. | `foundations/time-and-simulation.md` |
@@ -27,6 +29,7 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Rocket design | A saved plan of parts and stages, built in the editor. Launching it makes a new vessel. | `systems/vehicle-assembly.md` |
 | Sector | One square of the grid the galaxy is split into. Its stars are generated from the galaxy seed when first needed. | `systems/galaxy-generation.md` |
 | Sphere of influence (SOI) | The region around a body where only its gravity is used (patched conics). Radius = orbit distance × (body's μ ÷ parent's μ)^0.4. | `foundations/scale-and-units.md` |
+| Stage list | A vessel's ordered list of stages. The Stage button fires the next one. | `systems/orbits-and-flight.md` |
 | Stage | A group of parts that fire or separate together, in the order the player sets. | `systems/orbits-and-flight.md` |
 | Star | A body at the centre of a star system. The Sun is the home star. Its sphere of influence ends at the system edge. | `systems/star-systems.md` |
 | System edge | The boundary of a star system: the star's sphere of influence. Crossing it leads to or from interstellar space. | `systems/galaxy-generation.md` |

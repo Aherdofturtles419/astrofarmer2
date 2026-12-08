@@ -31,6 +31,13 @@
 - **Tuned for fun, not realism** (pillar 9). Real engine efficiency would make every trip need almost no fuel at this small scale (Moon and back is only ~1,100 m/s of Δv), so engines are made much less efficient: roughly KSP's feel, where staging matters and a Moon trip needs a 2–3 stage rocket.
 - The current numbers in [`../data/flight.csv`](../data/flight.csv) are **placeholders**, expected to change after play testing. Engines are less efficient in air than in vacuum.
 
+### Staging and dropped stages (decided 2026-12-08)
+- KSP style: each vessel has an ordered **stage list**. One **Stage** button fires the next stage, which lights its engines, fires its decouplers and opens its parachutes.
+- A **decoupler** is a part. Firing it splits the vessel in two at that point; the part below becomes a separate vessel.
+- **Dropped stages are vessels** and follow the usual rules: physics inside the physics bubble, then they finish their flight in the background (`foundations/time-and-simulation.md`). A crashed stage is destroyed. One that lands or stays in orbit **remains** as a vessel.
+- **Debris** is a vessel with no crew and no probe core. Creative mode has a **"delete all debris"** button in the vessel list, and an **auto-delete debris** setting.
+- Later (survival): landed or orbiting debris can be recovered for parts or salvage.
+
 ### The predicted path across spheres of influence
 KSP style, decided 2026-12-08. Numbers in [`../data/map.csv`](../data/map.csv).
 
