@@ -46,6 +46,9 @@ Warp is split in two, as in KSP. Levels and presets are in [`../data/time-warp.c
 - **Physics warp** (up to 4×): while under power or in the air. Runs several fixed 1/120 s physics steps per real step, so it is kept low for the phone.
 - **Time skip:** same rule as on-rails warp. Presets: +10 min, +1 h, +6 h, +1 day.
 
+### Bodies on rails
+The Sun is fixed. Planets and moons follow fixed **elliptical** (Kepler) orbits worked out from universe time, using the same maths as vessel orbits. The home system uses the real eccentricities (Earth 0.017, Moon 0.055), in [`../data/bodies.csv`](../data/bodies.csv). Generated systems later use the same format.
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 
