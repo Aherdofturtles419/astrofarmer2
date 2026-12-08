@@ -41,7 +41,8 @@ Each item is a question that must be answered before this milestone can be built
   → **Answered 2026-12-08:** four nested levels (galaxy → star system → body → surface), positions always relative to a parent, interstellar space beyond each system edge, drawing relative to the camera. Built to scale to a whole galaxy.
 - [x] **Bodies on rails:** the Sun is fixed, Earth and Moon follow fixed orbits computed from the clock. Circular or elliptical?
   → **Answered 2026-12-08:** elliptical, at real eccentricities (Earth 0.017, Moon 0.055).
-- [ ] **Patched conics:** how a vessel switches between the Sun's, Earth's and Moon's spheres of influence, and how the predicted path is drawn across a switch (for example, "Moon encounter in 2 h 10 m").
+- [x] **Patched conics:** how a vessel switches between the Sun's, Earth's and Moon's spheres of influence, and how the predicted path is drawn across a switch (for example, "Moon encounter in 2 h 10 m").
+  → **Answered 2026-12-08:** KSP style, up to 3 patches, encounter and impact markers, and a ghost of any body whose orbital path the vessel passes near, shown where it will be at the closest pass. In `systems/orbits-and-flight.md`.
 - [ ] **Vessel states:** list every state a vessel can be in (on the ground, flying under power, coasting on rails, in the air, destroyed) and how each one moves when the player isn't watching it.
 - [ ] **Many vessels at once:** only the vessel being flown is simulated step by step; the rest are on rails or landed. What happens when the player switches away from a vessel that is in the air or under power?
 - [ ] **Closing the game mid-flight:** what happens to a vessel that is under power or in the air when the game closes. Pillar 6 says it must not just crash. Freeze it? Treat it as landed or on rails? Refuse to close?
