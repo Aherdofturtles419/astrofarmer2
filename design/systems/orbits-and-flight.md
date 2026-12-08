@@ -25,6 +25,12 @@
 
 ## Rules and numbers
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
+### Fuel and engines (decided 2026-12-08)
+- **Rockets use fuel, in creative mode too.** Creative mode has an **infinite fuel** switch for testing (stored in the save's creative settings).
+- An engine's thrust burns fuel at a rate set by its **exhaust speed**: fuel used per second = thrust ÷ exhaust speed. The rocket equation follows: Δv = exhaust speed × ln(full mass ÷ empty mass).
+- **Tuned for fun, not realism** (pillar 9). Real engine efficiency would make every trip need almost no fuel at this small scale (Moon and back is only ~1,100 m/s of Δv), so engines are made much less efficient: roughly KSP's feel, where staging matters and a Moon trip needs a 2–3 stage rocket.
+- The current numbers in [`../data/flight.csv`](../data/flight.csv) are **placeholders**, expected to change after play testing. Engines are less efficient in air than in vacuum.
+
 ### The predicted path across spheres of influence
 KSP style, decided 2026-12-08. Numbers in [`../data/map.csv`](../data/map.csv).
 
