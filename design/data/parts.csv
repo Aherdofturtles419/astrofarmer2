@@ -1,1 +1,29 @@
-id,name,category,mass,cost,stats,notes
+id,name,category,size,diameter_m,length_m,mass_empty_kg,mass_full_kg,attach,crash_speed_ms,cost,stats,notes
+capsule,Crew capsule,control,medium,3,3,3000,3000,"top,bottom",14,,seats=1; battery_ec=50; wheel_torque_knm=100; sas=yes,Holds the astronaut. Flown by hand if out of power (no SAS).
+probe_core,Probe core,control,small,1.5,0.6,200,200,"top,bottom",8,,battery_ec=20; wheel_torque_knm=10; sas=yes; control_ec_per_s=0.05,Controls a vessel without crew; needs electricity.
+tank_small_short,"Fuel tank, small, short",tank,small,1.5,2,437,3500,"top,bottom",8,,,"Full mass = fuel at ~1,000 kg/m³ of tank volume; empty = 1/8 of full."
+tank_small_long,"Fuel tank, small, long",tank,small,1.5,4,887,7100,"top,bottom",8,,,"Full mass = fuel at ~1,000 kg/m³ of tank volume; empty = 1/8 of full."
+tank_medium_short,"Fuel tank, medium, short",tank,medium,3,3,2650,21200,"top,bottom",8,,,"Full mass = fuel at ~1,000 kg/m³ of tank volume; empty = 1/8 of full."
+tank_medium_long,"Fuel tank, medium, long",tank,medium,3,6,5300,42400,"top,bottom",8,,,"Full mass = fuel at ~1,000 kg/m³ of tank volume; empty = 1/8 of full."
+tank_large_short,"Fuel tank, large, short",tank,large,5,5,12275,98200,"top,bottom",8,,,"Full mass = fuel at ~1,000 kg/m³ of tank volume; empty = 1/8 of full."
+tank_large_long,"Fuel tank, large, long",tank,large,5,10,24537,196300,"top,bottom",8,,,"Full mass = fuel at ~1,000 kg/m³ of tank volume; empty = 1/8 of full."
+engine_launch_small,"Launch engine, small",engine,small,1.5,1.5,500,500,"top,bottom",4,,thrust_kn=120; ve_sea_level=500; ve_vacuum=600; gimbal_deg=5; alternator_ec_per_s=0.5,Good in air.
+engine_launch_medium,"Launch engine, medium",engine,medium,3,2.5,3000,3000,"top,bottom",4,,thrust_kn=900; ve_sea_level=500; ve_vacuum=600; gimbal_deg=5; alternator_ec_per_s=1,
+engine_launch_large,"Launch engine, large",engine,large,5,4,10000,10000,"top,bottom",4,,thrust_kn=4000; ve_sea_level=500; ve_vacuum=600; gimbal_deg=4; alternator_ec_per_s=2,
+engine_vacuum_small,"Vacuum engine, small",engine,small,1.5,1.2,400,400,"top,bottom",4,,thrust_kn=30; ve_sea_level=250; ve_vacuum=800; gimbal_deg=3,"Poor in air, best in space."
+engine_vacuum_medium,"Vacuum engine, medium",engine,medium,3,2,1500,1500,"top,bottom",4,,thrust_kn=150; ve_sea_level=250; ve_vacuum=800; gimbal_deg=3,
+decoupler_small,"Stack decoupler, small",structure,small,1.5,0.3,100,100,"top,bottom",8,,,Splits the vessel here when its stage fires.
+decoupler_medium,"Stack decoupler, medium",structure,medium,3,0.3,300,300,"top,bottom",8,,,Splits the vessel here when its stage fires.
+decoupler_large,"Stack decoupler, large",structure,large,5,0.3,800,800,"top,bottom",8,,,Splits the vessel here when its stage fires.
+decoupler_side,Side decoupler,structure,side,,0.5,100,100,side,8,,,Holds a side booster; releases it when its stage fires.
+adapter_small_medium,"Adapter, small to medium",structure,small-medium,1.5/3,1.5,200,200,"top,bottom",8,,,
+adapter_medium_large,"Adapter, medium to large",structure,medium-large,3/5,2,600,600,"top,bottom",8,,,
+nose_small,"Nose cone, small",structure,small,1.5,1.7999999999999998,100,100,bottom,8,,drag=low,Cuts air drag.
+nose_medium,"Nose cone, medium",structure,medium,3,3.5999999999999996,300,300,bottom,8,,drag=low,Cuts air drag.
+nose_large,"Nose cone, large",structure,large,5,6.0,800,800,bottom,8,,drag=low,Cuts air drag.
+fins,Fins,side,side,,2,100,100,side,8,,lift=yes,Turn the vessel in air; better at speed.
+legs,Landing legs,side,side,,3,200,200,side,12,,,Absorb hard landings.
+parachute,Parachute,side,side,,1,200,200,"side,top",8,,tear_speed_ms=250,Opens when its stage fires or by button; tears if opened faster than tear_speed.
+reaction_wheel,Reaction wheel,side,side,,1,200,200,side,8,,wheel_torque_knm=300; wheel_ec_per_s=1,Uses electricity while turning.
+battery,Battery,side,side,,0.5,100,100,side,8,,battery_ec=200,
+solar_panel,Solar panel,side,side,,2,50,50,side,4,,solar_ec_per_s=2,Fixed. Charges only in sunlight; rate given at Earth's distance from the Sun.

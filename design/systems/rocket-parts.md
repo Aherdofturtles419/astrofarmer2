@@ -25,6 +25,14 @@
 
 ## Rules and numbers
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
+### The starting parts (decided 2026-12-08)
+28 parts, all in [`../data/parts.csv`](../data/parts.csv): crew capsule, probe core, short and long fuel tanks in each diameter, launch engines in each diameter, small and medium vacuum engines, stack decouplers in each diameter, a side decoupler, two adapters, nose cones in each diameter, fins, landing legs, parachute, reaction wheel, battery and solar panel.
+
+- **Every number is a placeholder, tuned for fun not realism** (pillar 9), to be changed after play testing. For scale: a capsule on two long medium tanks with a medium launch engine has about 930 m/s of Δv and a thrust-to-weight ratio of about 1.4, enough for orbit (~600 m/s) but not the Moon without staging.
+- Each part has size, mass empty and full, attach points, crash speed and a **cost** (empty for now; creative mode ignores it, survival will use it). The `stats` column holds part-specific values: thrust and exhaust speeds for engines, electricity for batteries, panels and wheels, tear speed for parachutes.
+- Electricity is counted in **EC** (electric charge units).
+- **Crew:** only the crew capsule holds the astronaut (one seat). A vessel without crew is flown through a probe core, which needs electricity. With neither, it is debris.
+
 ### How parts attach (decided 2026-12-08)
 [0013](../decisions/0013-parts-stack-and-side-attach.md): stack parts snap into a column through top and bottom attach points; side parts (fins, legs, solar panels, reaction wheels, parachutes, side boosters through a side decoupler) attach to the sides of stack parts. Mirror symmetry (left/right) is on by default. Stack parts come in three diameters to start with (small 1.5 m, medium 3 m, large 5 m; placeholders in [`../data/sizes.csv`](../data/sizes.csv)), with adapters between them.
 

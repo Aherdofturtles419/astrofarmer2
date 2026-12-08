@@ -11,6 +11,7 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Debris | A vessel with no crew and no probe core, such as a dropped stage. Creative mode can delete it. | `systems/orbits-and-flight.md` |
 | Decoupler | A part that, when its stage fires, splits the vessel in two at that point. | `systems/orbits-and-flight.md` |
 | Destroyed | Vessel state: crashed or deleted, and removed from the save. | `foundations/time-and-simulation.md` |
+| EC | Electric charge: the unit electricity is counted in. | `systems/rocket-parts.md` |
 | Electricity | A vessel resource made by batteries, solar panels and engine alternators, and used by reaction wheels and probe cores. | `systems/orbits-and-flight.md` |
 | Encounter | The point where a predicted path enters another body's sphere of influence. | `systems/orbits-and-flight.md` |
 | Epoch | Universe time 0: the moment a save's new game was created. | `foundations/time-and-simulation.md` |

@@ -1,6 +1,0 @@
-id,value,unit,notes
-launch_engine_exhaust_speed_sea_level,500,m/s,"PLACEHOLDER, tuned for fun not realism; expect changes after play testing. Moves onto the engine parts in parts.csv when they are defined (section 9)."
-launch_engine_exhaust_speed_vacuum,600,m/s,"PLACEHOLDER. Launch engines lose some efficiency in air."
-vacuum_engine_exhaust_speed_sea_level,250,m/s,"PLACEHOLDER. Vacuum engines are poor in air."
-vacuum_engine_exhaust_speed_vacuum,800,m/s,"PLACEHOLDER. Best in space."
-parachute_tear_speed,250,m/s,"PLACEHOLDER. A parachute opened faster than this (relative to the air) tears. Moves onto the parachute part in parts.csv (section 9)."

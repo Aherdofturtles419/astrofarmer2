@@ -102,7 +102,7 @@ Each item is a question that must be answered before this milestone can be built
 ## 8. Flight → `systems/orbits-and-flight.md`
 
 - [x] **Fuel:** do rockets use fuel in creative mode? (Recommended: yes, so fuel and Δv matter, with an optional "infinite fuel" setting.) Thrust and fuel use per engine (the rocket equation).
-  → **Answered 2026-12-08:** yes, with an infinite-fuel switch in creative. Engines are tuned for fun (roughly KSP feel), with placeholder numbers in `data/flight.csv`, to tune after play testing.
+  → **Answered 2026-12-08:** yes, with an infinite-fuel switch in creative. Engines are tuned for fun (roughly KSP feel), with placeholder numbers on the engine parts in `data/parts.csv`, to tune after play testing.
 - [x] **Staging:** firing stages in order, decouplers, and what happens to dropped stages (they become separate vessels, or debris that is deleted).
   → **Answered 2026-12-08:** KSP-style stage list and decoupler parts; dropped stages stay as vessels, with "delete all debris" and auto-delete in creative.
 - [x] **Rigid vessels:** each vessel is one rigid body, no wobbly joints. (Decision record.) Centre of mass and turning from the parts.
@@ -126,10 +126,13 @@ Each item is a question that must be answered before this milestone can be built
 
 - [x] **How parts attach in 2D:** stacked top to bottom only, or also on the sides (radial)? Mirror symmetry for side parts? (Decision record; it shapes the whole editor.)
   → **Answered 2026-12-08:** stack plus side parts, mirror symmetry on by default, three stack diameters to start ([0013](../decisions/0013-parts-stack-and-side-attach.md)).
-- [ ] **The minimum part list.** A suggested start: capsule, 2–3 fuel tank sizes, a launch engine, a vacuum engine, decoupler, nose cone, fins, landing legs, parachute, reaction wheel.
-- [ ] **Each part's numbers:** size, mass empty and full, attach points, thrust, fuel use, crash speed. These go in `data/parts.csv`.
+- [x] **The minimum part list.** A suggested start: capsule, 2–3 fuel tank sizes, a launch engine, a vacuum engine, decoupler, nose cone, fins, landing legs, parachute, reaction wheel.
+  → **Answered 2026-12-08:** 28 parts: crew capsule, probe core, short and long tanks in three diameters, five engines, decouplers, adapters, nose cones, fins, legs, parachute, reaction wheel, battery, solar panel.
+- [x] **Each part's numbers:** size, mass empty and full, attach points, thrust, fuel use, crash speed. These go in `data/parts.csv`.
+  → **Answered 2026-12-08:** placeholders in `data/parts.csv`, tuned for fun, to change after play testing. Cost field present but ignored in creative.
 - [ ] **How parts are drawn:** in code, in the prototype rocket's style, so any stack looks like it belongs.
-- [ ] **Crew:** which parts can hold the astronaut, and whether a vessel without one can be flown.
+- [x] **Crew:** which parts can hold the astronaut, and whether a vessel without one can be flown.
+  → **Answered 2026-12-08:** only the crew capsule (1 seat) holds the astronaut; a vessel without crew is flown through a probe core.
 
 ## 10. Building rockets → `systems/vehicle-assembly.md`
 

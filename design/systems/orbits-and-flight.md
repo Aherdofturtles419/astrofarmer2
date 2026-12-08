@@ -29,7 +29,7 @@
 - **Rockets use fuel, in creative mode too.** Creative mode has an **infinite fuel and power** switch for testing (stored in the save's creative settings).
 - An engine's thrust burns fuel at a rate set by its **exhaust speed**: fuel used per second = thrust ÷ exhaust speed. The rocket equation follows: Δv = exhaust speed × ln(full mass ÷ empty mass).
 - **Tuned for fun, not realism** (pillar 9). Real engine efficiency would make every trip need almost no fuel at this small scale (Moon and back is only ~1,100 m/s of Δv), so engines are made much less efficient: roughly KSP's feel, where staging matters and a Moon trip needs a 2–3 stage rocket.
-- The current numbers in [`../data/flight.csv`](../data/flight.csv) are **placeholders**, expected to change after play testing. Engines are less efficient in air than in vacuum.
+- The current numbers, on the engine parts in [`../data/parts.csv`](../data/parts.csv), are **placeholders**, expected to change after play testing. Engines are less efficient in air than in vacuum.
 
 ### Staging and dropped stages (decided 2026-12-08)
 - KSP style: each vessel has an ordered **stage list**. One **Stage** button fires the next stage, which lights its engines, fires its decouplers and opens its parachutes.
@@ -61,7 +61,7 @@
 - **No re-entry heating in milestone 1:** air only slows vessels down (drag). Heat shields and burning up come in a later milestone.
 
 ### Landing and air (decided 2026-12-08)
-- **Parachutes:** a parachute part opens when its stage fires, or with its own button. It **tears** if opened faster than its tear speed (placeholder in `../data/flight.csv`), so the player lets drag slow the vessel first. Landing in water under a parachute is safe (floating counts as landed). Powered landings work everywhere, and are the only way on bodies with no air, like the Moon.
+- **Parachutes:** a parachute part opens when its stage fires, or with its own button. It **tears** if opened faster than its tear speed (placeholder on the parachute part in `../data/parts.csv`), so the player lets drag slow the vessel first. Landing in water under a parachute is safe (floating counts as landed). Powered landings work everywhere, and are the only way on bodies with no air, like the Moon.
 - **The air turns with the ground** (as in reality): drag is measured against air moving with the body's spin. A vessel standing on the ground feels no wind; launching eastward still gains the ground's speed. Weather winds on top of this belong to `climate-and-weather.md`.
 
 ### The predicted path across spheres of influence
