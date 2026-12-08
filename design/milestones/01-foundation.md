@@ -28,7 +28,8 @@ Each item is a question that must be answered before this milestone can be built
   → **Answered 2026-12-08:** standard formula, so Earth's is ~340 km and the Moon's ~38 km.
 - [x] **Does Earth spin?** If yes: day length, day and night, and the launch site moving under the sky. Spinning also gives rockets free sideways speed at launch and makes "landed" vessels move with the ground. If no: no day/night, simpler. (Decision record.)
   → **Answered 2026-12-08:** yes, once an hour (visible day ~68 min, ground ~52 m/s). Decision [0008](../decisions/0008-earth-spins-once-an-hour.md).
-- [ ] **Does the Moon spin?** Tidally locked (same face toward Earth), or not.
+- [x] **Does the Moon spin?** Tidally locked (same face toward Earth), or not.
+  → **Answered 2026-12-08:** tidally locked (one spin per ~2.3 h orbit, visible day ~3.15 h).
 - [ ] **The cheated scale:** how big the astronaut, rocket parts, buildings and trees are against the planet. The astronaut is new: how tall compared to the 105 m prototype rocket?
 
 ## 2. Time and simulation → `foundations/time-and-simulation.md`
@@ -65,6 +66,7 @@ Each item is a question that must be answered before this milestone can be built
 - [ ] **Hand-made or generated?** The home system (Sun, Earth, Moon) fixed by hand like the launch site, or generated from the seed? (Decision record.) Later systems are generated either way; decide how the home system's data fits that format.
 - [ ] **What the Sun looks like** in the sky, and whether it lights planets from one side (day and night sides).
 - [ ] **The Moon in Earth's sky,** drawn where it really is in its orbit, as in the concept art.
+- [ ] **Sunrise and sunset colours** (developer's requirement, 2026-12-08): on planets with an atmosphere, sunrise and sunset colours must be shown accurately in the sky, the air and the clouds. Decide how: real light scattering (blue sky and red sunsets come out of the physics, and other planets' air gives its own colours), or a hand-tuned colour ramp by Sun angle. Also how it stays fast enough on the phone, since the prototype's clouds are pre-painted with the Sun fixed at the upper left.
 
 ## 7. The Moon's surface → `systems/planets-and-terrain.md`
 

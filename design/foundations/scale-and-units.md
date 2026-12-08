@@ -73,6 +73,9 @@ Earth spins once an hour ([0008](../decisions/0008-earth-spins-once-an-hour.md))
 - Low orbital speed: about 437 m/s just above the air (33 km), and 458 m/s skimming the surface.
 - Launching with the spin needs about 385 m/s on top of the ground's own speed; launching against it, about 490 m/s.
 - Stationary orbit: about 127 km from Earth's centre.
+
+### The Moon's spin
+The Moon is tidally locked, like the real one: it spins once per orbit (~2.3 h), so the same face always points at Earth. From the near side, Earth stays at one spot in the sky. The visible day on the Moon is about 3.15 h, and its ground moves at about 6 m/s.
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
 
 ## Mobile UI
