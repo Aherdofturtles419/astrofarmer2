@@ -1,3 +1,6 @@
 id,what,size_m,notes
 astronaut,Astronaut height,1.8,"Real size (milestone 1, Q7). Expect tuning once seen on the phone."
 prototype_rocket,Prototype rocket (fins to escape tower),105,"About a Saturn V. Real size; in the parts system it becomes one big design among many."
+stack_small,Small stack diameter,1.5,"PLACEHOLDER. Probes and small landers. Real sizes (a Mercury capsule is ~1.9 m)."
+stack_medium,Medium stack diameter,3,"PLACEHOLDER. Crew capsules (a Soyuz is ~2.7 m, an Apollo capsule ~3.9 m)."
+stack_large,Large stack diameter,5,"PLACEHOLDER. Big launch stages. More sizes (the 10 m prototype rocket) can come later."

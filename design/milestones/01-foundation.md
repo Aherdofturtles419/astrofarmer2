@@ -124,7 +124,8 @@ Each item is a question that must be answered before this milestone can be built
 
 ## 9. Rocket parts → `systems/rocket-parts.md`, numbers in `data/parts.csv`
 
-- [ ] **How parts attach in 2D:** stacked top to bottom only, or also on the sides (radial)? Mirror symmetry for side parts? (Decision record; it shapes the whole editor.)
+- [x] **How parts attach in 2D:** stacked top to bottom only, or also on the sides (radial)? Mirror symmetry for side parts? (Decision record; it shapes the whole editor.)
+  → **Answered 2026-12-08:** stack plus side parts, mirror symmetry on by default, three stack diameters to start ([0013](../decisions/0013-parts-stack-and-side-attach.md)).
 - [ ] **The minimum part list.** A suggested start: capsule, 2–3 fuel tank sizes, a launch engine, a vacuum engine, decoupler, nose cone, fins, landing legs, parachute, reaction wheel.
 - [ ] **Each part's numbers:** size, mass empty and full, attach points, thrust, fuel use, crash speed. These go in `data/parts.csv`.
 - [ ] **How parts are drawn:** in code, in the prototype rocket's style, so any stack looks like it belongs.
