@@ -37,7 +37,8 @@ Each item is a question that must be answered before this milestone can be built
 
 - [x] **The universe clock:** what time 0 is (the epoch), and where "now" comes from in this milestone: the phone's clock, or the server's ([0007](../decisions/0007-server-stores-saves-phone-simulates.md)).
   → **Answered 2026-12-08:** each save starts at universe time 0; the phone's clock through one `now()` function for now. Creative mode gets time warp and time skip for testing ([0001](../decisions/0001-no-time-warp.md)).
-- [ ] **Coordinates:** the nesting (system → body → local), what each level's position is measured from, and drawing relative to the camera so numbers stay precise far from the Sun.
+- [x] **Coordinates:** the nesting (system → body → local), what each level's position is measured from, and drawing relative to the camera so numbers stay precise far from the Sun.
+  → **Answered 2026-12-08:** four nested levels (galaxy → star system → body → surface), positions always relative to a parent, interstellar space beyond each system edge, drawing relative to the camera. Built to scale to a whole galaxy.
 - [x] **Bodies on rails:** the Sun is fixed, Earth and Moon follow fixed orbits computed from the clock. Circular or elliptical?
   → **Answered 2026-12-08:** elliptical, at real eccentricities (Earth 0.017, Moon 0.055).
 - [ ] **Patched conics:** how a vessel switches between the Sun's, Earth's and Moon's spheres of influence, and how the predicted path is drawn across a switch (for example, "Moon encounter in 2 h 10 m").

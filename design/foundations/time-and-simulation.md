@@ -49,6 +49,31 @@ Warp is split in two, as in KSP. Levels and presets are in [`../data/time-warp.c
 ### Bodies on rails
 The Sun is fixed. Planets and moons follow fixed **elliptical** (Kepler) orbits worked out from universe time, using the same maths as vessel orbits. The home system uses the real eccentricities (Earth 0.017, Moon 0.055), in [`../data/bodies.csv`](../data/bodies.csv). Generated systems later use the same format.
 
+### Coordinates
+Positions are always stored **relative to something nearby**, never as one galaxy-wide number. 64-bit floats (JavaScript's `number`, Python's `float`) have a fixed number of digits, so the further from 0, the coarser the smallest step: about 0.000001 mm at 5,000 km, 0.1 mm at a billion km, and 1.5 cm at 100 billion km, which would make landing legs jitter.
+
+Four nested levels:
+
+| Level | Centred on | Turns? | What lives here |
+|---|---|---|---|
+| **Galaxy** | the galaxy's centre | no | Stars, at fixed spots (they don't move in game time). Ships in interstellar space. |
+| **Star system** | its star | no | Planets on elliptical rails. Ships between planets. Ends at the system edge. |
+| **Body** | a planet or moon, out to its sphere of influence | no | Vessel orbits around it. |
+| **Surface** | a planet or moon | yes, with the body | Landed vessels, buildings, the astronaut, as "angle around the body + height". |
+
+Every object's position is "which parent, plus where in that parent's frame", for example:
+- landed: `{star, body: "moon", frame: "surface", angle, height}`
+- in orbit: `{star, body: "earth", frame: "orbit", orbit elements}`
+- between stars: `{frame: "interstellar", position, velocity, atTime}`
+
+**Patched conics across levels:** crossing a sphere of influence moves an object to the parent's (or child's) frame. Crossing a star's **system edge** moves it into **interstellar space**, where nothing pulls on it: a coasting ship moves in a straight line (position = start + velocity × time), which is exactly on rails. Crossing another star's edge moves it into that system.
+
+**Offline:** every body in every system and every coasting ship is worked out from universe time, so systems nobody looks at cost nothing until someone looks.
+
+**Drawing:** always relative to the camera. Subtract the camera's position at the right level first, so the canvas only ever sees small numbers. The map zooms through the levels (surface → body → system → galaxy) and draws children as dots once they get too small.
+
+Distances between stars depend on how fast interstellar travel is, which is not designed yet ([open questions](../open-questions.md)).
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 
