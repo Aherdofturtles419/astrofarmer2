@@ -25,6 +25,19 @@
 
 ## Rules and numbers
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
+### How a body is described (decided 2026-12-08)
+Every body (hand-made, real or generated) uses one format, so code never cares where a body came from. In code it is one typed description per body; the design CSVs (`../data/bodies.csv`, `../data/terrain.csv`) stay the human-readable source of the numbers. A generator for other stars only has to produce the same type.
+
+| Group | Fields |
+|---|---|
+| **Orbit** | parent, semi-major axis, eccentricity, orientation of the ellipse, position at time 0 |
+| **Body** | radius, gravity (μ), spin period or tidally locked |
+| **Atmosphere** | none, or height, thickness, and scattering settings for the colour table |
+| **Surface** | terrain style (Earth-like, cratered, …) and its settings, crust colours, seed |
+| **Life** | plants, water, weather: none or their settings (filled in later by the ecosystem) |
+
+The ellipse's orientation and the position at time 0 are chosen for the home system when it is built, so a new game opens at sunrise at the launch site with the Moon up.
+
 ### The Moon's surface (decided 2026-12-08)
 Mimic the real lunar landscape. Numbers and colours in [`../data/terrain.csv`](../data/terrain.csv).
 

@@ -94,7 +94,8 @@ Each item is a question that must be answered before this milestone can be built
 
 - [x] **Moon terrain:** crater style, colours, the crust cross-section, and its seed. No air, plants or weather.
   → **Answered 2026-12-08:** mimic the real Moon: large flat maria, mountains, craters of every scale, real-ish grey layers, fixed seed. In `systems/planets-and-terrain.md` and `data/terrain.csv`.
-- [ ] **How bodies are described in data,** so Earth and the Moon are two entries of one format (radius, gravity, atmosphere or none, colours, terrain settings).
+- [x] **How bodies are described in data,** so Earth and the Moon are two entries of one format (radius, gravity, atmosphere or none, colours, terrain settings).
+  → **Answered 2026-12-08:** one format in five groups (orbit, body, atmosphere, surface, life), the same for hand-made, real and generated bodies. In `systems/planets-and-terrain.md`.
 - [x] **Is there a landing site on the Moon,** or any flat place to land?
   → **Answered 2026-12-08:** no marked site; the flat maria are the natural landing areas.
 
