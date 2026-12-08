@@ -5,19 +5,32 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Term | Meaning | See |
 |---|---|---|
 | Active vessel | The vessel the player is flying or looking at right now. | `foundations/time-and-simulation.md` |
+| Astronaut | The player's character: walks on surfaces, gets into and out of vessels. | `systems/astronaut.md` |
+| Body | Any natural object with gravity that things can orbit or land on: a star, planet or moon. Has a sphere of influence. | `systems/star-systems.md` |
+| Creative mode | The game mode of milestone 1: every part unlocked and free, plus time warp, time skip and pause for testing. Stored in the save. | `systems/progression.md` |
 | Destroyed | Vessel state: crashed or deleted, and removed from the save. | `foundations/time-and-simulation.md` |
 | Encounter | The point where a predicted path enters another body's sphere of influence. | `systems/orbits-and-flight.md` |
 | Epoch | Universe time 0: the moment a save's new game was created. | `foundations/time-and-simulation.md` |
+| EVA | Extra-vehicular activity: the astronaut outside a vessel, on a surface or in space. | `systems/astronaut.md` |
 | Flying | Vessel state: engines on, in the air, or moving while touching the ground. Moved by step-by-step physics, only inside the physics bubble. | `foundations/time-and-simulation.md` |
 | Ghost | A faint drawing of a body where it will be at a future moment on the predicted path (an encounter, or the closest pass to its orbital path). | `systems/orbits-and-flight.md` |
 | Interstellar space | Outside every star's system edge. Nothing pulls on a ship there, so a coasting ship moves in a straight line. | `foundations/time-and-simulation.md` |
 | Landed | Vessel state: resting on the ground or floating on water. Stored as angle + height on the surface, turning with the body. | `foundations/time-and-simulation.md` |
+| Launch site | The fixed, hand-made area on Earth with the launch pad and the VAB, where rockets are rolled out and launched. | `systems/vehicle-assembly.md` |
+| Moon | Any body that orbits a planet. "The Moon" (capitalised) is Earth's moon. | `systems/star-systems.md` |
 | On rails | Vessel state: above the air with engines off. Its position is worked out from universe time (a Kepler orbit, or a straight line between stars). | `foundations/time-and-simulation.md` |
+| Part | One building block of a vessel (capsule, fuel tank, engine, decoupler…), with its own numbers in `data/parts.csv`. | `systems/rocket-parts.md` |
 | Patch | One piece of a predicted path inside a single sphere of influence. The map shows up to 3. | `systems/orbits-and-flight.md` |
 | Pause | Creative mode only: universe time stops, including while the game is closed, until the player unpauses. | `foundations/time-and-simulation.md` |
 | Physics bubble | The region within 2.5 km of the active vessel where flying vessels get step-by-step physics. | `foundations/time-and-simulation.md` |
+| Planet | A body that orbits a star. Earth is the home planet. | `systems/star-systems.md` |
+| Rocket design | A saved plan of parts and stages, built in the editor. Launching it makes a new vessel. | `systems/vehicle-assembly.md` |
 | Sector | One square of the grid the galaxy is split into. Its stars are generated from the galaxy seed when first needed. | `systems/galaxy-generation.md` |
+| Sphere of influence (SOI) | The region around a body where only its gravity is used (patched conics). Radius = orbit distance × (body's μ ÷ parent's μ)^0.4. | `foundations/scale-and-units.md` |
+| Stage | A group of parts that fire or separate together, in the order the player sets. | `systems/orbits-and-flight.md` |
+| Star | A body at the centre of a star system. The Sun is the home star. Its sphere of influence ends at the system edge. | `systems/star-systems.md` |
 | System edge | The boundary of a star system: the star's sphere of influence. Crossing it leads to or from interstellar space. | `systems/galaxy-generation.md` |
 | Time skip | Creative mode only: jump universe time ahead by a chosen amount, using the same catch-up as returning after time away. | [0001](decisions/0001-no-time-warp.md) |
 | Time warp | Creative mode only: universe time runs faster than real time while the game is open. Not in normal play. | [0001](decisions/0001-no-time-warp.md) |
 | Universe time | Seconds since the save's epoch. Everything on rails is worked out from it. Real time plus an offset that only creative-mode warp, skip and pause change. | `foundations/time-and-simulation.md` |
+| Vessel | Anything built from parts that exists in the world: a rocket in flight, a landed lander, or a dropped stage. Always in one vessel state (landed, on rails, flying or destroyed). | `foundations/time-and-simulation.md` |
