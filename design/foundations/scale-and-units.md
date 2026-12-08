@@ -58,6 +58,21 @@ Numbers: [`../data/bodies.csv`](../data/bodies.csv), rows `sun` and `earth`.
 - **Earth–Sun distance: 5,000 km.** This fixes the Sun's gravity (μ ≈ 5.27 × 10¹² m³/s²), about 840 times Earth's mass where the real Sun is about 333,000 times. Nothing on screen shows this; it is part of the cheated scale.
 - **Why 5,000 km:** the farther the Sun, the smaller Earth's sphere of influence. At 5,000 km it reaches about 340 km, which leaves room for the Moon (222 km away, with its own ~38 km sphere). Beyond about 20,000 km the Moon would fall outside it.
 - **Mars launch windows** (for later milestones): Mars's year is about 16 h, so Earth lines up with Mars every **~18.1 hours**. Each window comes about 6 hours earlier on the clock than the one before and repeats about every 3 days. Many fall at night, which later systems (autopilot, notifications) must handle.
+
+### Spheres of influence
+Each body's sphere of influence uses the standard formula: radius = orbit distance × (body's μ ÷ parent's μ)^0.4. Inside it, only that body's gravity is used (patched conics, [0003](../decisions/0003-orbits-on-rails.md)).
+
+- Earth: ~340 km from Earth's centre.
+- Moon: ~38 km from the Moon's centre. It sits well inside Earth's sphere (the Moon's far edge is at ~260 km).
+
+### Earth's spin
+Earth spins once an hour ([0008](../decisions/0008-earth-spins-once-an-hour.md)); the number is `rotation_period_s` in [`../data/bodies.csv`](../data/bodies.csv).
+
+- Visible day (sunrise to sunrise): about 68 minutes, since Earth also goes round the Sun.
+- Ground speed: about 52 m/s (188 km/h). In 2D every point on the surface moves at this speed.
+- Low orbital speed: about 437 m/s just above the air (33 km), and 458 m/s skimming the surface.
+- Launching with the spin needs about 385 m/s on top of the ground's own speed; launching against it, about 490 m/s.
+- Stationary orbit: about 127 km from Earth's centre.
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
 
 ## Mobile UI

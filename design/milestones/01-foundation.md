@@ -24,8 +24,10 @@ Each item is a question that must be answered before this milestone can be built
   → **Answered 2026-12-07:** real size and gravity ratios (8.2 km, 1.16 m/s²), a 30-minute trip from low orbit, so 222 km from Earth with a ~2.3 h orbit. In `data/bodies.csv`.
 - [x] **Sun:** its gravity (μ), Earth's distance from it, Earth's year. Must fit the 6-hour Mars trip ([0004](../decisions/0004-mars-trip-six-hours.md)) even though Mars isn't in this milestone.
   → **Answered 2026-12-08:** an 8.5 h year at 5,000 km, so the Sun's μ is about 5.27e12 and Mars windows come every ~18 h. In `data/bodies.csv`.
-- [ ] **Spheres of influence:** how far Earth's and the Moon's gravity "win". Usually computed from the masses and distances.
-- [ ] **Does Earth spin?** If yes: day length, day and night, and the launch site moving under the sky. Spinning also gives rockets free sideways speed at launch and makes "landed" vessels move with the ground. If no: no day/night, simpler. (Decision record.)
+- [x] **Spheres of influence:** how far Earth's and the Moon's gravity "win". Usually computed from the masses and distances.
+  → **Answered 2026-12-08:** standard formula, so Earth's is ~340 km and the Moon's ~38 km.
+- [x] **Does Earth spin?** If yes: day length, day and night, and the launch site moving under the sky. Spinning also gives rockets free sideways speed at launch and makes "landed" vessels move with the ground. If no: no day/night, simpler. (Decision record.)
+  → **Answered 2026-12-08:** yes, once an hour (visible day ~68 min, ground ~52 m/s). Decision [0008](../decisions/0008-earth-spins-once-an-hour.md).
 - [ ] **Does the Moon spin?** Tidally locked (same face toward Earth), or not.
 - [ ] **The cheated scale:** how big the astronaut, rocket parts, buildings and trees are against the planet. The astronaut is new: how tall compared to the 105 m prototype rocket?
 
