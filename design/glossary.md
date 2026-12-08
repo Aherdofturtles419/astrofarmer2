@@ -4,4 +4,7 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 
 | Term | Meaning | See |
 |---|---|---|
-| | | |
+| Epoch | Universe time 0: the moment a save's new game was created. | `foundations/time-and-simulation.md` |
+| Time skip | Creative mode only: jump universe time ahead by a chosen amount, using the same catch-up as returning after time away. | [0001](decisions/0001-no-time-warp.md) |
+| Time warp | Creative mode only: universe time runs faster than real time while the game is open. Not in normal play. | [0001](decisions/0001-no-time-warp.md) |
+| Universe time | Seconds since the save's epoch. Everything on rails is worked out from it. Real time plus an offset that only creative-mode warp and skip change. | `foundations/time-and-simulation.md` |
