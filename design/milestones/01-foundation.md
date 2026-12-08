@@ -113,7 +113,8 @@ Each item is a question that must be answered before this milestone can be built
   → **Answered 2026-12-08:** off-centre thrust spins the vessel; gimbals and wheels fight back; the editor shows the centre of mass and thrust line.
 - [x] **Electricity** (added 2026-12-08: reaction wheels use it): what produces it (batteries, solar panels, engines), what uses it, what happens when it runs out, and how it is computed while away.
   → **Answered 2026-12-08:** batteries, fixed solar panels and engine alternators; used by reaction wheels and probe cores; probes lose control when empty; charged at the orbit's average sunlight while away; creative switch is "infinite fuel and power".
-- [ ] **Breaking:** does the whole vessel explode on a hard hit (prototype), or do single parts break off?
+- [x] **Breaking:** does the whole vessel explode on a hard hit (prototype), or do single parts break off?
+  → **Answered 2026-12-08:** single parts break off at their own crash speed; pieces become separate vessels. Re-entry heating is left for a later milestone.
 - [ ] **Landing on Earth:** parachutes, or powered landing only?
 - [ ] **Planning burns:** are maneuver nodes (planned burns shown on the map) in this milestone, or only the live predicted path? Getting to the Moon without them is hard.
 - [ ] **Docking:** in or out of this milestone. (Recommended: out.)
@@ -162,7 +163,7 @@ Each item is a question that must be answered before this milestone can be built
 
 ## Out of this milestone
 
-Resources and deposits, production, logistics, construction (beyond the fixed launch site), the economy, the ecosystem, the autopilot, notifications, other planets and stars, galaxy generation, research and unlocks, docking (unless section 8 adds it), and multiplayer.
+Re-entry heating and heat shields, resources and deposits, production, logistics, construction (beyond the fixed launch site), the economy, the ecosystem, the autopilot, notifications, other planets and stars, galaxy generation, research and unlocks, docking (unless section 8 adds it), and multiplayer.
 
 Their docs stay at **idea**. Each answer above should still leave room for them, for example by giving parts a cost field that creative mode ignores.
 

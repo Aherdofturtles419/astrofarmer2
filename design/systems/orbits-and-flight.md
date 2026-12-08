@@ -54,6 +54,12 @@
 - **Offline:** landed and on-rails vessels don't steer, so they use nothing. Solar panels charge them at the average sunlight of their orbit (the shadowed fraction comes from geometry) until full; "battery full" is a scheduled event. Flying vessels: the background flight simulates power step by step.
 - **Creative:** the infinite-fuel switch becomes **infinite fuel and power**.
 
+### Breaking (decided 2026-12-08)
+- **Parts break one at a time**, KSP style. Each part has its own crash speed (in `../data/parts.csv`): landing legs take a lot, engine bells very little.
+- On impact, only the parts hit faster than their crash speed are destroyed. If that cuts the vessel in two, each piece becomes its own vessel, as when a decoupler fires.
+- A vessel with no parts left is destroyed.
+- **No re-entry heating in milestone 1:** air only slows vessels down (drag). Heat shields and burning up come in a later milestone.
+
 ### The predicted path across spheres of influence
 KSP style, decided 2026-12-08. Numbers in [`../data/map.csv`](../data/map.csv).
 
