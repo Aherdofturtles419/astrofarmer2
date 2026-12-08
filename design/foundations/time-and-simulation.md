@@ -84,12 +84,20 @@ Every vessel is in exactly one state. The state says how it moves, including whe
 | **Flying** | Engines on, in the air, or touching the ground while moving | Step-by-step physics at 120 Hz | Only while inside the physics bubble (see below) |
 | **Destroyed** | Crashed or deleted | Removed from the save | — |
 
-**Physics bubble:** the active vessel, and every *flying* vessel within 2.5 km of it, gets step-by-step physics. So a dropped stage falling nearby is simulated. Numbers in [`../data/simulation.csv`](../data/simulation.csv). What happens to a flying vessel that leaves the bubble, or when the player switches away or closes the game, is not decided yet (milestone 1, section 2).
+**Physics bubble:** the active vessel, and every *flying* vessel within 2.5 km of it, gets step-by-step physics. So a dropped stage falling nearby is simulated. Numbers in [`../data/simulation.csv`](../data/simulation.csv). 
+### Flying vessels nobody is watching
+A flying vessel the player stops watching (it leaves the physics bubble, the player switches to another vessel, or the game closes) **carries on with its controls as they were**: same throttle, same SAS setting. Pillar 6 ([0009](../decisions/0009-pillar-6-foreseeable-consequences.md)): bad outcomes are allowed when the player could have seen them coming, and the predicted path and impact markers show where it is heading.
+
+- The phone runs its remaining flight fast, step by step, right away, until it is **on rails, landed or destroyed**. That result, and the universe time it happens at, are saved as a scheduled event. A minute of falling is ~7,200 steps, a fraction of a second.
+- If the game is closed before that finishes, the catch-up on next open does it. The inputs are known, so the result is the same.
+- The same rule covers every vessel, crewed, probe or debris.
+- The result is known as soon as the vessel leaves the player's view, so the predicted timeline sent to the server ([0007](../decisions/0007-server-stores-saves-phone-simulates.md)) can include it ("Your rocket will crash in 3 m").
 
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 
 ## Edge cases and failure modes
+- **A flying vessel that never ends** (with creative mode's infinite fuel, a rocket hovering at full throttle): the background flight would never reach rails, landed or destroyed. It needs a limit; not decided yet.
 - **The phone's clock jumps backwards** (changed by hand, time zone bugs): universe time never runs backwards. The world holds still until real time catches up.
 - **The phone's clock jumps forwards** (changed by hand): in milestone 1 this works like a time skip. The server's clock fixes this later.
 

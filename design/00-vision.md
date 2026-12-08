@@ -33,9 +33,9 @@ Every automated machine replaces something the player once did themselves. Progr
 The ecosystem is a real trade-off to plan around, not a penalty meter. Dead worlds can be mined freely; living worlds have to be managed.
 *Settles questions like:* "Is pollution just a number that goes down?" No. It changes the world in ways the player can see and has to respond to.
 
-### 6. Being away is never a disaster
-Because the game runs while you sleep, nothing permanent happens just because you weren't watching. A burn fires on autopilot or the ship waits safely; it doesn't crash. Slow decline is fine; sudden collapse with no warning is not.
-*Settles questions like:* "Can the ecosystem collapse overnight?" Not without warnings far enough ahead to act on.
+### 6. Nothing bad happens that you couldn't have seen coming
+The world keeps going while you're away, so bad things can happen then: a ship on a collision course hits, a rocket left burning runs out of fuel and falls, the ecosystem wears down. But only as the result of something the player could see and act on before leaving. The game always shows where things are heading (predicted paths, trends, warnings with time to act), and being away never brings a disaster the player had no way to see or prevent. Replaces the earlier "Being away is never a disaster" ([0009](decisions/0009-pillar-6-foreseeable-consequences.md)).
+*Settles questions like:* "Can the ecosystem collapse overnight?" Only if the decline was visible and warned about early enough to act on. "Does a rocket keep burning after I close the game?" Yes, as it was set; if its path ends in the ground, the map showed that.
 
 ### 7. Plan, then let it fly
 Skill lies in designing rockets, routes, factories and autopilot programs, not in fast reflexes. Flying by hand is satisfying, but it is never required for long.
