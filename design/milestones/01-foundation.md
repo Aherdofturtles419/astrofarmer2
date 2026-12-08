@@ -76,7 +76,8 @@ Each item is a question that must be answered before this milestone can be built
 
 ## 5. Glossary → `glossary.md`
 
-- [ ] Define at least: body, star, planet, moon, vessel, part, rocket design, astronaut, EVA, stage, sphere of influence, on rails, active vessel, launch site, landed, creative mode, epoch.
+- [x] Define at least: body, star, planet, moon, vessel, part, rocket design, astronaut, EVA, stage, sphere of influence, on rails, active vessel, launch site, landed, creative mode, epoch.
+  → **Answered 2026-12-08:** all defined in `glossary.md` (30 terms), including that a dropped stage is a vessel.
 
 ## 6. The home star system → `systems/star-systems.md`
 
