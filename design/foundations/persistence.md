@@ -26,7 +26,7 @@
 - The astronaut: their surface position on a body, or which vessel they are inside.
 - Every vessel: its parts (with fuel left and which stages are used up), its state and position (landed angle and height, orbit elements, or the full physics state if flying), and its controls (throttle, SAS).
 - The event queue.
-- Saved rocket designs.
+- Saved rocket designs, each with its paint colours.
 - Creative-mode settings: infinite fuel and power, auto-delete debris.
 - Each vessel's stored electricity (part of its parts' state).
 - Each vessel's maneuver nodes.

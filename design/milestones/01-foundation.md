@@ -130,7 +130,8 @@ Each item is a question that must be answered before this milestone can be built
   → **Answered 2026-12-08:** 28 parts: crew capsule, probe core, short and long tanks in three diameters, five engines, decouplers, adapters, nose cones, fins, legs, parachute, reaction wheel, battery, solar panel.
 - [x] **Each part's numbers:** size, mass empty and full, attach points, thrust, fuel use, crash speed. These go in `data/parts.csv`.
   → **Answered 2026-12-08:** placeholders in `data/parts.csv`, tuned for fun, to change after play testing. Cost field present but ignored in creative.
-- [ ] **How parts are drawn:** in code, in the prototype rocket's style, so any stack looks like it belongs.
+- [x] **How parts are drawn:** in code, in the prototype rocket's style, so any stack looks like it belongs.
+  → **Answered 2026-12-08:** drawn in code in the prototype's style, shaded from the Sun's direction and tinted at sunset; a body and accent paint colour per design.
 - [x] **Crew:** which parts can hold the astronaut, and whether a vessel without one can be flown.
   → **Answered 2026-12-08:** only the crew capsule (1 seat) holds the astronaut; a vessel without crew is flown through a probe core.
 

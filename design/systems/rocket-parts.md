@@ -33,6 +33,13 @@
 - Electricity is counted in **EC** (electric charge units).
 - **Crew:** only the crew capsule holds the astronaut (one seat). A vessel without crew is flown through a probe core, which needs electricity. With neither, it is debris.
 
+### How parts are drawn (decided 2026-12-08)
+- **Drawn in code**, not as images: each part type has a drawing function that takes its diameter and length, so every size comes out right and all parts share one style.
+- **The prototype's house style** (`src/render/rocketDraw.ts`, matching the concept art): white bodies with black roll-pattern bands, dark metal engine bells with flame and glow, a silver-grey capsule, dark fins.
+- **Lit by the real Sun:** each part is shaded across its width from the Sun's direction and tinted by the atmosphere's sunlight colour (orange at sunset), as a cheap gradient recomputed as the Sun moves (`systems/star-systems.md`).
+- Thin seams between parts, so a stack reads as separate parts but still as one rocket.
+- **A paint colour per design:** the player picks the body colour (white by default) and an accent colour for bands, from a short list. Saved with the rocket design, and helps tell vessels apart on the map and in the vessel list.
+
 ### How parts attach (decided 2026-12-08)
 [0013](../decisions/0013-parts-stack-and-side-attach.md): stack parts snap into a column through top and bottom attach points; side parts (fins, legs, solar panels, reaction wheels, parachutes, side boosters through a side decoupler) attach to the sides of stack parts. Mirror symmetry (left/right) is on by default. Stack parts come in three diameters to start with (small 1.5 m, medium 3 m, large 5 m; placeholders in [`../data/sizes.csv`](../data/sizes.csv)), with adapters between them.
 
