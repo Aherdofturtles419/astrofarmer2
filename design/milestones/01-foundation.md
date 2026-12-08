@@ -83,9 +83,12 @@ Each item is a question that must be answered before this milestone can be built
 
 - [x] **Hand-made or generated?** The home system (Sun, Earth, Moon) fixed by hand like the launch site, or generated from the seed? (Decision record.) Later systems are generated either way; decide how the home system's data fits that format.
   → **Answered 2026-12-08:** the Solar System is hand-made and the same every time; nearby stars are real (real names, known exoplanets); beyond that, generated. Same data format for all ([0011](../decisions/0011-real-neighbourhood-procedural-beyond.md)).
-- [ ] **What the Sun looks like** in the sky, and whether it lights planets from one side (day and night sides).
-- [ ] **The Moon in Earth's sky,** drawn where it really is in its orbit, as in the concept art.
-- [ ] **Sunrise and sunset colours** (developer's requirement, 2026-12-08): on planets with an atmosphere, sunrise and sunset colours must be shown accurately in the sky, the air and the clouds. Decide how: real light scattering (blue sky and red sunsets come out of the physics, and other planets' air gives its own colours), or a hand-tuned colour ramp by Sun angle. Also how it stays fast enough on the phone, since the prototype's clouds are pre-painted with the Sun fixed at the upper left.
+- [x] **What the Sun looks like** in the sky, and whether it lights planets from one side (day and night sides).
+  → **Answered 2026-12-08:** 213 km radius (4.9° in the sky, same as the Moon, so eclipses happen). The only light: day and night sides, a dim blue night light, a white-yellow disc with a glow, and dimming during eclipses. In `systems/star-systems.md`.
+- [x] **The Moon in Earth's sky,** drawn where it really is in its orbit, as in the concept art.
+  → **Answered 2026-12-08:** drawn where it really is, lit by the Sun, so phases and daytime moons come out by themselves.
+- [x] **Sunrise and sunset colours** (developer's requirement, 2026-12-08): on planets with an atmosphere, sunrise and sunset colours must be shown accurately in the sky, the air and the clouds. Decide how: real light scattering (blue sky and red sunsets come out of the physics, and other planets' air gives its own colours), or a hand-tuned colour ramp by Sun angle. Also how it stays fast enough on the phone, since the prototype's clouds are pre-painted with the Sun fixed at the upper left.
+  → **Answered 2026-12-08:** real scattering, precomputed into a colour table per atmosphere when a save loads; clouds coloured at draw time. In `systems/climate-and-weather.md`.
 
 ## 7. The Moon's surface → `systems/planets-and-terrain.md`
 

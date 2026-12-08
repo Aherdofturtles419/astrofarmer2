@@ -25,6 +25,13 @@
 
 ## Rules and numbers
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
+### Sunlight (decided 2026-12-08)
+- **The Sun is the only light.** Every planet and moon has a lit day side and a dark night side; the line between them moves as the body spins. Rockets, trees, buildings and the astronaut are shaded from the Sun's real direction (the prototype's fixed "upper left" goes).
+- **Night:** a dim blue night light, brighter when the Moon is up, so night stays playable (pillar 9, "Looks real, tuned for fun"). Vessel lights may come later with parts.
+- **The Sun's look:** a white-yellow disc (4.9° wide from Earth) with a soft glow. Seen through air it turns orange and red near the horizon, coloured by the atmosphere's colour table (see `climate-and-weather.md`). From space: a white disc with a glow.
+- **Eclipses:** when a body covers part of the Sun's disc, sunlight dims by the fraction covered. A total eclipse brings darkness in the daytime.
+- **The Moon in Earth's sky** is drawn where it really is in its orbit, lit by the same rules, so its phases come out by themselves and it is visible in daytime too.
+
 ### The home system (the Solar System)
 Hand-made and the same in every save, terrain included ([0011](../decisions/0011-real-neighbourhood-procedural-beyond.md)). Milestone 1 has the Sun, Earth and the Moon (`../data/bodies.csv`). The other real planets and main moons come later, at the same scale; at the real distance ratios the trips take from about 2.5 h (Mercury) to about 11 days (Neptune). It uses the same data format as generated systems.
 

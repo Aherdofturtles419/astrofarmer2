@@ -26,6 +26,11 @@ Calculable for any moment: clouds and weather are not saved, so they must be wor
 
 ## Rules and numbers
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
+### Sky and sunset colours (decided 2026-12-08)
+- **Real light scattering, precomputed.** When a save loads, each atmosphere gets a small colour table: the colour of the sky and of sunlight for every Sun angle and height. It is computed from the physics (Rayleigh scattering, and Mie scattering for haze and the glow around the Sun). Each frame only looks colours up, which keeps it fast on the phone.
+- **Clouds** are no longer pre-painted with fixed light. Each cloud stores its shape and thickness, and is coloured when drawn with the table's sunlight colour (golden at sunset, grey-blue at night).
+- Other planets' air gets its own colours from the same code (for example, blue sunsets on Mars). Each atmosphere will need scattering settings in `../data/bodies.csv`; their exact form is not decided yet.
+
 Developer's requirement (2026-12-08): on planets with an atmosphere, sunrise and sunset colours are shown accurately in the sky, the air and the clouds. The method is not decided yet (milestone 1, section 6).
 
 ## Mobile UI
