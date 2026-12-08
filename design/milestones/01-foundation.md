@@ -60,8 +60,10 @@ Each item is a question that must be answered before this milestone can be built
   → **Answered 2026-12-08:** terrain, plants, clouds and weather, stars and planets, predicted paths. Weather must be worked out from the seed and universe time.
 - [x] **Where saves live in this milestone:** on the phone only for now, or on the server from the start? (Asks: is the server part of milestone 1?)
   → **Answered 2026-12-08:** on the device (IndexedDB) with Export / Import; no server ([0010](../decisions/0010-no-server-in-milestone-1.md)).
-- [ ] **When it saves:** on a timer, on leaving the game, on key events.
-- [ ] **Save versions:** each save carries a format version so older saves can be upgraded later.
+- [x] **When it saves:** on a timer, on leaving the game, on key events.
+  → **Answered 2026-12-08:** every 30 s, on leaving, and on key moments. Several named save slots, each its own universe that keeps running while not loaded.
+- [x] **Save versions:** each save carries a format version so older saves can be upgraded later.
+  → **Answered 2026-12-08:** a version number plus an upgrade function per format change, run in order on load.
 
 ## 4. Platform → `foundations/platform.md`
 
@@ -128,7 +130,7 @@ Each item is a question that must be answered before this milestone can be built
 
 ## 12. Screens and controls → `systems/ui-mobile.md`
 
-- [ ] **The screens:** walking on the surface, flying, the map (now covering the Sun, Earth and Moon), the rocket editor, and a vessel list for switching between vessels.
+- [ ] **The screens:** walking on the surface, flying, the map (now covering the Sun, Earth and Moon), the rocket editor, a vessel list for switching between vessels, and a save-picker for the named save slots.
 - [ ] **Getting between them:** which buttons lead where.
 - [ ] **Controls per screen:** walking controls (move, jump, enter), flight controls (prototype's, plus staging), map controls (zoom from the surface to the whole system).
 - [ ] **The camera:** zooming from a 2 m astronaut to the whole Earth–Moon system, and following the right thing.

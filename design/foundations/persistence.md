@@ -39,6 +39,17 @@
 ### Where saves live (milestone 1)
 No server in milestone 1 ([0010](../decisions/0010-no-server-in-milestone-1.md)). The save is a versioned JSON file kept in the browser's storage (IndexedDB) on the device. **Export** and **Import** buttons write it to a file and read it back, for backups and for moving saves between the desktop and the phone. The same file is uploaded once the server exists ([0007](../decisions/0007-server-stores-saves-phone-simulates.md)).
 
+### Save slots
+Several named save slots, picked from a save-picker screen. Each slot is its own universe, with its own seed and epoch. **A slot that isn't loaded keeps running in real time:** when it is loaded, catch-up runs from its last save to now, as for any return. Creative mode's pause is per slot. Export / Import works on one slot at a time.
+
+### When it saves
+- Every 30 seconds while playing (`autosave_interval` in [`../data/simulation.csv`](../data/simulation.csv)).
+- On leaving: when the app goes to the background, or the page is closed or hidden.
+- On key moments: launch, staging, landing, a vessel destroyed, a rocket design saved, switching slots.
+
+### Save versions
+Every save carries a format version number. Each format change comes with an upgrade function from the old version to the new one (v1 → v2). Loading an old save runs every upgrade in order, like database migrations (Django or Alembic in Python), so old saves keep working.
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 
