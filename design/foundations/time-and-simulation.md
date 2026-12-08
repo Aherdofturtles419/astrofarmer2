@@ -21,6 +21,7 @@
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->
 - `universeTime`: universe time at the moment of saving (seconds since the save's epoch).
 - `realTime`: the real clock at the same moment.
+- `paused`: creative mode only; while true, universe time doesn't advance, even while the game is closed.
 
 ## Offline behavior
 The game has a thin server ([0006](../decisions/0006-game-server.md), [0007](../decisions/0007-server-stores-saves-phone-simulates.md)): it stores saves, keeps the trusted clock and sends notifications. The phone computes the catch-up, and uploads its predicted timeline of upcoming events so the server can notify the player.
@@ -35,11 +36,13 @@ The game has a thin server ([0006](../decisions/0006-game-server.md), [0007](../
 - **Universe time is real time plus an offset:** on load, `universeTime = saved universeTime + (now() − saved realTime)`. So the world keeps running while the game is closed, and catch-up covers exactly the time away.
 
 ### Time warp and time skip (creative mode only)
-Normal play has no time warp ([0001](../decisions/0001-no-time-warp.md)). Creative mode adds two testing tools:
+Normal play has no time warp ([0001](../decisions/0001-no-time-warp.md)). Creative mode adds three testing tools:
 - **Time warp:** universe time runs faster than real time while the game is open.
 - **Time skip:** universe time jumps ahead by a chosen amount. It runs the same catch-up as reopening the game after being away, so it also tests catch-up.
 
-Both just add to the offset between universe time and real time. After a warp or skip, the world carries on at normal speed from the new time, including while the game is closed; nothing is lost and nothing stops.
+- **Pause:** universe time stops. It stays paused while the game is closed (the save remembers it), until the player unpauses. Nothing moves, so there is nothing to catch up.
+
+All three just add to the offset between universe time and real time. After a warp or skip, the world carries on at normal speed from the new time, including while the game is closed; nothing is lost and nothing stops.
 
 Warp is split in two, as in KSP. Levels and presets are in [`../data/time-warp.csv`](../data/time-warp.csv).
 - **On-rails warp** (up to 1,000×): only while the active vessel is coasting on rails or landed. Everything is worked out straight from universe time, so speed costs nothing.
@@ -97,7 +100,8 @@ A flying vessel the player stops watching (it leaves the physics bubble, the pla
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 
 ## Edge cases and failure modes
-- **A flying vessel that never ends** (with creative mode's infinite fuel, a rocket hovering at full throttle): the background flight would never reach rails, landed or destroyed. It needs a limit; not decided yet.
+- **A flying vessel that never ends** (with creative mode's infinite fuel, a rocket hovering at full throttle): after 10 minutes of background flight its engines shut down as if out of fuel, and it carries on from there (`background_flight_limit` in [`../data/simulation.csv`](../data/simulation.csv)).
+- **The phone stops the game for the player** (a call, a dead battery, the OS closing the app): treated like any other close. Flying vessels carry on as set. Accepted as foreseeable under pillar 6, since the predicted path was on screen.
 - **The phone's clock jumps backwards** (changed by hand, time zone bugs): universe time never runs backwards. The world holds still until real time catches up.
 - **The phone's clock jumps forwards** (changed by hand): in milestone 1 this works like a time skip. The server's clock fixes this later.
 

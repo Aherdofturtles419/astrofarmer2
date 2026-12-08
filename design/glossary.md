@@ -14,9 +14,10 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Landed | Vessel state: resting on the ground or floating on water. Stored as angle + height on the surface, turning with the body. | `foundations/time-and-simulation.md` |
 | On rails | Vessel state: above the air with engines off. Its position is worked out from universe time (a Kepler orbit, or a straight line between stars). | `foundations/time-and-simulation.md` |
 | Patch | One piece of a predicted path inside a single sphere of influence. The map shows up to 3. | `systems/orbits-and-flight.md` |
+| Pause | Creative mode only: universe time stops, including while the game is closed, until the player unpauses. | `foundations/time-and-simulation.md` |
 | Physics bubble | The region within 2.5 km of the active vessel where flying vessels get step-by-step physics. | `foundations/time-and-simulation.md` |
 | Sector | One square of the grid the galaxy is split into. Its stars are generated from the galaxy seed when first needed. | `systems/galaxy-generation.md` |
 | System edge | The boundary of a star system: the star's sphere of influence. Crossing it leads to or from interstellar space. | `systems/galaxy-generation.md` |
 | Time skip | Creative mode only: jump universe time ahead by a chosen amount, using the same catch-up as returning after time away. | [0001](decisions/0001-no-time-warp.md) |
 | Time warp | Creative mode only: universe time runs faster than real time while the game is open. Not in normal play. | [0001](decisions/0001-no-time-warp.md) |
-| Universe time | Seconds since the save's epoch. Everything on rails is worked out from it. Real time plus an offset that only creative-mode warp and skip change. | `foundations/time-and-simulation.md` |
+| Universe time | Seconds since the save's epoch. Everything on rails is worked out from it. Real time plus an offset that only creative-mode warp, skip and pause change. | `foundations/time-and-simulation.md` |
