@@ -105,9 +105,13 @@ Each item is a question that must be answered before this milestone can be built
   → **Answered 2026-12-08:** yes, with an infinite-fuel switch in creative. Engines are tuned for fun (roughly KSP feel), with placeholder numbers in `data/flight.csv`, to tune after play testing.
 - [x] **Staging:** firing stages in order, decouplers, and what happens to dropped stages (they become separate vessels, or debris that is deleted).
   → **Answered 2026-12-08:** KSP-style stage list and decoupler parts; dropped stages stay as vessels, with "delete all debris" and auto-delete in creative.
-- [ ] **Rigid vessels:** each vessel is one rigid body, no wobbly joints. (Decision record.) Centre of mass and turning from the parts.
-- [ ] **Steering:** where turning force comes from (reaction wheels, fins in the air, engines that swivel), and whether the SAS "hold this direction" from the prototype stays free.
-- [ ] **Off-centre designs:** what happens when engines are not balanced around the centre of mass.
+- [x] **Rigid vessels:** each vessel is one rigid body, no wobbly joints. (Decision record.) Centre of mass and turning from the parts.
+  → **Answered 2026-12-08:** yes, one rigid body per vessel ([0012](../decisions/0012-vessels-are-rigid.md)).
+- [x] **Steering:** where turning force comes from (reaction wheels, fins in the air, engines that swivel), and whether the SAS "hold this direction" from the prototype stays free.
+  → **Answered 2026-12-08:** turning from parts only: reaction wheels (use electricity), fins in air, gimbaled engines. SAS uses that turning force.
+- [x] **Off-centre designs:** what happens when engines are not balanced around the centre of mass.
+  → **Answered 2026-12-08:** off-centre thrust spins the vessel; gimbals and wheels fight back; the editor shows the centre of mass and thrust line.
+- [ ] **Electricity** (added 2026-12-08: reaction wheels use it): what produces it (batteries, solar panels, engines), what uses it, what happens when it runs out, and how it is computed while away.
 - [ ] **Breaking:** does the whole vessel explode on a hard hit (prototype), or do single parts break off?
 - [ ] **Landing on Earth:** parachutes, or powered landing only?
 - [ ] **Planning burns:** are maneuver nodes (planned burns shown on the map) in this milestone, or only the live predicted path? Getting to the Moon without them is hard.

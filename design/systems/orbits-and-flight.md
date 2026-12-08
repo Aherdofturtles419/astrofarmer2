@@ -38,6 +38,16 @@
 - **Debris** is a vessel with no crew and no probe core. Creative mode has a **"delete all debris"** button in the vessel list, and an **auto-delete debris** setting.
 - Later (survival): landed or orbiting debris can be recovered for parts or salvage.
 
+### Rigid vessels and turning (decided 2026-12-08)
+- **Each vessel is one rigid body** ([0012](../decisions/0012-vessels-are-rigid.md)). Parts set its mass, centre of mass and rotational inertia, which change as fuel drains and stages drop.
+- **Turning force comes only from parts:**
+  - **Reaction wheels** use electricity. They work everywhere.
+  - **Fins** only work in air, and work better at speed.
+  - **Gimbaled engines** swivel a few degrees to steer while firing.
+- **SAS** (hold direction) uses whatever turning force the vessel has, so with reaction wheels it also uses electricity.
+- **Off-centre designs:** thrust that doesn't pass through the centre of mass spins the vessel, as in reality. Gimbals and reaction wheels fight back if they are strong enough; otherwise it tumbles. The editor shows the centre of mass and the thrust line before launch.
+- **Electricity** is a new resource in milestone 1; where it comes from and what happens when it runs out is not decided yet.
+
 ### The predicted path across spheres of influence
 KSP style, decided 2026-12-08. Numbers in [`../data/map.csv`](../data/map.csv).
 
