@@ -11,6 +11,7 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Debris | A vessel with no crew and no probe core, such as a dropped stage. Creative mode can delete it. | `systems/orbits-and-flight.md` |
 | Decoupler | A part that, when its stage fires, splits the vessel in two at that point. | `systems/orbits-and-flight.md` |
 | Destroyed | Vessel state: crashed or deleted, and removed from the save. | `foundations/time-and-simulation.md` |
+| Electricity | A vessel resource made by batteries, solar panels and engine alternators, and used by reaction wheels and probe cores. | `systems/orbits-and-flight.md` |
 | Encounter | The point where a predicted path enters another body's sphere of influence. | `systems/orbits-and-flight.md` |
 | Epoch | Universe time 0: the moment a save's new game was created. | `foundations/time-and-simulation.md` |
 | EVA | Extra-vehicular activity: the astronaut outside a vessel, on a surface or in space. | `systems/astronaut.md` |
@@ -26,7 +27,10 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Pause | Creative mode only: universe time stops, including while the game is closed, until the player unpauses. | `foundations/time-and-simulation.md` |
 | Physics bubble | The region within 2.5 km of the active vessel where flying vessels get step-by-step physics. | `foundations/time-and-simulation.md` |
 | Planet | A body that orbits a star. Earth is the home planet. | `systems/star-systems.md` |
+| Probe core | A part that lets a vessel be controlled without crew. Needs electricity. | `systems/rocket-parts.md` |
+| Reaction wheel | Turns a vessel using electricity, in air or in space. Built into capsules and probe cores, and a separate, stronger part. | `systems/orbits-and-flight.md` |
 | Rocket design | A saved plan of parts and stages, built in the editor. Launching it makes a new vessel. | `systems/vehicle-assembly.md` |
+| SAS | Holds the vessel pointing in one direction, using whatever turning force it has. Built into capsules and probe cores. | `systems/orbits-and-flight.md` |
 | Sector | One square of the grid the galaxy is split into. Its stars are generated from the galaxy seed when first needed. | `systems/galaxy-generation.md` |
 | Sphere of influence (SOI) | The region around a body where only its gravity is used (patched conics). Radius = orbit distance × (body's μ ÷ parent's μ)^0.4. | `foundations/scale-and-units.md` |
 | Stage list | A vessel's ordered list of stages. The Stage button fires the next one. | `systems/orbits-and-flight.md` |

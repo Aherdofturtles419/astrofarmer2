@@ -27,7 +27,8 @@
 - Every vessel: its parts (with fuel left and which stages are used up), its state and position (landed angle and height, orbit elements, or the full physics state if flying), and its controls (throttle, SAS).
 - The event queue.
 - Saved rocket designs.
-- Creative-mode settings: infinite fuel, auto-delete debris.
+- Creative-mode settings: infinite fuel and power, auto-delete debris.
+- Each vessel's stored electricity (part of its parts' state).
 
 **Not saved:** anything rebuilt from the seed and universe time: terrain, plants, clouds and weather, stars and planets, and predicted paths.
 

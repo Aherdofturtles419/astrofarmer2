@@ -26,7 +26,7 @@
 ## Rules and numbers
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
 ### Fuel and engines (decided 2026-12-08)
-- **Rockets use fuel, in creative mode too.** Creative mode has an **infinite fuel** switch for testing (stored in the save's creative settings).
+- **Rockets use fuel, in creative mode too.** Creative mode has an **infinite fuel and power** switch for testing (stored in the save's creative settings).
 - An engine's thrust burns fuel at a rate set by its **exhaust speed**: fuel used per second = thrust ÷ exhaust speed. The rocket equation follows: Δv = exhaust speed × ln(full mass ÷ empty mass).
 - **Tuned for fun, not realism** (pillar 9). Real engine efficiency would make every trip need almost no fuel at this small scale (Moon and back is only ~1,100 m/s of Δv), so engines are made much less efficient: roughly KSP's feel, where staging matters and a Moon trip needs a 2–3 stage rocket.
 - The current numbers in [`../data/flight.csv`](../data/flight.csv) are **placeholders**, expected to change after play testing. Engines are less efficient in air than in vacuum.
@@ -46,7 +46,13 @@
   - **Gimbaled engines** swivel a few degrees to steer while firing.
 - **SAS** (hold direction) uses whatever turning force the vessel has, so with reaction wheels it also uses electricity.
 - **Off-centre designs:** thrust that doesn't pass through the centre of mass spins the vessel, as in reality. Gimbals and reaction wheels fight back if they are strong enough; otherwise it tumbles. The editor shows the centre of mass and the thrust line before launch.
-- **Electricity** is a new resource in milestone 1; where it comes from and what happens when it runs out is not decided yet.
+
+### Electricity (decided 2026-12-08)
+- **Made by:** a small built-in battery in every capsule and probe core (storage); battery parts (storage); fixed solar panels (only in sunlight: nothing on the night side, in a body's shadow or during an eclipse); and engine alternators (launch engines make a little while firing).
+- **Used by:** reaction wheels (while turning, or while SAS holds direction) and probe cores (to control the vessel). Lights and science come later.
+- **When it runs out:** reaction wheels and SAS stop. A probe with no power can't be controlled (no throttle, no staging) until its panels charge it. A crewed capsule can still throttle and stage by hand, but has no SAS. The vessel's readout shows a countdown ("Battery empty in 4 m"), so running out is never a surprise (pillar 6).
+- **Offline:** landed and on-rails vessels don't steer, so they use nothing. Solar panels charge them at the average sunlight of their orbit (the shadowed fraction comes from geometry) until full; "battery full" is a scheduled event. Flying vessels: the background flight simulates power step by step.
+- **Creative:** the infinite-fuel switch becomes **infinite fuel and power**.
 
 ### The predicted path across spheres of influence
 KSP style, decided 2026-12-08. Numbers in [`../data/map.csv`](../data/map.csv).

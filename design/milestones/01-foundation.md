@@ -111,7 +111,8 @@ Each item is a question that must be answered before this milestone can be built
   → **Answered 2026-12-08:** turning from parts only: reaction wheels (use electricity), fins in air, gimbaled engines. SAS uses that turning force.
 - [x] **Off-centre designs:** what happens when engines are not balanced around the centre of mass.
   → **Answered 2026-12-08:** off-centre thrust spins the vessel; gimbals and wheels fight back; the editor shows the centre of mass and thrust line.
-- [ ] **Electricity** (added 2026-12-08: reaction wheels use it): what produces it (batteries, solar panels, engines), what uses it, what happens when it runs out, and how it is computed while away.
+- [x] **Electricity** (added 2026-12-08: reaction wheels use it): what produces it (batteries, solar panels, engines), what uses it, what happens when it runs out, and how it is computed while away.
+  → **Answered 2026-12-08:** batteries, fixed solar panels and engine alternators; used by reaction wheels and probe cores; probes lose control when empty; charged at the orbit's average sunlight while away; creative switch is "infinite fuel and power".
 - [ ] **Breaking:** does the whole vessel explode on a hard hit (prototype), or do single parts break off?
 - [ ] **Landing on Earth:** parachutes, or powered landing only?
 - [ ] **Planning burns:** are maneuver nodes (planned burns shown on the map) in this milestone, or only the live predicted path? Getting to the Moon without them is hard.
