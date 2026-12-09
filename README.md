@@ -25,6 +25,8 @@ If VS Code says `npm` is not recognized, close VS Code completely and open it ag
 
 **On your phone:** run `npm run dev:lan`, then open the "Network" address it prints in Chrome on the S23. The phone has to be on the same Wi-Fi. Windows may ask whether Node.js can use the network; allow it on private networks. On the phone, the first touch switches the game to full screen.
 
+**Online:** every push to `main` builds the game and publishes it to GitHub Pages (`.github/workflows/pages.yml`), at https://aherdofturtles419.github.io/astrofarmer2/. Saves there are separate from the dev server's (the browser keeps them per address); use Export and Import to move one across.
+
 ## Controls
 
 | Action | Keyboard | Touch / mouse |
