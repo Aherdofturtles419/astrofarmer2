@@ -117,11 +117,22 @@ export const DRAG_REF_AREA_PER_KG = 4.9e-5;
 export const DECOUPLE_SPEED = 1.5;
 /** A pointed part on top (nose cone, capsule) cuts the frontal area the air pushes on to this share. */
 export const DRAG_NOSE_FACTOR = 0.5;
-/** Spin acceleration while a rotate control is held (rad/s²). */
-export const TURN_ACCEL = 3;
+/**
+ * Turning (milestone 1 step 11): the torque comes from parts (reaction wheels, fins, gimbaled
+ * engines); these only shape how the controls use it. Fastest spin the rotate buttons or SAS ask
+ * for (rad/s).
+ */
 export const MAX_TURN_RATE = 1.2;
-/** How quickly the autopilot stops the spin once rotate controls are released (per second). */
-export const SAS_DAMPING = 5;
+/** How quickly the controls try to reach the spin rate they want (s): smaller is snappier. */
+export const CONTROL_TAU = 0.1;
+/** SAS brakes using this share of the vessel's turning force, keeping the rest in hand, so it stops on target. */
+export const SAS_BRAKE = 0.6;
+/** Close to its target, SAS asks for this spin rate per radian left to turn (1/s). */
+export const SAS_GAIN = 2;
+/** Air density at sea level (kg/m³) where the body's air has relative density 1: for the push on fins. */
+export const SEA_LEVEL_DENSITY = 1.2;
+/** How often a vessel with solar panels looks where the Sun is (s of universe time). */
+export const SUN_CHECK_INTERVAL = 0.5;
 /** Throttle change per second while a throttle key is held. */
 export const KEY_THROTTLE_RATE = 0.8;
 

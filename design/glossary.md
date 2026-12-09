@@ -41,7 +41,7 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Recover | Remove a vessel from the game on purpose. In creative mode, any vessel anywhere. | `systems/vehicle-assembly.md` |
 | Regolith | The layer of fine grey dust on top of an airless body's ground (5 m on the Moon). | `systems/planets-and-terrain.md` |
 | Rocket design | A saved plan of parts and stages, built in the editor. Launching it makes a new vessel. | `systems/vehicle-assembly.md` |
-| SAS | Holds the vessel pointing in one direction, using whatever turning force it has. Built into capsules and probe cores. | `systems/orbits-and-flight.md` |
+| SAS | Holds the vessel pointing in one direction (hold, prograde or retrograde), using whatever turning force it has. Built into capsules and probe cores; needs electricity. | `systems/orbits-and-flight.md` |
 | Sector | One square of the grid the galaxy is split into. Its stars are generated from the galaxy seed when first needed. | `systems/galaxy-generation.md` |
 | Sphere of influence (SOI) | The region around a body where only its gravity is used (patched conics). Radius = orbit distance × (body's μ ÷ parent's μ)^0.4. | `foundations/scale-and-units.md` |
 | Stage list | A vessel's ordered list of stages. The Stage button fires the next one. | `systems/orbits-and-flight.md` |

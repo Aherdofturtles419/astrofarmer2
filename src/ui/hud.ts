@@ -1,3 +1,5 @@
+import { formatDuration } from '../sim/clock';
+
 function byId(id: string): HTMLElement {
   const el = document.getElementById(id);
   if (!el) throw new Error(`Missing element #${id}`);
@@ -38,6 +40,25 @@ export interface FuelValues {
   share: number;
   /** Speed change that fuel gives (m/s), or Infinity with infinite fuel. */
   deltaV: number;
+}
+
+/** What the power readout shows. */
+export interface PowerValues {
+  /** Electricity stored, as a share of what the vessel can hold (0..1), or null with no batteries. */
+  share: number | null;
+  /** Seconds until flat at the current drain (Infinity when charging or steady). */
+  left: number;
+  infinite: boolean;
+}
+
+/** What the SAS button shows. */
+export interface SasValues {
+  /** The mode, as the button says it, e.g. "HOLD". */
+  mode: string;
+  /** False with no part that has SAS (debris): the button is hidden. */
+  shown: boolean;
+  /** False when out of power. */
+  works: boolean;
 }
 
 /** What the time bar shows. */
@@ -82,6 +103,13 @@ export class Hud {
     label: byId('stage-label'),
   };
   private lastStageFill = -1;
+  private readonly power = {
+    pct: byId('power-pct'),
+    fill: byId('power-fill'),
+    left: byId('power-left'),
+  };
+  private lastPower = -1;
+  private readonly sasButton = byId('b-sas');
   private readonly time = {
     label: byId('time-label'),
     warp: byId('warp-label'),
@@ -119,6 +147,31 @@ export class Hud {
       const cls = infinite ? '' : v.share <= 0.0005 ? 'empty' : v.share < 0.15 ? 'low' : '';
       if (this.fuel.fill.className !== cls) this.fuel.fill.className = cls;
     }
+  }
+
+  setPower(v: PowerValues): void {
+    const none = v.share === null;
+    this.set(this.power.pct, v.infinite ? '∞' : none ? '—' : `${Math.round(v.share! * 100)}%`);
+    const w = Math.round((v.infinite ? 1 : (v.share ?? 0)) * 1000);
+    if (w !== this.lastPower) {
+      this.lastPower = w;
+      this.power.fill.style.width = `${w / 10}%`;
+      const share = v.share ?? 0;
+      const cls = v.infinite ? '' : share <= 0.0005 ? 'empty' : share < 0.2 ? 'low' : '';
+      if (this.power.fill.className !== cls) this.power.fill.className = cls;
+    }
+    // A countdown when the batteries are draining, so running flat is never a surprise.
+    const left = !v.infinite && v.left < 3600 && v.left > 0 ? `flat in ${formatDuration(v.left)}` : '';
+    this.set(this.power.left, left);
+  }
+
+  setSas(v: SasValues): void {
+    const el = this.sasButton;
+    const hide = !v.shown;
+    if (el.classList.contains('hidden') !== hide) el.classList.toggle('hidden', hide);
+    this.set(el, v.works ? `SAS · ${v.mode}` : 'SAS · NO POWER');
+    el.classList.toggle('on', v.works && v.mode !== 'OFF');
+    el.classList.toggle('dead', !v.works);
   }
 
   /** The STAGE button: how many stages are left (hidden at 0), and how far the hold has got (0..1). */

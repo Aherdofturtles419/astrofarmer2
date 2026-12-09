@@ -54,10 +54,18 @@ Parts keep the real sizes in `parts.csv` (the developer chose this at the start 
 - **Side parts** have no diameter; how far they stick out sideways is `reach_m` in the `stats` column (added 2026-12-09).
 - **Pointed tops:** a nose cone or capsule on top halves the frontal area the air pushes on (`DRAG_NOSE_FACTOR` in `src/config.ts`).
 
+### Turning and electricity numbers (decided 2026-12-09, step 11)
+- **Built-in reaction wheels use electricity too:** `wheel_ec_per_s` added for the capsule (0.5) and the probe core (0.1), the EC/s at full torque. Wheels use it in proportion to the torque they give.
+- **Fins:** `fin_area_m2` (2 per fin). The torque they can give = ½ × air density × speed² × fin area × the fin's distance from the centre of mass along the vessel.
+- **The probe core** stores 10 EC and uses 0.08 EC/s to stay in control (was 20 and 0.05), so a probe without a battery part runs flat during one night in low Earth orbit (about 170 s of shadow).
+- **Engine alternators** make their `alternator_ec_per_s` at full thrust, in proportion to the thrust.
+- **Solar panels** give `solar_ec_per_s` × the share of the Sun's disc that can be seen × the cosine of the angle between the panel's face and the Sun. A panel faces out from the side it is on, so with one on each side, one faces the Sun at a time. The Sun's distance doesn't count yet (only one star system, at Earth's distance).
+
 ### Built in milestone 1 so far
 Step 9 (2026-12-09):
 
 - **The catalog:** `npm run parts` (`scripts/parts-table.mjs`) copies `parts.csv` into `src/vessel/partTable.ts`, so the game, the tests and a later server read the parts without reading files; a test fails if the two differ. `src/vessel/parts.ts` turns each row into a typed `PartDef`, with a `kind` (capsule, tank, engine, fins…) that decides how it behaves and is drawn.
+- **Electricity** is stored per part, like fuel (`LivePart.charge`): every store fills and drains in proportion, and when a decoupler fires the stores go with their parts.
 - **Drawing:** every part kind has a drawing in `src/render/rocketDraw.ts` (tanks with roll-pattern bands, engine bells, capsule with window, probe core, decouplers, adapters, nose cones, fins, legs, parachute canister, battery, solar panel, reaction wheel); side parts behind the stack, seams between stack parts, one flame per lit engine sized from its bell. Paint colours come with the editor (step 15).
 
 ## Mobile UI

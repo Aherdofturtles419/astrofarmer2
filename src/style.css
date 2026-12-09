@@ -304,6 +304,34 @@ button {
   position: relative;
 }
 
+/* ---- SAS (tap to cycle), above STAGE ---- */
+#b-sas {
+  position: absolute;
+  left: 14px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 144px);
+  width: 142px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(5, 9, 22, 0.55);
+  box-shadow: inset 0 0 0 2px rgba(143, 176, 214, 0.45);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+#b-sas.on {
+  background: rgba(60, 130, 220, 0.6);
+}
+
+#b-sas.dead {
+  color: #ff7b6b;
+  box-shadow: inset 0 0 0 2px rgba(255, 123, 107, 0.5);
+}
+
+#b-sas.hidden {
+  display: none;
+}
+
 /* ---- Vessel list ---- */
 #vessels {
   position: absolute;
@@ -433,6 +461,38 @@ button {
 
 #fuel-fill.empty {
   background: #ff7b6b;
+}
+
+#fuel .row.power {
+  margin-top: 5px;
+}
+
+#power-bar {
+  height: 4px;
+  margin: 3px 0 2px;
+  border-radius: 2px;
+  background: rgba(143, 176, 214, 0.25);
+  overflow: hidden;
+}
+
+#power-fill {
+  height: 100%;
+  width: 100%;
+  background: #8fd3ff;
+}
+
+#power-fill.low {
+  background: #ffd166;
+}
+
+#power-fill.empty {
+  background: #ff7b6b;
+}
+
+#power-left {
+  font-size: 9px;
+  color: #ffd166;
+  min-height: 0;
 }
 
 #throttle {

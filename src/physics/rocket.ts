@@ -3,16 +3,21 @@ import {
   DRAG_REF_AREA_PER_KG,
   GROUND_BOUNCE,
   GROUND_FRICTION,
+  AIRLESS_SURFACE_SPEEDS,
+  CONTROL_TAU,
   INFINITE_FUEL_AND_POWER,
   MAX_TURN_RATE,
   PAD_S,
   RAILS_CHECK_STEP,
-  SAS_DAMPING,
-  TURN_ACCEL,
+  SAS_BRAKE,
+  SAS_GAIN,
+  SEA_LEVEL_DENSITY,
+  SUN_CHECK_INTERVAL,
 } from '../config';
 import { clamp, wrapAngle } from '../math/util';
 import { fromSurface, groundVelocity, toSurface } from '../world/arc';
-import type { Body } from '../world/system';
+import { SkyProbe } from '../world/sunlight';
+import type { Body, StarSystem } from '../world/system';
 import { Assembly } from '../vessel/assembly';
 import { PROTOTYPE, type RocketDesign } from '../vessel/design';
 import { orbitFromState, propagate, type StateVec } from './orbit';
@@ -24,6 +29,8 @@ export type RocketEvent =
   | { type: 'crash'; speed: number }
   /** The lit engines have burnt all the fuel they can reach. */
   | { type: 'flameout' }
+  /** The batteries have run flat. */
+  | { type: 'powerOut' }
   /** Crossed into another body's sphere of influence; the position is now relative to `to`. */
   | { type: 'soi'; from: Body; to: Body };
 
@@ -46,6 +53,47 @@ export function rocketPoint(
   const aa = a - comA;
   const bb = b - comB;
   return [x + aa * sa + bb * ca, y - aa * ca + bb * sa];
+}
+
+/** What SAS steers to: nothing, the direction it was left pointing, along the motion, or against it. */
+export type SasMode = 'off' | 'hold' | 'prograde' | 'retrograde';
+export const SAS_MODES: readonly SasMode[] = ['off', 'hold', 'prograde', 'retrograde'];
+
+/**
+ * The spin rate (rad/s) SAS asks for when the nose is `err` radians from its target: as fast as
+ * allowed, but slow enough to stop on target braking with a share (SAS_BRAKE) of the turning
+ * acceleration `alpha` (rad/s²). From v² = 2·a·d, like braking a car to stop at a line.
+ */
+export function sasRate(err: number, alpha: number, max = MAX_TURN_RATE): number {
+  if (alpha <= 0) return 0;
+  const brake = Math.sqrt(2 * SAS_BRAKE * alpha * Math.abs(err));
+  return Math.sign(err) * Math.min(max, brake, Math.abs(err) * SAS_GAIN);
+}
+
+/**
+ * Electricity solar panels give (EC/s) for a vessel pointing along `angle` at (x, y) in `body`'s
+ * space frame at universe time t: each panel's output × the share of the Sun's disc that can be
+ * seen (night, shadows and eclipses take it off) × the cosine of the angle between the way the
+ * panel faces and the Sun (nothing when the Sun is behind it).
+ */
+export function solarRate(
+  system: StarSystem,
+  body: Body,
+  x: number,
+  y: number,
+  angle: number,
+  t: number,
+  panels: readonly { rate: number; side: number }[],
+): number {
+  if (!panels.length) return 0;
+  const sun = new SkyProbe(system, body, t).sun(x, y);
+  if (sun.visible <= 0) return 0;
+  // A panel on the right faces along the vessel's "a" axis, which is the nose turned clockwise.
+  const ax = Math.sin(angle);
+  const ay = -Math.cos(angle);
+  let rate = 0;
+  for (const p of panels) rate += p.rate * Math.max(0, p.side * (ax * sun.dirX + ay * sun.dirY));
+  return rate * sun.visible;
 }
 
 /**
@@ -80,8 +128,12 @@ export class Rocket implements StateVec {
   infiniteFuel = INFINITE_FUEL_AND_POWER;
   /** Thrust the engines gave in the last physics step (N). */
   thrust = 0;
-  /** Rotation input: +1 = turn left (anticlockwise), −1 = turn right, 0 = hold attitude. */
+  /** Rotation input: +1 = turn left (anticlockwise), −1 = turn right, 0 = leave it to SAS. */
   turn = 0;
+  /** What SAS steers to (it needs a capsule or probe core with power). */
+  sas: SasMode = 'hold';
+  /** Electricity flowing in (positive) or out in the last physics step (EC/s). */
+  powerFlow = 0;
 
   touching = false;
   landed = true;
@@ -100,6 +152,13 @@ export class Rocket implements StateVec {
   private airTime = 0;
   private tippedTime = 0;
   private contactImpact = 0;
+  /** The angle SAS "hold" keeps (null until it next takes over). */
+  private sasTarget: number | null = null;
+  /** Reaction wheels' electricity use in the current step (EC/s). */
+  private wheelDraw = 0;
+  /** Solar panels' output (EC/s), and the universe time it was worked out at. */
+  private solar = 0;
+  private solarAt = -Infinity;
 
   constructor(body: Body, design: RocketDesign | Assembly = PROTOTYPE, name?: string) {
     this.body = body;
@@ -122,6 +181,31 @@ export class Rocket implements StateVec {
   /** True if a crew capsule or probe core can fly it (otherwise it is debris). */
   get controllable(): boolean {
     return this.parts.controllable;
+  }
+
+  /** True if there is electricity (or creative mode's infinite power). */
+  get powered(): boolean {
+    return this.infiniteFuel || this.parts.charge > 1e-9;
+  }
+
+  /**
+   * True if the vessel can be flown right now: with crew aboard (by hand, even without power), or
+   * through a probe core that has power. Otherwise no throttle, turning or staging.
+   */
+  get commandable(): boolean {
+    const p = this.parts;
+    return p.crewed || (p.controllable && this.powered);
+  }
+
+  /** True if SAS can work: a part that has it, and power to run it. */
+  get sasWorks(): boolean {
+    return this.parts.hasSas && this.powered && this.commandable;
+  }
+
+  /** Seconds until the batteries are flat at the current drain, or Infinity when not draining. */
+  get powerLeft(): number {
+    if (this.infiniteFuel || this.powerFlow >= -1e-9) return Infinity;
+    return this.parts.charge / -this.powerFlow;
   }
 
   /** Stages left to fire. */
@@ -297,22 +381,31 @@ export class Rocket implements StateVec {
    */
   step(dt: number, time: number): void {
     this.thrust = 0;
+    this.wheelDraw = 0;
     // A wreck lies where it fell and turns with the ground.
     if (this.crashed) {
       this.ride(dt);
       return;
     }
+    // A probe without power can't even keep its engines running.
+    if (!this.commandable) this.throttle = 0;
+    const rho = this.body.air ? this.body.air.density(this.altitude) : 0;
     // Standing still on the ground with not enough thrust to lift off: just turn with the ground.
     if (this.landed && this.thrustAccel < this.weight * 0.98) {
       // An engine running on the ground still burns fuel.
-      if (this.thrusting) this.burn(this.body.air ? this.body.air.density(this.altitude) : 0, dt);
+      this.burn(rho, dt);
+      this.sasTarget = null;
+      this.updatePower(dt, time, false);
       this.ride(dt);
       this.onRails = false;
       return;
     }
-    this.updateSpin(dt);
     const r = this.radius;
     const coasting = !this.thrusting && !this.touching && r > this.railsFloor;
+    // The engines first: steering with their bells and the electricity they make depend on their thrust.
+    this.burn(rho, dt);
+    this.updateSpin(dt, rho);
+    this.updatePower(dt, time, true);
     if (coasting) {
       if (!this.onRails) this.startRails();
       this.railTime += dt;
@@ -365,11 +458,29 @@ export class Rocket implements StateVec {
    */
   jump(seconds: number, time: number): number {
     if (!this.canJump || seconds <= 0) return 0;
+    const start = { x: this.x, y: this.y, vx: this.vx, vy: this.vy, angle: this.angle };
+    const body = this.body;
     if (this.landed) {
       this.ride(seconds);
+      const d = body.turnRate;
+      this.chargeOverJump(time, seconds, body, (dt) => {
+        const [x, y] = fromSurface(start.x, start.y, d * dt);
+        return { x, y, angle: start.angle - d * dt };
+      });
       return seconds;
     }
     this.spin = 0; // as in KSP, warping stops the vessel turning
+    const done = this.coastJump(seconds, time);
+    // Where it was during the jump: on its orbit from the start, if it stayed in the same sphere.
+    const out: StateVec = { x: 0, y: 0, vx: 0, vy: 0 };
+    const end = { x: this.x, y: this.y, angle: this.angle };
+    this.chargeOverJump(time, done, this.body, (dt) =>
+      this.body === body && propagate(start, dt, body.mu, out) !== null ? { x: out.x, y: out.y, angle: start.angle } : end,
+    );
+    return done;
+  }
+
+  private coastJump(seconds: number, time: number): number {
     let done = 0;
     for (let patches = 0; patches < 100 && done < seconds; patches++) {
       if (!this.onRails) this.startRails();
@@ -420,15 +531,127 @@ export class Rocket implements StateVec {
     return done;
   }
 
-  private updateSpin(dt: number): void {
-    if (this.touching) return; // reaction wheels can't twist a rocket that is standing on the ground
-    if (!this.controllable) return; // nothing aboard to steer it or hold it still: it tumbles
-    if (this.turn !== 0) {
-      this.spin = clamp(this.spin + this.turn * TURN_ACCEL * dt, -MAX_TURN_RATE, MAX_TURN_RATE);
-    } else {
-      this.spin *= Math.exp(-SAS_DAMPING * dt);
-      if (Math.abs(this.spin) < 1e-4) this.spin = 0;
+  /**
+   * Turning, from the parts (orbits-and-flight.md, "Rigid vessels and turning"). Thrust that
+   * doesn't pass through the centre of mass always turns the vessel. On top of that, if someone
+   * (crew, or a powered probe core) is flying it, the controls ask for a spin rate (the rotate
+   * input, or SAS steering to its target) and get as much torque towards it as the fins, the
+   * engines' swivelling bells and the reaction wheels can give. The wheels only make up what the
+   * others can't, and use electricity for it. Like Newton's second law for turning: spin rate
+   * changes by torque ÷ moment of inertia.
+   */
+  private updateSpin(dt: number, rho: number): void {
+    if (this.touching) {
+      // Standing on the ground: the ground holds it (see collide()).
+      this.sasTarget = null;
+      return;
     }
+    const p = this.parts;
+    const I = p.inertia * p.mass;
+    const external = p.thrustTorque;
+    let free = 0;
+    let wheels = 0;
+    if (this.commandable) {
+      free = p.gimbalTorque;
+      if (rho > 0) {
+        const [wx, wy] = groundVelocity(this.x, this.y, this.body.turnRate);
+        const q = 0.5 * SEA_LEVEL_DENSITY * rho * ((this.vx - wx) ** 2 + (this.vy - wy) ** 2);
+        free += p.finTorque(q);
+      }
+      if (this.powered) wheels = p.wheelTorque;
+    }
+    const most = free + wheels;
+    let want: number | null = null;
+    if (this.commandable && this.turn !== 0) {
+      want = this.turn * MAX_TURN_RATE;
+      this.sasTarget = null;
+    } else if (this.sasWorks && this.sas !== 'off' && most > 0) {
+      const alpha = most / I;
+      const target = this.sasAngle(alpha);
+      want = sasRate(wrapAngle(target - this.angle), alpha);
+    }
+    let control = 0;
+    if (want !== null && most > 0) control = clamp((I * (want - this.spin)) / CONTROL_TAU - external, -most, most);
+    const wheelUse = Math.max(0, Math.abs(control) - free);
+    if (wheelUse > 0 && wheels > 0) this.wheelDraw = (p.wheelRate * wheelUse) / wheels;
+    this.spin += ((external + control) / I) * dt;
+  }
+
+  /** The angle SAS steers to. `alpha` is the turning acceleration available (rad/s²). */
+  private sasAngle(alpha: number): number {
+    if (this.sas === 'prograde' || this.sas === 'retrograde') {
+      // Along the motion as the readouts measure it: through the air low down, round the orbit higher up.
+      const air = this.body.air;
+      const switchAt = air ? air.height : AIRLESS_SURFACE_SPEEDS * this.body.radius;
+      let ux = this.vx;
+      let uy = this.vy;
+      if (this.altitude <= switchAt) {
+        const [wx, wy] = groundVelocity(this.x, this.y, this.body.turnRate);
+        ux -= wx;
+        uy -= wy;
+      }
+      if (Math.hypot(ux, uy) > 0.5) {
+        this.sasTarget = null;
+        const dir = Math.atan2(uy, ux);
+        return this.sas === 'prograde' ? dir : dir + Math.PI;
+      }
+    }
+    // Hold: the direction the nose will be pointing once the spin it has now is braked to a stop.
+    this.sasTarget ??= this.angle + (this.spin * Math.abs(this.spin)) / (2 * SAS_BRAKE * alpha);
+    return this.sasTarget;
+  }
+
+  /** Set the SAS mode; "hold" keeps whatever direction the nose points when it takes over. */
+  setSas(mode: SasMode): void {
+    this.sas = mode;
+    this.sasTarget = null;
+  }
+
+  /**
+   * Electricity for one step: alternators (engines firing) and solar panels charge the batteries;
+   * reaction wheels and, while flying, probe cores use it. Landed vessels don't steer, so they
+   * use nothing.
+   */
+  private updatePower(dt: number, time: number, flying: boolean): void {
+    const p = this.parts;
+    if (this.infiniteFuel) {
+      if (p.charge < p.chargeCapacity) p.fillCharge();
+      this.powerFlow = 0;
+      return;
+    }
+    if (time - this.solarAt >= SUN_CHECK_INTERVAL || time < this.solarAt) {
+      const system = this.body.system;
+      this.solar = system ? solarRate(system, this.body, this.x, this.y, this.angle, time, p.panels) : 0;
+      this.solarAt = time;
+    }
+    const net = p.alternatorRate + this.solar - this.wheelDraw - (flying ? p.controlRate : 0);
+    const had = p.charge > 1e-9;
+    if (net > 0) p.addCharge(net * dt);
+    else p.useCharge(-net * dt);
+    this.powerFlow = net;
+    if (had && p.charge <= 1e-9 && p.chargeCapacity > 0) this.events.push({ type: 'powerOut' });
+  }
+
+  /**
+   * Charge the batteries for a jump of `seconds` from universe time `t0` (warp, skip, time away):
+   * nothing is used (landed and coasting vessels don't steer), and the solar panels give the
+   * average of the sunlight at evenly spread moments of the jump. `at(dt)` says where the vessel
+   * was dt seconds into the jump.
+   */
+  private chargeOverJump(t0: number, seconds: number, body: Body, at: (dt: number) => { x: number; y: number; angle: number }): void {
+    const p = this.parts;
+    const panels = p.panels;
+    const system = body.system;
+    if (this.infiniteFuel || !panels.length || !system || seconds <= 0 || p.charge >= p.chargeCapacity) return;
+    const n = clamp(Math.ceil(seconds / 120), 1, 48);
+    let sum = 0;
+    for (let k = 0; k < n; k++) {
+      const dt = ((k + 0.5) * seconds) / n;
+      const s = at(dt);
+      sum += solarRate(system, body, s.x, s.y, s.angle, t0 + dt, panels);
+    }
+    p.addCharge((sum / n) * seconds);
+    this.solarAt = -Infinity;
   }
 
   private startRails(): void {
@@ -461,7 +684,6 @@ export class Rocket implements StateVec {
     let ay = -g * this.y;
     const air = body.air;
     const rho = air ? air.density(r - body.radius) : 0;
-    this.burn(rho, dt);
     const parts = this.parts;
     const thrust = this.thrust / parts.mass;
     ax += thrust * Math.cos(this.angle);

@@ -17,6 +17,10 @@ export interface LivePart extends PlacedPart {
   lit: boolean;
   /** Which fuel group the part is in: engines burn fuel from tanks in their own group. */
   group: number;
+  /** Electricity stored in this part (EC): capsules, probe cores and batteries hold some. */
+  charge: number;
+  /** Engines: thrust in the last burn step (N). */
+  output: number;
 }
 
 /** A point on the vessel's outline that can touch the ground. */
@@ -64,7 +68,9 @@ export class Assembly {
 
   /** A new vessel's parts from a design: tanks full, the first stage's engines lit. */
   static fromDesign(design: RocketDesign): Assembly {
-    return new Assembly(layout(design).map((p) => ({ ...p, fuel: p.def.fuel, lit: p.def.kind === 'engine' && p.stage === 0, group: 0 })));
+    return new Assembly(
+      layout(design).map((p) => ({ ...p, fuel: p.def.fuel, lit: p.def.kind === 'engine' && p.stage === 0, group: 0, charge: p.def.batteryEc, output: 0 })),
+    );
   }
 
   get height(): number {
@@ -239,6 +245,7 @@ export class Assembly {
   burn(throttle: number, air: number, dt: number, infinite: boolean): BurnResult {
     let thrust = 0;
     let used = 0;
+    for (const e of this.parts) e.output = 0;
     if (throttle <= 0) return { thrust, used };
     const need = new Map<number, number>();
     for (const e of this.parts) {
@@ -252,7 +259,11 @@ export class Assembly {
       const have = tanks.reduce((s, p) => s + p.fuel, 0);
       // Burn only what is there: the last step of fuel gives part of a step's thrust.
       const share = infinite ? 1 : have <= 0 ? 0 : Math.min(1, have / kg);
-      for (const e of this.parts) if (e.lit && e.group === group) thrust += throttle * e.def.thrust * share;
+      for (const e of this.parts) {
+        if (!e.lit || e.group !== group) continue;
+        e.output = throttle * e.def.thrust * share;
+        thrust += e.output;
+      }
       if (infinite || share <= 0) continue;
       const take = kg * share;
       // Drain every tank of the group in proportion, so the centre of mass moves smoothly.
@@ -321,6 +332,120 @@ export class Assembly {
     let f = 0;
     for (const e of this.parts) if (e.lit) f += e.def.thrust;
     return f;
+  }
+
+  // ---- Electricity (EC) ----
+
+  /** Electricity stored, and the most the vessel can store (EC). */
+  get charge(): number {
+    let c = 0;
+    for (const p of this.parts) c += p.charge;
+    return c;
+  }
+
+  get chargeCapacity(): number {
+    let c = 0;
+    for (const p of this.parts) c += p.def.batteryEc;
+    return c;
+  }
+
+  /**
+   * Take up to `ec` of electricity, from every store in proportion (like fuel), and return how much
+   * there was: less than asked when the batteries run flat.
+   */
+  useCharge(ec: number): number {
+    if (ec <= 0) return 0;
+    const have = this.charge;
+    const take = Math.min(ec, have);
+    if (take <= 0) return 0;
+    for (const p of this.parts) if (p.charge > 0) p.charge = Math.max(0, p.charge - (take * p.charge) / have);
+    return take;
+  }
+
+  /** Store `ec` of electricity, filling every store in proportion to its room, up to full. */
+  addCharge(ec: number): void {
+    if (ec <= 0) return;
+    const room = this.chargeCapacity - this.charge;
+    if (room <= 0) return;
+    const k = Math.min(1, ec / room);
+    for (const p of this.parts) p.charge += (p.def.batteryEc - p.charge) * k;
+  }
+
+  /** Fill every battery (a fresh vessel, or creative mode's infinite power). */
+  fillCharge(): void {
+    for (const p of this.parts) p.charge = p.def.batteryEc;
+  }
+
+  /** Electricity the engines' alternators make at the thrust of the last burn step (EC/s). */
+  get alternatorRate(): number {
+    let r = 0;
+    for (const e of this.parts) if (e.lit && e.def.thrust > 0) r += (e.def.alternatorEc * e.output) / e.def.thrust;
+    return r;
+  }
+
+  /** Probe cores' electricity just to stay in control (EC/s). */
+  get controlRate(): number {
+    let r = 0;
+    for (const p of this.parts) r += p.def.controlEc;
+    return r;
+  }
+
+  /** Solar panels: each one's full-sunlight output (EC/s) and which way it faces (−1 left, +1 right, in vessel coordinates). */
+  get panels(): { rate: number; side: number }[] {
+    return this.parts.filter((p) => p.def.solarEc > 0).map((p) => ({ rate: p.def.solarEc, side: p.side === 0 ? 1 : p.side }));
+  }
+
+  // ---- Turning (all torques in N·m, anticlockwise positive) ----
+
+  /** Reaction wheels (built into capsules and probe cores, and the part): the most torque, and the electricity it uses (EC/s). */
+  get wheelTorque(): number {
+    let t = 0;
+    for (const p of this.parts) t += p.def.wheelTorque;
+    return t;
+  }
+
+  get wheelRate(): number {
+    let r = 0;
+    for (const p of this.parts) r += p.def.wheelEc;
+    return r;
+  }
+
+  /**
+   * Fins: the most torque they can give at dynamic pressure `q` (Pa, ½ × air density × speed²):
+   * q × fin area × how far the fin is from the centre of mass along the vessel.
+   */
+  finTorque(q: number): number {
+    if (q <= 0) return 0;
+    let t = 0;
+    for (const p of this.parts) if (p.def.finArea > 0) t += q * p.def.finArea * Math.abs((p.b0 + p.b1) / 2 - this.comB);
+    return t;
+  }
+
+  /** Gimbaled engines: the most torque from swivelling the firing bells (thrust × sin(gimbal) × distance from the centre of mass). */
+  get gimbalTorque(): number {
+    let t = 0;
+    for (const e of this.parts) if (e.output > 0) t += e.output * Math.sin(e.def.gimbal) * Math.abs(e.b0 - this.comB);
+    return t;
+  }
+
+  /**
+   * Torque from thrust that doesn't pass through the centre of mass: each engine pushes along the
+   * vessel's axis from where it sits, so one off to the right turns the nose left (anticlockwise).
+   */
+  get thrustTorque(): number {
+    let t = 0;
+    for (const e of this.parts) if (e.output > 0) t += e.output * (e.a - this.comA);
+    return t;
+  }
+
+  /** True if a part can hold the vessel's direction by itself (SAS), given power. */
+  get hasSas(): boolean {
+    return this.parts.some((p) => p.def.sas);
+  }
+
+  /** True if a crew capsule is aboard: the astronaut can throttle and stage even without power. */
+  get crewed(): boolean {
+    return this.parts.some((p) => p.def.kind === 'capsule');
   }
 
   /** True if the parts include a crew capsule or a probe core: something that can fly the vessel. */

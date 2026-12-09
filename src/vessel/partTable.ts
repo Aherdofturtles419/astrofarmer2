@@ -14,7 +14,7 @@ export const PART_ROWS: readonly Readonly<Record<string, string>>[] = [
     "attach": "top,bottom",
     "crash_speed_ms": "14",
     "cost": "",
-    "stats": "seats=1; battery_ec=50; wheel_torque_knm=100; sas=yes",
+    "stats": "seats=1; battery_ec=50; wheel_torque_knm=100; wheel_ec_per_s=0.5; sas=yes",
     "notes": "Holds the astronaut. Flown by hand if out of power (no SAS)."
   },
   {
@@ -29,7 +29,7 @@ export const PART_ROWS: readonly Readonly<Record<string, string>>[] = [
     "attach": "top,bottom",
     "crash_speed_ms": "8",
     "cost": "",
-    "stats": "battery_ec=20; wheel_torque_knm=10; sas=yes; control_ec_per_s=0.05",
+    "stats": "battery_ec=10; wheel_torque_knm=10; wheel_ec_per_s=0.1; sas=yes; control_ec_per_s=0.08",
     "notes": "Controls a vessel without crew; needs electricity."
   },
   {
@@ -344,8 +344,8 @@ export const PART_ROWS: readonly Readonly<Record<string, string>>[] = [
     "attach": "side",
     "crash_speed_ms": "8",
     "cost": "",
-    "stats": "lift=yes; reach_m=1.6",
-    "notes": "Turn the vessel in air; better at speed."
+    "stats": "lift=yes; fin_area_m2=2; reach_m=1.6",
+    "notes": "Turn the vessel in air; better at speed: turning force = air pressure from speed × fin area × distance from the centre of mass."
   },
   {
     "id": "legs",

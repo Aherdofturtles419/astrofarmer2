@@ -21,6 +21,8 @@ function coasting(body = earth, state = moonTransfer(earth, moon, 0, LEO, 25000)
   r.spin = 0;
   // These tests follow the path, not the fuel: the prototype design can't reach the Moon on its own tanks.
   r.infiniteFuel = true;
+  // The tests point the nose by hand (setting the angle), so SAS mustn't steer it back.
+  r.setSas('off');
   return r;
 }
 

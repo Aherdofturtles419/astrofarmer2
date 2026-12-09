@@ -152,5 +152,24 @@ export const MOON_ROCKET: RocketDesign = {
   ],
 };
 
+/**
+ * A small uncrewed probe (milestone 1 step 11): a probe core under a nose cone, flown on electricity
+ * from its own small battery, charged by two fixed solar panels, one facing each side. No battery
+ * part, so on the night side it soon runs flat.
+ */
+export const PROBE: RocketDesign = {
+  name: 'Probe',
+  parts: [
+    { part: 'nose_small' },
+    { part: 'probe_core', parent: 0, at: 'below' },
+    { part: 'tank_small_long', parent: 1, at: 'below' },
+    { part: 'engine_launch_small', parent: 2, at: 'below', stage: 0 },
+    { part: 'solar_panel', parent: 2, at: 'left', along: 0.45 },
+    { part: 'solar_panel', parent: 2, at: 'right', along: 0.45 },
+    { part: 'fins', parent: 2, at: 'left', along: -0.1 },
+    { part: 'fins', parent: 2, at: 'right', along: -0.1 },
+  ],
+};
+
 /** The designs the game can roll out until the editor exists (step 15). */
-export const BUILT_IN_DESIGNS: readonly RocketDesign[] = [PROTOTYPE, MOON_ROCKET];
+export const BUILT_IN_DESIGNS: readonly RocketDesign[] = [PROTOTYPE, MOON_ROCKET, PROBE];

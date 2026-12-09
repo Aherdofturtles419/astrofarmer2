@@ -151,10 +151,21 @@ Phase D, step 10 (2026-12-09):
 - **The Moon rocket** (`MOON_ROCKET` in `src/vessel/design.ts`): a second built-in design with two stages. About 93 t, thrust-to-weight 1.39, Δv about 550 + 1,020 m/s in vacuum. A test flies it to orbit (the first stage drops at about 3.5 km, falls and is destroyed out of sight) with about 870 m/s left.
 - **Δv readout:** the sum over every stage left: the current stage at the air density where the vessel is, later stages in vacuum.
 
+Phase D, step 11 (2026-12-09):
+
+- **Turning from parts** (`Rocket.updateSpin`): the spin rate changes by torque ÷ moment of inertia. Torque comes from thrust that misses the centre of mass (always), and from the controls when someone flies the vessel: fins (in air, stronger with speed), the firing engines' swivelling bells (thrust × sin(gimbal) × distance from the centre of mass) and reaction wheels (with power). The controls ask for a spin rate and get as much torque towards it as those give (`CONTROL_TAU`); the wheels make up only what the fins and bells can't, and use electricity for it. Part numbers in `rocket-parts.md`.
+- **What that feels like:** the prototype on the pad's launch engine turns at about 0.3 rad/s² while firing, much more at speed in the air, and only about 0.04 rad/s² coasting in space on its capsule's wheel: big rockets turn slowly in space unless they carry a reaction wheel part. The top turn rate the controls ask for is still `MAX_TURN_RATE`.
+- **SAS** (`Rocket.sas`): off, hold, prograde, retrograde (node comes in step 17). It asks for a spin rate that brakes in time to stop on target with 60% of the turning force (`sasRate`, `SAS_BRAKE`; v² = 2·a·d). Hold keeps the direction the nose will settle at once the current spin is braked; prograde and retrograde follow the motion as the readouts measure it (through the air low down, round the orbit higher up). Turning by hand overrides SAS; letting go hands back to it. SAS needs a part with it (capsule, probe core) and power. Debris has none.
+- **Electricity** (`Rocket.updatePower`): stores in capsules (50 EC), probe cores (10 EC) and batteries (200 EC). Engine alternators and solar panels charge them; reaction wheels and probe cores (while flying, not landed) use them. The Sun is looked up every `SUN_CHECK_INTERVAL` with `SkyProbe` (`src/world/sunlight.ts`), so night, shadows and eclipses all count. A **powerOut** event shows "OUT OF POWER".
+- **No power:** a probe can't be flown at all: no throttle (the engines stop), no turning, no staging, until its panels charge it. A crewed capsule can still throttle, stage and turn by hand with fins and engine bells, but has no SAS and no reaction wheels.
+- **During warp, skip and time away** (a jump), nothing is used (landed and coasting vessels don't steer), and solar panels charge the batteries at the average of the sunlight at evenly spread moments of the jump (up to 48), worked out from where the vessel was on its path. Exact for landed vessels; for a jump across spheres of influence the end of the jump stands in for the rest.
+- **The probe** (`PROBE` in `src/vessel/design.ts`): a third built-in design, a small probe core with two solar panels and no battery part. On the night side of a low Earth orbit it runs flat; tumbling on into daylight, its panels wake it up (checked by a test).
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 - *Built (step 9):* the fuel panel (FUEL %, bar, ΔV) sits above the throttle bar on the right, out of the thumbs' way. It turns amber below 15% and red when empty.
 - *Built (step 10):* STAGE above the rotate buttons; VESSELS under RESET opens the vessel list (see `ui-mobile.md`). Other vessels in the same sphere are drawn in the world view, not yet on the map.
+- *Built (step 11):* the SAS button above STAGE (tap to cycle; red "NO POWER" when it can't work; hidden on debris), and a POWER row with a bar under ΔV in the fuel panel, with a "flat in 2 min" countdown while draining.
 
 ## Edge cases and failure modes
 - **Throttle up with no fuel:** no thrust; the vessel counts as coasting, so warp and skip work.
@@ -163,8 +174,12 @@ Phase D, step 10 (2026-12-09):
 - **Switching to debris:** allowed, to watch it. It can't be throttled, turned or staged.
 - **A decoupler at the very top** (nothing above it): it falls away with everything, so nothing splits.
 - **Warp with a vessel flying in the bubble:** on-rails warp only checks the active vessel; a flying vessel nearby then finishes its flight in the background.
+- **Lopsided designs:** if thrust off the centre of mass is stronger than the vessel's bells and wheels, it tumbles even with SAS on (checked by a test). The editor's centre-of-mass and thrust overlay (step 15) is how the player sees this coming.
+- **A probe flat with its engines on:** the throttle drops to 0 and stays there; the player sets it again once power is back.
+- **Standing on the ground:** no turning (the ground holds it), and SAS forgets its hold direction, so it holds whatever direction it lifts off in.
 
 ## Open questions
 <!-- Also add blocking ones to ../open-questions.md. -->
+- **Power during warp (not blocking):** a coasting probe uses nothing during on-rails warp or skip, but at 1× its probe core drains. So warping through the night saves a probe that would run flat at 1×. Fine for creative mode; survival may want the probe core's drain counted in jumps too (net of the average sunlight).
 
 ## Out of scope

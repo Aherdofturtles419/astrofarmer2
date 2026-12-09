@@ -93,11 +93,11 @@ export class Fleet {
 
   /**
    * Fire the active vessel's next stage. The pieces that drop away become vessels of their own.
-   * Returns false if there was no stage left (or the vessel can't be flown).
+   * Returns false if there was no stage left (or the vessel can't be flown right now).
    */
   stage(): boolean {
     const a = this.active;
-    if (!a.controllable || a.crashed || a.stagesLeft <= 0) return false;
+    if (!a.commandable || a.crashed || a.stagesLeft <= 0) return false;
     for (const piece of a.fireStage()) {
       this.add(piece);
       this.events.push({ type: 'separated', vessel: piece, from: a });

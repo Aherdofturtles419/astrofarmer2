@@ -65,7 +65,7 @@ The order follows dependencies: the world's scale and clock first, because every
   The stage list and hold-to-stage button; decouplers splitting vessels; the physics bubble; unwatched flying vessels finishing their flight at once; debris; the vessel list with switch, recover and delete all debris.
   *Try it:* a two-stage flight; watch the first stage fall; switch to it.
 
-- [ ] **11. Turning from parts, and electricity.**
+- [x] **11. Turning from parts, and electricity.** *Done 2026-12-09 (`Rocket.updateSpin` and `updatePower` in `src/physics/rocket.ts`, numbers in `src/vessel/assembly.ts`): big rockets now turn slowly in space on their capsule's wheel. The probe core's battery and drain were tuned so a probe without a battery part runs flat in one low-orbit night. A third built-in design, the Probe.*
   Reaction wheels, fins and gimbaled engines; off-centre thrust spinning the vessel. Electricity: built-in and part batteries, solar panels (sunlight only), engine alternators; probes losing control when empty. SAS modes (hold, prograde, retrograde; node comes in step 17).
   *Try it:* a probe running flat on the night side.
 

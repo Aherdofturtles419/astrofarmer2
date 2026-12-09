@@ -50,6 +50,9 @@
 
         <div id="message"></div>
 
+        <!-- SAS: tap to cycle off, hold, prograde, retrograde (milestone 1 step 11). -->
+        <button id="b-sas" type="button">SAS · HOLD</button>
+
         <!-- Hold to fire the next stage (stage_hold_time in design/data/simulation.csv). -->
         <button id="b-stage" type="button">
           <div id="stage-fill"></div>
@@ -76,6 +79,9 @@
           <div class="row"><span class="k">FUEL</span><span class="v" id="fuel-pct">100%</span></div>
           <div id="fuel-bar"><div id="fuel-fill"></div></div>
           <div class="row"><span class="k">ΔV</span><span class="v" id="fuel-dv">0 m/s</span></div>
+          <div class="row power"><span class="k">POWER</span><span class="v" id="power-pct">100%</span></div>
+          <div id="power-bar"><div id="power-fill"></div></div>
+          <div id="power-left"></div>
         </div>
 
         <div id="throttle" role="slider" aria-label="Throttle" aria-valuemin="0" aria-valuemax="100">

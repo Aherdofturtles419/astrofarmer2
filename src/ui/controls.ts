@@ -20,6 +20,8 @@ export interface ControlActions {
   stage(): void;
   /** Open or close the vessel list. */
   toggleVessels(): void;
+  /** Next SAS mode (off, hold, prograde, retrograde). */
+  cycleSas(): void;
   /** A quick tap on the game, at this point (CSS pixels from the top left of the game). */
   tap(x: number, y: number): void;
 }
@@ -35,7 +37,7 @@ function byId<T extends HTMLElement>(id: string): T {
  *
  * Touch / mouse: drag the throttle bar, hold the rotate buttons, pinch or scroll to zoom.
  * Keyboard: W/S or ↑/↓ or Shift throttle up/down, Z full, X cut, A/D or ←/→ rotate,
- * M map, R reset, +/− zoom, Space stage, V vessel list; creative time tools: P pause, comma / full stop warp slower /
+ * M map, R reset, +/− zoom, Space stage, V vessel list, T SAS mode; creative time tools: P pause, comma / full stop warp slower /
  * faster (as in KSP), slash back to normal speed. (Ctrl is avoided on purpose: Ctrl+W would
  * close the window.)
  */
@@ -71,6 +73,7 @@ export class Controls {
     byId('b-map').addEventListener('click', () => actions.toggleMap());
     byId('b-reset').addEventListener('click', () => actions.reset());
     byId('b-vessels').addEventListener('click', () => actions.toggleVessels());
+    byId('b-sas').addEventListener('click', () => actions.cycleSas());
     byId('b-pause').addEventListener('click', () => actions.togglePause());
     byId('b-faster').addEventListener('click', () => actions.warpFaster());
     byId('b-slower').addEventListener('click', () => actions.warpSlower());
@@ -260,6 +263,9 @@ export class Controls {
           break;
         case 'KeyV':
           this.actions.toggleVessels();
+          break;
+        case 'KeyT':
+          this.actions.cycleSas();
           break;
         case 'KeyM':
           this.actions.toggleMap();

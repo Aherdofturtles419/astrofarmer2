@@ -1,7 +1,7 @@
 import { CIRCUMFERENCE, INFINITE_FUEL_AND_POWER, MAX_PATCHES, PAD_RANGE, PAD_S, PHYSICS_DT, RESET_DELAY, WORLD_SEED } from './config';
 import { clamp, mix, smoothstep, wrapAngle, wrapDelta } from './math/util';
 import { orbitFromState, type StateVec } from './physics/orbit';
-import { Rocket } from './physics/rocket';
+import { Rocket, SAS_MODES } from './physics/rocket';
 import { moonTransfer } from './physics/transfer';
 import { formatDuration, formatUniverseTime, UniverseClock } from './sim/clock';
 import { Fleet } from './sim/fleet';
@@ -125,6 +125,7 @@ export class Game {
       skip: (seconds) => this.skip(seconds),
       stage: () => this.stage(),
       toggleVessels: () => this.vessels.setOpen(!this.vessels.open),
+      cycleSas: () => this.cycleSas(),
     });
     this.vessels = new VesselList({
       switchTo: (id) => this.switchTo(id),
@@ -409,11 +410,11 @@ export class Game {
     this.controls.update(dt);
     // (Read after the controls: the STAGE button may have just fired.)
     const r = this.rocket;
-    if (!r.crashed && r.controllable) {
+    if (!r.crashed && r.commandable) {
       r.throttle = this.controls.throttle;
       r.turn = this.controls.turn;
     } else {
-      // Debris: nothing aboard to fly it.
+      // Debris, or a probe without power: nothing aboard can fly it.
       r.turn = 0;
     }
 
@@ -488,10 +489,17 @@ export class Game {
     }
   }
 
+  /** Next SAS mode for the active vessel (off, hold, prograde, retrograde). */
+  private cycleSas(): void {
+    const r = this.rocket;
+    if (!r.parts.hasSas || r.crashed) return;
+    r.setSas(SAS_MODES[(SAS_MODES.indexOf(r.sas) + 1) % SAS_MODES.length]);
+  }
+
   /** Fire the active vessel's next stage; what drops away becomes vessels of its own. */
   stage(): void {
     const r = this.rocket;
-    if (!r.controllable || r.crashed) return;
+    if (!r.commandable || r.crashed) return;
     if (this.fleet.stage()) {
       this.hud.showMessage(r.stagesLeft > 0 ? `STAGE ${r.nextStage - 1}` : 'LAST STAGE', 'good', 1.2);
       this.syncView();
@@ -609,6 +617,8 @@ export class Game {
         this.orbitAnnounced = false;
         const into = e.to === e.from.parent ? `left the ${e.from.name}'s sphere of influence` : 'entered its sphere of influence';
         this.hud.showMessage(`${e.to.name.toUpperCase()}\n${into}`, 'good', 3);
+      } else if (e.type === 'powerOut') {
+        this.hud.showMessage(r.parts.crewed ? 'OUT OF POWER\nno SAS or reaction wheels' : 'OUT OF POWER\nno control until the panels charge it', 'bad', 3);
       } else {
         this.particles.explode(this.view);
         this.controls.throttle = 0;
@@ -674,13 +684,16 @@ export class Game {
       this.orbitAnnounced = true;
       this.hud.showMessage('ORBIT ACHIEVED', 'good', 3);
     }
-    this.hud.setThrottle(r.crashed || !r.controllable ? 0 : this.controls.throttle);
+    this.hud.setThrottle(r.crashed || !r.commandable ? 0 : this.controls.throttle);
     const parts = r.parts;
     const capacity = parts.fuelCapacity;
     // Δv: every stage left, each burnt in turn with the air where the vessel is now.
     const deltaV = r.infiniteFuel ? Infinity : r.crashed ? 0 : parts.stageDeltaV(v.air, r.nextStage).reduce((s, d) => s + d, 0);
     this.hud.setFuel({ share: capacity > 0 ? parts.reachableFuel / capacity : 0, deltaV });
-    this.hud.setStage(r.controllable && !r.crashed ? r.stagesLeft : 0, this.controls.stageProgress);
+    this.hud.setStage(r.commandable && !r.crashed ? r.stagesLeft : 0, this.controls.stageProgress);
+    const store = parts.chargeCapacity;
+    this.hud.setPower({ share: store > 0 ? parts.charge / store : null, left: r.powerLeft, infinite: r.infiniteFuel });
+    this.hud.setSas({ mode: r.sas.toUpperCase(), shown: parts.hasSas && !r.crashed, works: r.sasWorks });
     const clock = this.clock;
     this.hud.setTime({
       clock: formatUniverseTime(clock.time),
@@ -913,6 +926,14 @@ export class Game {
       this.fleet.clear();
       this.snapCamera();
     },
+    /** Set the active vessel's SAS mode ('off', 'hold', 'prograde', 'retrograde'). */
+    sas: (mode: 'off' | 'hold' | 'prograde' | 'retrograde'): void => this.rocket.setSas(mode),
+    /** Set the electricity stored in the active vessel (EC), e.g. to watch a probe run flat. */
+    setCharge: (ec: number): void => {
+      const p = this.rocket.parts;
+      p.useCharge(1e12);
+      p.addCharge(ec);
+    },
     /** Fire the next stage now (as holding STAGE does). */
     stage: (): void => this.stage(),
     /** Fly the n-th vessel in the vessel list (0 = the active one). */
@@ -960,6 +981,8 @@ export class Game {
       onRails: this.rocket.onRails,
       status: this.status()[0],
       vessels: this.fleet.vessels.length,
+      charge: this.rocket.parts.charge,
+      sas: this.rocket.sas,
       name: this.rocket.name,
       zoom: this.renderer.cam.zoom,
       body: this.body.id,

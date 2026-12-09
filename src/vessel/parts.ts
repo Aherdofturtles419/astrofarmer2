@@ -63,6 +63,8 @@ export interface PartDef {
   readonly lowDrag: boolean;
   /** Fins steer in air. */
   readonly lift: boolean;
+  /** Fins: area that turns the vessel in air (m²); force = ½ × air density × speed² × area. */
+  readonly finArea: number;
 }
 
 function kindOf(id: string, category: string): PartKind {
@@ -127,6 +129,7 @@ function toDef(row: Readonly<Record<string, string>>): PartDef {
     tearSpeed: num('tear_speed_ms'),
     lowDrag: stats.drag === 'low' || kind === 'capsule',
     lift: stats.lift === 'yes',
+    finArea: num('fin_area_m2'),
   };
 }
 

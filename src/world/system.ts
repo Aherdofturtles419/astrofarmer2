@@ -33,6 +33,8 @@ export class Body {
   readonly mu: number;
   readonly parent: Body | null;
   readonly children: Body[] = [];
+  /** The star system the body belongs to (set when the system is built). */
+  system: StarSystem | null = null;
   /** Radius of the sphere of influence (m); Infinity for the star (until interstellar space exists). */
   readonly soi: number;
   /** How fast the surface frame turns, clockwise, in rad/s (0 = doesn't turn). */
@@ -157,6 +159,7 @@ export class StarSystem {
       const parent = def.orbit ? this.byId.get(def.orbit.parent) : undefined;
       if (def.orbit && !parent) throw new Error(`${def.id}: parent ${def.orbit.parent} must come first`);
       const body = new Body(def, parent ?? null);
+      body.system = this;
       this.bodies.push(body);
       this.byId.set(def.id, body);
     }

@@ -1,6 +1,6 @@
 id,name,category,size,diameter_m,length_m,mass_empty_kg,mass_full_kg,attach,crash_speed_ms,cost,stats,notes
-capsule,Crew capsule,control,medium,3,3,3000,3000,"top,bottom",14,,seats=1; battery_ec=50; wheel_torque_knm=100; sas=yes,Holds the astronaut. Flown by hand if out of power (no SAS).
-probe_core,Probe core,control,small,1.5,0.6,200,200,"top,bottom",8,,battery_ec=20; wheel_torque_knm=10; sas=yes; control_ec_per_s=0.05,Controls a vessel without crew; needs electricity.
+capsule,Crew capsule,control,medium,3,3,3000,3000,"top,bottom",14,,seats=1; battery_ec=50; wheel_torque_knm=100; wheel_ec_per_s=0.5; sas=yes,Holds the astronaut. Flown by hand if out of power (no SAS).
+probe_core,Probe core,control,small,1.5,0.6,200,200,"top,bottom",8,,battery_ec=10; wheel_torque_knm=10; wheel_ec_per_s=0.1; sas=yes; control_ec_per_s=0.08,Controls a vessel without crew; needs electricity.
 tank_small_short,"Fuel tank, small, short",tank,small,1.5,2,437,3500,"top,bottom",8,,,"Full mass = fuel at ~1,000 kg/m³ of tank volume; empty = 1/8 of full."
 tank_small_long,"Fuel tank, small, long",tank,small,1.5,4,887,7100,"top,bottom",8,,,"Full mass = fuel at ~1,000 kg/m³ of tank volume; empty = 1/8 of full."
 tank_medium_short,"Fuel tank, medium, short",tank,medium,3,3,2650,21200,"top,bottom",8,,,"Full mass = fuel at ~1,000 kg/m³ of tank volume; empty = 1/8 of full."
@@ -21,7 +21,7 @@ adapter_medium_large,"Adapter, medium to large",structure,medium-large,3/5,2,600
 nose_small,"Nose cone, small",structure,small,1.5,1.8,100,100,bottom,8,,drag=low,Cuts air drag.
 nose_medium,"Nose cone, medium",structure,medium,3,3.6,300,300,bottom,8,,drag=low,Cuts air drag.
 nose_large,"Nose cone, large",structure,large,5,6,800,800,bottom,8,,drag=low,Cuts air drag.
-fins,Fins,side,side,,2,100,100,side,8,,lift=yes; reach_m=1.6,Turn the vessel in air; better at speed.
+fins,Fins,side,side,,2,100,100,side,8,,lift=yes; fin_area_m2=2; reach_m=1.6,Turn the vessel in air; better at speed: turning force = air pressure from speed × fin area × distance from the centre of mass.
 legs,Landing legs,side,side,,3,200,200,side,12,,reach_m=1.4,Absorb hard landings.
 parachute,Parachute,side,side,,1,200,200,"side,top",8,,tear_speed_ms=250; reach_m=0.5,Opens when its stage fires or by button; tears if opened faster than tear_speed.
 reaction_wheel,Reaction wheel,side,side,,1,200,200,side,8,,wheel_torque_knm=300; wheel_ec_per_s=1; reach_m=0.5,Uses electricity while turning.

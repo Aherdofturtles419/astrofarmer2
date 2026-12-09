@@ -2,7 +2,7 @@
 
 A portrait 2D rocket game prototype: one round planet, a rocket you fly with real 2D gravity and orbital mechanics, and a world drawn to match `reference_material/planet_concept.png`. It's built with TypeScript, HTML Canvas 2D and Vite, with no game engine, as `reference_material/handoff.md` describes.
 
-Milestone 1 (creative mode) is being built on top of it, in the order in `design/milestones/01-build-order.md`. Done so far: Earth at its new size (30 km), the universe clock with pause, warp and skip, Earth spinning once an hour, the Sun and Moon on their orbits, with the rocket moving between spheres of influence, the map, the Moon's surface, sunlight (day and night, Moon phases and eclipses), sky colours and weather, a rocket built from parts that burns fuel, and staging with many vessels at once.
+Milestone 1 (creative mode) is being built on top of it, in the order in `design/milestones/01-build-order.md`. Done so far: Earth at its new size (30 km), the universe clock with pause, warp and skip, Earth spinning once an hour, the Sun and Moon on their orbits, with the rocket moving between spheres of influence, the map, the Moon's surface, sunlight (day and night, Moon phases and eclipses), sky colours and weather, a rocket built from parts that burns fuel, staging with many vessels at once, and turning and electricity from parts (SAS, solar panels).
 
 ## Run it
 
@@ -34,6 +34,7 @@ If VS Code says `npm` is not recognized, close VS Code completely and open it ag
 | Rotate left / right (hold) | A / D, ← / → | The two round buttons, bottom left |
 | Map view on / off | M | MAP button |
 | Reset to the pad (recovers the rocket you're flying) | R | RESET button |
+| SAS mode: off, hold, prograde, retrograde | T | SAS button (above STAGE) |
 | Fire the next stage | Space | Hold STAGE (above the rotate buttons) for half a second |
 | Vessel list: switch, recover, delete all debris, roll out a design | V | VESSELS button |
 | Zoom | + / −, mouse wheel | Pinch |
@@ -45,7 +46,9 @@ If VS Code says `npm` is not recognized, close VS Code completely and open it ag
 
 **Time tools (creative mode):** warp up to 1,000× works while coasting above the air with the engine off, or while landed; it drops back to 1× if you throttle up or the path dips into the air. In the air or under power the warp goes up to 4× instead (shown in amber). Skip has the same rule as the fast warp. The clock under the buttons shows universe time since the game started.
 
-When you let go of a rotate key, the rocket stops turning and holds that direction. The round dial at the bottom shows the nose against the horizon: the upper half is sky, the lower half is ground. The ring marks the direction you are moving.
+**Turning** comes from the parts: the fins (in the air, stronger the faster you go), the engine bell swivelling while it fires, and the reaction wheel in the capsule, which uses electricity. So the rocket turns briskly on the way up and slowly while coasting in space. With **SAS** on HOLD (the default), letting go of a rotate key brakes the turn and holds the direction; PROGRADE and RETROGRADE point along or against your motion (handy for burns). Thrust that doesn't pass through the centre of mass turns the vessel too.
+
+**Electricity:** the POWER row under ΔV. The capsule stores a little; the launch engine tops it up while firing; solar panels charge it in sunlight only (not at night, behind a body or in an eclipse). A countdown shows when it is draining. Out of power, a crewed capsule has no SAS or reaction wheel; a probe can't be flown at all until its panels charge it. Try VESSELS → ROLL OUT PROBE, fly it to orbit and watch it on the night side. The round dial at the bottom shows the nose against the horizon: the upper half is sky, the lower half is ground. The ring marks the direction you are moving.
 
 ## Flying to orbit
 
@@ -95,7 +98,7 @@ After a crash the game resets to the pad 3 seconds later.
 - **Sky:** coloured by real light scattering (worked out once when the game loads): blue by day, orange and red at sunrise and sunset, deep blue at dusk, with stars and a Milky Way band that fade in as the air thins or night falls. Clouds drift slowly, some one way and some the other, and now and then one turns grey and rains for a while. Clouds and rain are worked out from universe time, so skipping ahead puts them where they would have been.
 - **Launch site:** the pad with its red tower, swing arms that pull back at liftoff, floodlights and tanks, plus the VAB and the road between them.
 - **Physics:**
-  - The rocket is built from parts (`design/data/parts.csv`): a capsule on two fuel tanks with a launch engine and fins, 17.5 m tall and 91 t. Its mass, centre of mass and thrust come from the parts, and it gets lighter as the fuel burns. A second design, the Moon rocket, has two stages.
+  - The rocket is built from parts (`design/data/parts.csv`): a capsule on two fuel tanks with a launch engine and fins, 17.5 m tall and 91 t. Its mass, centre of mass and thrust come from the parts, and it gets lighter as the fuel burns. Two more built-in designs: the two-stage Moon rocket, and a small solar-powered probe.
   - Many vessels at once: staging splits a vessel at its decouplers. Vessels near the one you fly get full physics; far ones are worked out from the clock (landed or in orbit) or have their flight finished at once.
   - Inverse-square gravity, thrust (about 1.4 times the rocket's weight at launch) and air drag (stronger for light vessels with a lot of area), simulated in fixed steps of 1/120 s.
   - Above the air with the engine off, the rocket moves "on rails": its position comes straight from Kepler's equations, so orbits never drift and time warp costs nothing.
@@ -107,9 +110,9 @@ After a crash the game resets to the pad 3 seconds later.
 
 | Command | What it does |
 |---|---|
-| `npm test` | Unit tests: sunlight (sunrise, day length, Moon phases, solar and lunar eclipses) and the light it gives, the sky colour table (noon blue, red sunsets), clouds and rain (the same whether played or skipped), the parts (the table matches the CSV, the prototype's mass, thrust and Δv, fuel draining and fuel groups), staging (a two-stage flight to orbit while the dropped stage falls and is destroyed out of sight; pieces split where they were) and the physics bubble, orbit math, rocket physics (lift-off, landing, crashing, reaching orbit with fuel to spare, east vs west), warp and skip, the clock, the predicted path and its ghosts, terrain (Earth and the Moon: maria, craters, no cliffs), the bodies on their rails (periods, start positions, the Moon's locked face) and spheres of influence (falling into the Moon's, a flyby by warp vs. by stepping, escaping to the Sun), and the first Moon trip (burn until the encounter shows, coast, capture into Moon orbit). |
+| `npm test` | Unit tests: sunlight (sunrise, day length, Moon phases, solar and lunar eclipses) and the light it gives, the sky colour table (noon blue, red sunsets), clouds and rain (the same whether played or skipped), the parts (the table matches the CSV, the prototype's mass, thrust and Δv, fuel draining and fuel groups), staging (a two-stage flight to orbit while the dropped stage falls and is destroyed out of sight; pieces split where they were) and the physics bubble, turning from parts (wheels, fins, gimbals, off-centre thrust, SAS hold, prograde and retrograde) and electricity (solar panels by day only, a probe running flat at night and waking up, alternators, charging during a skip), orbit math, rocket physics (lift-off, landing, crashing, reaching orbit with fuel to spare, east vs west), warp and skip, the clock, the predicted path and its ghosts, terrain (Earth and the Moon: maria, craters, no cliffs), the bodies on their rails (periods, start positions, the Moon's locked face) and spheres of influence (falling into the Moon's, a flyby by warp vs. by stepping, escaping to the Sun), and the first Moon trip (burn until the encounter shows, coast, capture into Moon orbit). |
 | `npm run check` | TypeScript type check. |
-| `npm run shots` | Opens the game in a hidden browser at S23 size (360×780 at 3× density) and saves screenshots of about 30 situations (including a staged Moon rocket, its dropped stage, the vessel list, sunrise, sunset, dusk, night, a moonlit night, a night launch and eclipses) to `screenshots/`. It also tests the keyboard and touch controls (including the time bar, the STAGE hold and the vessel list) and reports any browser console errors. Needs Chrome or Edge (or set `PHONE_BROWSER` to a Chrome binary). |
+| `npm run shots` | Opens the game in a hidden browser at S23 size (360×780 at 3× density) and saves screenshots of about 30 situations (including a staged Moon rocket, its dropped stage, the vessel list, a probe on the night side and by day, sunrise, sunset, dusk, night, a moonlit night, a night launch and eclipses) to `screenshots/`. It also tests the keyboard and touch controls (including the time bar, the STAGE hold, SAS and the vessel list) and reports any browser console errors. Needs Chrome or Edge (or set `PHONE_BROWSER` to a Chrome binary). |
 | `npm run parts` | Copies `design/data/parts.csv` into `src/vessel/partTable.ts`. Run it after changing the CSV (a test fails until you do). |
 | `npm run build` | Builds the finished site into `dist/` (plain files that can be hosted anywhere). |
 

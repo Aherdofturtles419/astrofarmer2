@@ -229,6 +229,24 @@ await shot('night-launch', () => {
   window.__game.debug.setThrottle(1);
   window.__game.debug.advance(6);
 }, 2980);
+// A small probe in orbit on the night side, nearly flat: it runs out of power and can't be controlled.
+await shot('probe-night', () => {
+  const d = window.__game.debug;
+  d.rollOut('Probe');
+  d.orbit();
+  d.setCharge(0.6);
+  d.zoom(60);
+  d.advance(9);
+}, 2980);
+// The same probe in daylight, holding prograde with its panels charging it.
+await shot('probe-day', () => {
+  const d = window.__game.debug;
+  d.rollOut('Probe');
+  d.orbit();
+  d.sas('prograde');
+  d.zoom(60);
+  d.advance(4);
+}, 900);
 await shot('eclipse', () => window.__game.debug.advance(1), 82610);
 await shot('blood-moon', () => window.__game.debug.advance(1), 88630);
 await shot('terminator', () => {
@@ -301,6 +319,12 @@ if (!only.length || only.includes('controls')) {
   await page.locator('#vessels button', { hasText: 'CLOSE' }).tap();
   await page.locator('#b-reset').tap();
   await page.waitForTimeout(300);
+
+  // T cycles SAS: hold → prograde; the SAS button cycles on.
+  await page.keyboard.press('KeyT');
+  if ((await state()).sas !== 'prograde') problems.push(`T did not switch SAS to prograde: ${(await state()).sas}`);
+  await page.locator('#b-sas').tap();
+  if ((await state()).sas !== 'retrograde') problems.push(`the SAS button did not switch to retrograde: ${(await state()).sas}`);
 
   // The time bar: pause, warp and skip, by touch and by keyboard.
   await page.locator('#b-pause').tap();
