@@ -162,8 +162,10 @@ Each item is a question that must be answered before this milestone can be built
   → **Answered 2026-12-09:** only while landed; the astronaut appears at, and disappears into, the base of the vessel.
 - [x] **EVA in space:** can they leave a vessel in orbit? If yes, a jetpack and its limits.
   → **Answered 2026-12-09:** out of milestone 1.
-- [ ] **Danger:** can the astronaut die (falling, explosions, drifting away)? In creative mode, do they just respawn?
-- [ ] **Look:** how the astronaut is drawn, in the art style of the rocket and launch site.
+- [x] **Danger:** can the astronaut die (falling, explosions, drifting away)? In creative mode, do they just respawn?
+  → **Answered 2026-12-09:** dies only if their vessel crashes; then a new astronaut appears at the VAB. One astronaut at a time; several (like KSP) and the astronaut complex come later. Stranding is dealt with later.
+- [x] **Look:** how the astronaut is drawn, in the art style of the rocket and launch site.
+  → **Answered 2026-12-09:** code-drawn white suit, dark visor, backpack, accent-colour stripe; simple walk cycle; lit by the Sun.
 
 ## 12. Screens and controls → `systems/ui-mobile.md`
 
@@ -182,7 +184,7 @@ Each item is a question that must be answered before this milestone can be built
 
 ## Out of this milestone
 
-Re-entry heating and heat shields, EVA in space (the astronaut leaves vessels only when landed), resources and deposits, production, logistics, construction (beyond the fixed launch site), the economy, the ecosystem, the autopilot, notifications, other planets and stars, galaxy generation, research and unlocks, docking (unless section 8 adds it), and multiplayer.
+Re-entry heating and heat shields, EVA in space (the astronaut leaves vessels only when landed), several astronauts and the astronaut complex, rescuing stranded astronauts, resources and deposits, production, logistics, construction (beyond the fixed launch site), the economy, the ecosystem, the autopilot, notifications, other planets and stars, galaxy generation, research and unlocks, docking (unless section 8 adds it), and multiplayer.
 
 Their docs stay at **idea**. Each answer above should still leave room for them, for example by giving parts a cost field that creative mode ignores.
 

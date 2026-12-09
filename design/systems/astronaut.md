@@ -25,8 +25,15 @@
 
 ## Rules and numbers
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
-### Spawn (decided 2026-12-09)
-A new game starts with the astronaut next to the VAB at sunrise, with the Moon up and the pad in view. Respawning (if needed) happens at the same spot.
+### Astronauts and spawning (decided 2026-12-09)
+- The game will have **several astronauts, like KSP**, each a named person. The building to hire and manage them (an astronaut complex) is not in milestone 1.
+- **In milestone 1, one astronaut exists at a time.** A new game starts with one astronaut next to the VAB at sunrise, with the Moon up and the pad in view.
+- **Danger:** the astronaut dies if the vessel they are in is destroyed (a crash). There is no fall damage from walking or jumping.
+- **When the astronaut dies,** a new astronaut (a new person, with a new name) appears next to the VAB on Earth.
+- **Stranded astronauts** (for example on the Moon with a wrecked rocket) are not handled in milestone 1; rescue comes later.
+
+### Look (decided 2026-12-09)
+Drawn in code in the rocket's and launch site's style: a white suit, a dark reflective visor, a small backpack, and a stripe in the accent colour of the design they last flew. A simple walk cycle (swinging arms and legs), plus jump and fall poses. Lit by the Sun like the parts. When zoomed out, a marker shows where they are.
 
 ### Walking (decided 2026-12-09)
 Numbers are placeholders in [`../data/astronaut.csv`](../data/astronaut.csv); height 1.8 m in [`../data/sizes.csv`](../data/sizes.csv).

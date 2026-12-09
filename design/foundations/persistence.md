@@ -23,7 +23,7 @@
 - Save format version.
 - Galaxy seed and game mode (creative in milestone 1).
 - Clock: universe time, real time at saving, and the paused flag (`foundations/time-and-simulation.md`).
-- The astronaut: their surface position on a body, or which vessel they are inside.
+- The astronaut: their name, and their surface position on a body or which vessel they are inside.
 - Every vessel: its parts (with fuel left and which stages are used up), its state and position (landed angle and height, orbit elements, or the full physics state if flying), and its controls (throttle, SAS).
 - The event queue.
 - Every vessel's own parts and paint (copied from its design at launch, so later design changes don't touch it).

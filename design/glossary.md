@@ -5,7 +5,7 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Term | Meaning | See |
 |---|---|---|
 | Active vessel | The vessel the player is flying or looking at right now. | `foundations/time-and-simulation.md` |
-| Astronaut | The player's character: walks on surfaces, gets into and out of vessels. | `systems/astronaut.md` |
+| Astronaut | A named crew member the player controls: walks on surfaces, gets into and out of vessels. There will be several, like KSP; in milestone 1 only one exists at a time, and a new one appears at the VAB when one dies. | `systems/astronaut.md` |
 | Body | Any natural object with gravity that things can orbit or land on: a star, planet or moon. Has a sphere of influence. | `systems/star-systems.md` |
 | Creative mode | The game mode of milestone 1: every part unlocked and free, plus time warp, time skip and pause for testing. Stored in the save. | `systems/progression.md` |
 | Debris | A vessel with no crew and no probe core, such as a dropped stage. Creative mode can delete it. | `systems/orbits-and-flight.md` |
