@@ -29,7 +29,8 @@ export interface Cloud {
   timer: number;
 }
 
-const CLOUD_COUNT = 20;
+/** One cloud for about every 690 m of surface, as on the prototype's small planet. */
+const CLOUD_COUNT = Math.round(CIRCUMFERENCE / 690);
 /** Seconds a cloud takes to darken into a rain cloud, or clear again. */
 const WEATHER_FADE = 6;
 
@@ -69,7 +70,7 @@ export class CloudField {
     this.add(rng, 520, 205, 170, 56, false, rng.range(30, 80));
 
     let tries = 0;
-    while (this.clouds.length < CLOUD_COUNT && tries++ < 1000) {
+    while (this.clouds.length < CLOUD_COUNT && tries++ < 20 * CLOUD_COUNT) {
       const s = rng.range(0, CIRCUMFERENCE);
       if (this.clouds.some((c) => Math.abs(wrapDelta(s, c.s, CIRCUMFERENCE)) < 380)) continue;
       const raining = rng.chance(0.2);

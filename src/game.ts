@@ -125,7 +125,7 @@ export class Game {
       },
       () => {
         // Higher up: the vacuum flame and a whole orbit.
-        d.orbit(420);
+        d.orbit();
         d.setThrottle(1);
         run(0.1);
         this.draw();
@@ -341,7 +341,7 @@ export class Game {
     const b = smoothstep(0, 1, this.mapBlend);
     cam.x = mix(tx, 0, b);
     cam.y = mix(ty, 0, b);
-    cam.zoom = clamp(Math.exp(mix(Math.log(followZoom), this.mapZoomLog + Math.log(this.userZoom), b)), 0.01, 12);
+    cam.zoom = clamp(Math.exp(mix(Math.log(followZoom), this.mapZoomLog + Math.log(this.userZoom), b)), 1e-6, 12);
     const followUp = Math.atan2(ty, tx);
     cam.up = followUp + wrapAngle(Math.PI / 2 - followUp) * b;
     cam.anchor = mix(mix(0.6, 0.5, smoothstep(50, 500, clearance)), 0.5, b);
@@ -357,7 +357,7 @@ export class Game {
       this.controls.throttle = clamp(v, 0, 1);
     },
     /** Put the rocket in a circular orbit at this height (m), moving clockwise. */
-    orbit: (altitude = 600): void => {
+    orbit: (altitude = ATMOSPHERE_HEIGHT + 600): void => {
       const r = this.rocket;
       const s = PAD_S + 150;
       const radius = R + altitude;
@@ -407,7 +407,7 @@ export class Game {
       }
     },
     /** Paint every cloud picture now instead of a few per frame. */
-    paintAllClouds: (): void => this.renderer.weather.pump(60000, PAD_S, this.time),
+    paintAllClouds: (): void => this.renderer.weather.pump(60000, arcOf(this.renderer.cam.x, this.renderer.cam.y), this.time),
     /** Run the simulation for this many seconds without drawing, then draw once. */
     advance: (seconds: number): void => {
       const n = Math.round(seconds * 60);

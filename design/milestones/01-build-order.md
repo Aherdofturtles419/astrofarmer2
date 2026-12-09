@@ -12,7 +12,7 @@ The order follows dependencies: the world's scale and clock first, because every
 
 ## Phase A: the world at its new scale
 
-- [ ] **1. The body format, and Earth at 30 km.**
+- [x] **1. The body format, and Earth at 30 km.** *Done 2026-12-09: about 61 s to orbit, Δv about 680 m/s (before Earth spins), terrain builds in about 0.25 s in Node, so no need to build it in pieces yet.*
   One typed description per body, in the five groups of `systems/planets-and-terrain.md`, filled from `data/bodies.csv`. Earth becomes 30 km, 7 m/s², 3 km of air. Re-tune what the size change breaks: terrain feature sizes, the launch site's flattening, cloud heights, the camera's zoom range, and the prototype rocket's thrust so the climb to orbit takes about a minute.
   *Risk:* the terrain table goes from 55,000 to about 750,000 heights. If building it all at start is too slow or too big, generate it in pieces as the camera needs them.
   *Try it:* launch to orbit in about a minute; orbit in about 8 minutes.

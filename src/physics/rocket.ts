@@ -232,7 +232,7 @@ export class Rocket implements StateVec {
         const px = this.x + ox;
         const py = this.y + oy;
         const pr = Math.hypot(px, py);
-        if (pr > PLANET_RADIUS + 200) continue;
+        if (pr > PLANET_RADIUS + planet.maxHeight + 1) continue;
         const s = Math.atan2(px, py) * PLANET_RADIUS;
         const pen = PLANET_RADIUS + planet.groundHeight(s) - pr;
         if (pen <= 0) continue;

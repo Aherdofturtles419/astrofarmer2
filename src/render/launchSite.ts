@@ -53,7 +53,7 @@ export class LaunchSiteView {
     const view = cam.visibleArc(10);
     if (!inArc(view, (VAB_S + PAD_S) / 2, 300)) return;
     const [nearest] = cam.radialRange();
-    if (nearest > R + 200) return;
+    if (nearest > R + 200) return; // the site is on flat land at sea level
     const px = 1 / cam.zoom;
 
     cam.applyWorld(ctx);

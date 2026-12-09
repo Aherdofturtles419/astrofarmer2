@@ -10,3 +10,8 @@ moon,regolith_depth,5,m,"Top layer of fine grey dust. Below it: broken rock, the
 moon,colour_highlands,#A3A29E,,"Light grey highlands. Fresh craters slightly brighter."
 moon,colour_maria,#6B6B69,,"Dark grey lava plains."
 moon,colour_bedrock,#4A4A48,,"Then fading to near-black deep down, in the same banding style as Earth's crust."
+earth,relief_feature,7000,m,"Broad rolling land under the prototype's hills: about this far from one rise to the next. Placeholder (milestone 1 step 1), to tune."
+earth,relief_height,160,m,"How far the broad land rises above or dips below sea level (it reaches about -120 to +160 m with the hills on top). Placeholder, to tune."
+earth,relief_flat_radius,2500,m,"The broad land is flat within this distance of the launch site, then rises over the next 4,000 m."
+earth,lake_count,60,lakes,"At most this many lakes, in valley floors at least 750 m apart (about 50 fit). The prototype's 2.2 km planet had 6."
+earth,cloud_spacing,690,m of surface per cloud,"Same density as the prototype (about 270 clouds). Cloud heights are measured from the broad land below, so hills never poke through."

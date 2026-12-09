@@ -44,7 +44,7 @@ export class Renderer {
     this.sky = new Sky(WORLD_SEED);
     this.ground = new GroundView(planet, vegetation, WORLD_SEED);
     this.site = new LaunchSiteView(planet);
-    this.weather = new WeatherView(clouds, WORLD_SEED);
+    this.weather = new WeatherView(clouds, WORLD_SEED, planet);
   }
 
   /** Match the canvas to the screen: width × height CSS pixels at `dpr` canvas pixels each. */

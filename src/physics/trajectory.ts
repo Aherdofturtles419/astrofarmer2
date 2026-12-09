@@ -57,7 +57,12 @@ export function predictTrajectory(state: StateVec, groundHeight: (s: number) => 
     const a = o.a;
     const b = a * Math.sqrt(Math.max(0, 1 - e * e));
     at = (E) => toWorld(a * (Math.cos(E) - e), b * Math.sin(E));
-    u0 = Math.atan2(rv / Math.sqrt(MU * a), 1 - r0 / a);
+    // For near-circles, take it from the true anomaly instead: there both numbers above are
+    // rounding noise, and the direction of the low point (argPe) comes from the same noise.
+    u0 =
+      e < 0.1
+        ? Math.atan2(Math.sqrt(1 - e * e) * Math.sin(o.nu), e + Math.cos(o.nu))
+        : Math.atan2(rv / Math.sqrt(MU * a), 1 - r0 / a);
     u1 = u0 + 2 * Math.PI;
     // Next low point and high point ahead of the ship.
     peU = Math.ceil(u0 / (2 * Math.PI)) * 2 * Math.PI;

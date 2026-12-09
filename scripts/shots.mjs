@@ -69,10 +69,10 @@ await shot('ascent', () => {
   const g = window.__game.game;
   d.setThrottle(1);
   // Lean right a little after clearing the tower, like the start of a gravity turn.
-  for (let i = 0; i < 60 * 12; i++) {
+  for (let i = 0; i < 60 * 30; i++) {
     const r = g.rocket;
     const up = Math.atan2(r.y, r.x);
-    const pitch = Math.min(1, Math.max(0, (r.altitude - 50) / 170)) * 1.2;
+    const pitch = Math.min(1, Math.max(0, (r.altitude - 300) / 1700)) * 1.2;
     const err = up - pitch - r.angle;
     g.controls.held.delete('left');
     g.controls.held.delete('right');
@@ -84,11 +84,11 @@ await shot('ascent', () => {
   g.draw();
 });
 await shot('orbit', () => {
-  window.__game.debug.orbit(600);
+  window.__game.debug.orbit();
   window.__game.debug.advance(1.5);
 });
 await shot('map', () => {
-  window.__game.debug.orbit(600);
+  window.__game.debug.orbit();
   window.__game.debug.map(true);
   window.__game.debug.advance(2);
 });

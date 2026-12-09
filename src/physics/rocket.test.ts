@@ -105,20 +105,20 @@ describe('rocket in flight', () => {
       const g = MU / rk.radius ** 2;
       if (phase === 'ascent') {
         // Gravity turn: straight up at first, then lean over towards horizontal.
-        const pitch = Math.min(1, Math.max(0, (rk.altitude - 50) / 170)) * 1.4;
+        const pitch = Math.min(1, Math.max(0, (rk.altitude - 300) / 1700)) * 1.4;
         steer(rk, up - pitch);
         rk.throttle = 1;
-        if (apAlt > 540) phase = 'coast';
+        if (apAlt > 1.3 * ATMOSPHERE_HEIGHT) phase = 'coast';
       } else if (phase === 'coast') {
         steer(rk, up - Math.PI / 2);
         rk.throttle = 0;
         const burnTime = Math.max(0, Math.sqrt(MU / o.apoapsis) - vh) / MAX_THRUST_ACCEL;
-        if (apAlt < 500) phase = 'ascent'; // drag pulled the high point down: burn a little more
-        else if (vr < 0.5 * g * burnTime + 1 && rk.altitude > 300) phase = 'circularise';
+        if (apAlt < 1.25 * ATMOSPHERE_HEIGHT) phase = 'ascent'; // drag pulled the high point down: burn a little more
+        else if (vr < 0.5 * g * burnTime + 1 && rk.altitude > 0.8 * ATMOSPHERE_HEIGHT) phase = 'circularise';
       } else if (phase === 'circularise') {
-        steer(rk, up - Math.PI / 2 + Math.min(0.5, Math.max(0, -vr * 0.08)));
+        steer(rk, up - Math.PI / 2 + Math.min(0.5, Math.max(0, -vr * 0.03)));
         rk.throttle = 1;
-        if (peAlt > ATMOSPHERE_HEIGHT + 40 || apAlt > 1200) phase = 'done';
+        if (peAlt > ATMOSPHERE_HEIGHT + 100 || apAlt > 3 * ATMOSPHERE_HEIGHT) phase = 'done';
       } else {
         rk.throttle = 0;
         rk.turn = 0;
@@ -129,7 +129,10 @@ describe('rocket in flight', () => {
     expect(phase).toBe('done');
     expect(o.bound).toBe(true);
     expect(o.periapsis - PLANET_RADIUS).toBeGreaterThan(ATMOSPHERE_HEIGHT);
-    expect(o.apoapsis - PLANET_RADIUS).toBeLessThan(1000);
+    expect(o.apoapsis - PLANET_RADIUS).toBeLessThan(2 * ATMOSPHERE_HEIGHT);
+    // The milestone's target: about a minute from the pad to orbit.
+    expect(elapsed).toBeGreaterThan(45);
+    expect(elapsed).toBeLessThan(80);
     expect(r.onRails).toBe(true);
     console.log(
       `orbit: Ap ${(o.apoapsis - PLANET_RADIUS).toFixed(0)} m, Pe ${(o.periapsis - PLANET_RADIUS).toFixed(0)} m, ` +
@@ -142,7 +145,7 @@ describe('rocket in flight', () => {
     r.placeOnPad(planet);
     // How far to lean from straight up (0°) towards the horizon (90°), by the altitude on the HUD.
     const lean = (alt: number): number => {
-      const deg = alt < 100 ? 0 : alt < 200 ? (alt - 100) * 0.45 : alt < 300 ? 45 + (alt - 200) * 0.3 : 75;
+      const deg = alt < 300 ? 0 : alt < 1500 ? ((alt - 300) * 45) / 1200 : alt < 2500 ? 45 + (alt - 1500) * 0.03 : 75;
       return (deg * Math.PI) / 180;
     };
     // A player holds A or D until the nose is nearly where they want it, letting go a little early.
@@ -158,15 +161,15 @@ describe('rocket in flight', () => {
       if (phase === 'climb') {
         rk.throttle = 1; // Z
         keys(rk, up - lean(rk.altitude)); // D, a little at a time
-        if (o.apoapsis - PLANET_RADIUS > 550) phase = 'coast';
+        if (o.apoapsis - PLANET_RADIUS > 4500) phase = 'coast';
       } else if (phase === 'coast') {
         rk.throttle = 0; // X
         keys(rk, up - Math.PI / 2); // nose flat along the horizon, the way it is moving
-        if (vertical < 10) phase = 'burn'; // just before the top
+        if (vertical < 60) phase = 'burn'; // well before the top: the burn takes a while
       } else if (phase === 'burn') {
         rk.throttle = 1; // Z
         keys(rk, up - Math.PI / 2);
-        if (o.periapsis - PLANET_RADIUS > 400) phase = 'orbit';
+        if (o.periapsis - PLANET_RADIUS > 3200) phase = 'orbit';
       } else {
         rk.throttle = 0; // X
         rk.turn = 0;
@@ -184,7 +187,7 @@ describe('rocket in flight', () => {
   it('keeps a circular orbit on rails', () => {
     const r = new Rocket();
     r.placeOnPad(planet);
-    const radius = PLANET_RADIUS + 600;
+    const radius = PLANET_RADIUS + ATMOSPHERE_HEIGHT + 600;
     r.x = radius;
     r.y = 0;
     r.vx = 0;

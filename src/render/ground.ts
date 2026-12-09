@@ -2,7 +2,7 @@ import { CIRCUMFERENCE, NO_GRASS, PLANET_RADIUS } from '../config';
 import { Perlin } from '../math/noise';
 import { hash01, Rng } from '../math/rng';
 import { clamp, hex, mix, ramp, rgb, TAU, wrap, wrapDelta, type ColorStops, type RGB } from '../math/util';
-import { forEachInArc, FULL_ARC, inArc, upAngleAt, type Arc } from '../world/arc';
+import { arcOf, forEachInArc, FULL_ARC, inArc, upAngleAt, type Arc } from '../world/arc';
 import { loopFbm, TERRAIN_STEP, type Lake, type Planet } from '../world/planet';
 import type { Vegetation } from '../world/vegetation';
 import type { Camera } from './camera';
@@ -179,7 +179,7 @@ export class GroundView {
   /** Work out which part of the surface is on screen and trace its outline. Call once per frame. */
   prepare(cam: Camera): void {
     const [nearest] = cam.radialRange();
-    this.visible = nearest < R + 140;
+    this.visible = nearest < R + this.planet.maxHeight + 140;
     if (!this.visible) return;
     // Trace a wide margin past the screen edges: the deep colour bands are drawn with very wide pens.
     const arc = cam.visibleArc(140);
@@ -239,9 +239,12 @@ export class GroundView {
     cam.applyWorld(ctx);
     const cx = -cam.x;
     const cy = -cam.y;
-    const outer = R + 120;
+    // Deep colours by depth below the broad rolling land under the camera (the hills on top
+    // of it get their colour bands from the strokes below).
+    const base = R + this.planet.relief(arcOf(cam.x, cam.y));
+    const outer = base + 120;
     const deep = ctx.createRadialGradient(cx, cy, 0, cx, cy, outer);
-    for (const d of DEEP_DEPTHS) deep.addColorStop((R - d) / outer, rgb(ramp(CRUST, d)));
+    for (const d of DEEP_DEPTHS) deep.addColorStop((base - d) / outer, rgb(ramp(CRUST, d)));
     deep.addColorStop(1, rgb(ramp(CRUST, DEEP_DEPTHS[0])));
     ctx.fillStyle = deep;
     ctx.fill(this.ground);

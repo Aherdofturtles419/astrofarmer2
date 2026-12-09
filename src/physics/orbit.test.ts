@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { MU } from '../config';
+import { MU, PLANET_RADIUS } from '../config';
 import { orbitFromState, propagate, type StateVec } from './orbit';
+
+// The tests were written for a 2,200 m planet; these factors scale them to the real one,
+// so the orbits keep the same shape: distances by K, speeds by V and times by K / V.
+const K = PLANET_RADIUS / 2200;
+const V = Math.sqrt(MU / PLANET_RADIUS) / Math.sqrt((7 * 2200 * 2200) / 2200);
+const T = K / V;
 
 /** Reference answer: classic 4th-order Runge–Kutta with tiny steps. */
 function rk4(s: StateVec, seconds: number, steps: number): StateVec {
@@ -31,7 +37,7 @@ function rk4(s: StateVec, seconds: number, steps: number): StateVec {
 
 describe('orbitFromState', () => {
   it('finds the high and low points of an ellipse', () => {
-    const r = 2600;
+    const r = 2600 * K;
     const v = Math.sqrt(MU / r) * 1.1;
     const o = orbitFromState({ x: r, y: 0, vx: 0, vy: v }, MU);
     const a = 1 / (2 / r - (v * v) / MU);
@@ -43,7 +49,7 @@ describe('orbitFromState', () => {
   });
 
   it('recognises an escape trajectory', () => {
-    const r = 2600;
+    const r = 2600 * K;
     const o = orbitFromState({ x: 0, y: r, vx: -1.2 * Math.sqrt((2 * MU) / r), vy: 0 }, MU);
     expect(o.bound).toBe(false);
     expect(o.e).toBeGreaterThan(1);
@@ -55,31 +61,31 @@ describe('propagate (on rails)', () => {
   const out: StateVec = { x: 0, y: 0, vx: 0, vy: 0 };
 
   it('matches step-by-step integration on an ellipse', () => {
-    const s0 = { x: 0, y: 2700, vx: -125, vy: 8 };
+    const s0 = { x: 0, y: 2700 * K, vx: -125 * V, vy: 8 * V };
     for (const t of [1, 37.5, 120, 333]) {
-      expect(propagate(s0, t, MU, out)).not.toBeNull();
-      const ref = rk4(s0, t, 20000);
-      expect(Math.hypot(out.x - ref.x, out.y - ref.y)).toBeLessThan(1e-3);
-      expect(Math.hypot(out.vx - ref.vx, out.vy - ref.vy)).toBeLessThan(1e-5);
+      expect(propagate(s0, t * T, MU, out)).not.toBeNull();
+      const ref = rk4(s0, t * T, 20000);
+      expect(Math.hypot(out.x - ref.x, out.y - ref.y)).toBeLessThan(1e-3 * K);
+      expect(Math.hypot(out.vx - ref.vx, out.vy - ref.vy)).toBeLessThan(1e-5 * V);
     }
   });
 
   it('matches step-by-step integration on an escape trajectory', () => {
-    const s0 = { x: 2600, y: 0, vx: 30, vy: 240 };
+    const s0 = { x: 2600 * K, y: 0, vx: 30 * V, vy: 240 * V };
     let guess: number | undefined;
     for (const t of [2, 40, 150]) {
-      const chi = propagate(s0, t, MU, out, guess);
+      const chi = propagate(s0, t * T, MU, out, guess);
       expect(chi).not.toBeNull();
       guess = chi ?? undefined;
-      const ref = rk4(s0, t, 20000);
-      expect(Math.hypot(out.x - ref.x, out.y - ref.y)).toBeLessThan(1e-3);
+      const ref = rk4(s0, t * T, 20000);
+      expect(Math.hypot(out.x - ref.x, out.y - ref.y)).toBeLessThan(1e-3 * K);
     }
   });
 
   it('comes back to the start after exactly one orbit', () => {
-    const s0 = { x: 2650, y: 0, vx: 0, vy: 120 };
+    const s0 = { x: 2650 * K, y: 0, vx: 0, vy: 120 * V };
     const o = orbitFromState(s0, MU);
     propagate(s0, o.period, MU, out);
-    expect(Math.hypot(out.x - s0.x, out.y - s0.y)).toBeLessThan(1e-6);
+    expect(Math.hypot(out.x - s0.x, out.y - s0.y)).toBeLessThan(1e-6 * K);
   });
 });

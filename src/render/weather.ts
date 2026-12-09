@@ -5,6 +5,7 @@ import { clamp, smoothstep, wrap, wrapDelta } from '../math/util';
 import { inArc, upAngleAt } from '../world/arc';
 import { cloudImageJob, type CloudImage } from '../world/cloudImage';
 import type { Cloud, CloudField } from '../world/clouds';
+import type { Planet } from '../world/planet';
 import type { Camera } from './camera';
 import { context2d, makeCanvas, type Ctx } from './shapes';
 import { drawSprite, mipmap, type Sprite } from './sprites';
@@ -24,6 +25,10 @@ interface CloudSprites {
 const VEIL_W = 160;
 const VEIL_H = 320;
 const FALL_SPEED = 55;
+/** Cloud pictures are painted for clouds this close to the camera (m along the surface)... */
+const PAINT_RADIUS = 8000;
+/** ...and thrown away again past this distance, to keep memory low on a 190 km planet. */
+const FORGET_RADIUS = 12000;
 
 function makeVeil(seed: number): HTMLCanvasElement {
   const noise = new Perlin(seed + 43);
@@ -66,16 +71,14 @@ export class WeatherView {
   private readonly sprites = new Map<number, CloudSprites>();
   private job: { cloud: Cloud; steps: Generator<void, CloudImage, void> } | null = null;
   private readonly veil: HTMLCanvasElement;
+  private readonly planet: Planet;
 
-  constructor(field: CloudField, seed: number) {
+  constructor(field: CloudField, seed: number, planet: Planet) {
     this.field = field;
+    this.planet = planet;
     this.veil = makeVeil(seed);
   }
 
-  /** True once every cloud has its picture. */
-  get complete(): boolean {
-    return this.sprites.size === this.field.clouds.length;
-  }
 
   /** The cloud pictures painted so far (fair and rain versions). */
   painted(): Sprite[] {
@@ -83,7 +86,10 @@ export class WeatherView {
   }
 
   /** Paint cloud pictures for up to budgetMs milliseconds, starting with the cloud nearest arc position nearS. */
-  pump(budgetMs: number, nearS: number, time: number, maxDistance = Infinity): void {
+  pump(budgetMs: number, nearS: number, time: number, maxDistance = PAINT_RADIUS): void {
+    for (const c of this.field.clouds) {
+      if (this.sprites.has(c.id) && Math.abs(wrapDelta(c.s, nearS, CIRCUMFERENCE)) > FORGET_RADIUS) this.sprites.delete(c.id);
+    }
     const start = performance.now();
     while (performance.now() - start < budgetMs) {
       if (!this.job) {
@@ -131,7 +137,7 @@ export class WeatherView {
   /** Rain shafts under rain clouds. Drawn before the ground, which hides the part below the surface. */
   drawRain(ctx: Ctx, cam: Camera, time: number): void {
     const [nearest] = cam.radialRange();
-    if (nearest > R + 300) return;
+    if (nearest > R + this.planet.maxHeight + 400) return;
     const view = cam.visibleArc(150);
     for (const c of this.field.clouds) {
       if (c.wet < 0.02 || !inArc(view, c.s, c.width)) continue;
@@ -142,8 +148,10 @@ export class WeatherView {
       // Rain trails behind the drifting cloud.
       const slant = c.speed >= 0 ? -0.22 : 0.22;
       const phi = c.s / R;
-      const ox = (R + c.base) * Math.sin(phi);
-      const oy = (R + c.base) * Math.cos(phi);
+      // Cloud heights are measured from the broad rolling land below, so hills never poke through.
+      const lift = this.planet.relief(c.s);
+      const ox = (R + lift + c.base) * Math.sin(phi);
+      const oy = (R + lift + c.base) * Math.cos(phi);
       const up = upAngleAt(c.s);
 
       // The veil: a sheared, streaky grey curtain (local frame: x along the ground, y metres down from the cloud base).
@@ -184,8 +192,9 @@ export class WeatherView {
       if (!sp) continue;
       const fade = this.fade(sp, time);
       const phi = c.s / R;
-      const x = (R + sp.top) * Math.sin(phi);
-      const y = (R + sp.top) * Math.cos(phi);
+      const lift = this.planet.relief(c.s);
+      const x = (R + lift + sp.top) * Math.sin(phi);
+      const y = (R + lift + sp.top) * Math.cos(phi);
       const up = upAngleAt(c.s);
       ctx.globalAlpha = fade;
       drawSprite(ctx, cam, sp.fair, x, y, up, 1);
