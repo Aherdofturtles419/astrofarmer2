@@ -1,5 +1,5 @@
 // The vessel list (design/systems/ui-mobile.md, "Vessels"): every vessel in the world, with
-// SWITCH and RECOVER on each, DELETE ALL DEBRIS, and a ROLL OUT button per built-in design.
+// SWITCH and RECOVER on each, and DELETE ALL DEBRIS. (New vessels come from the editor: BUILD.)
 // The game hands it plain rows; it only builds the page elements.
 
 /** One line of the list, as the game describes it. */
@@ -18,7 +18,6 @@ export interface VesselListActions {
   switchTo(id: number): void;
   recover(id: number): void;
   deleteDebris(): void;
-  rollOut(design: string): void;
   close(): void;
 }
 
@@ -54,8 +53,8 @@ export class VesselList {
     if (!on) this.shown = '';
   }
 
-  /** Redraw the list (cheap when nothing changed). `designs` are the names that can be rolled out. */
-  update(rows: VesselRow[], designs: readonly string[]): void {
+  /** Redraw the list (cheap when nothing changed). */
+  update(rows: VesselRow[]): void {
     if (!this.open) return;
     const key = JSON.stringify(rows);
     if (key === this.shown) return;
@@ -81,9 +80,6 @@ export class VesselList {
     const tools = document.createElement('div');
     tools.className = 'row';
     tools.append(button('DELETE ALL DEBRIS', () => a.deleteDebris(), !rows.some((r) => r.debris && !r.active)), button('CLOSE', () => a.close()));
-    const roll = document.createElement('div');
-    roll.className = 'row';
-    for (const d of designs) roll.append(button(`ROLL OUT ${d.toUpperCase()}`, () => a.rollOut(d)));
-    this.el.replaceChildren(title, ...items, tools, roll);
+    this.el.replaceChildren(title, ...items, tools);
   }
 }

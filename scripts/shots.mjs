@@ -430,6 +430,104 @@ if (!only.length || only.includes('saves')) {
   for (const p of problems.slice(already)) console.log(`  ${p}`);
 }
 
+// The rocket editor (step 15): build from an empty design by dragging tray cards, remove a part
+// by long-pressing it and dropping it on the tray, the staging panel, the library, and Launch.
+if (!only.length || only.includes('editor')) {
+  const already = problems.length;
+  await page.evaluate(async () => {
+    window.__game.debug.at(400);
+    await window.__game.designs.debugOpen();
+  });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(OUT, 'editor-empty.png') });
+  const count = () => page.evaluate(() => window.__game.designs.editor?.parts.length ?? -1);
+  /** Drag the tray card for a part (under tab `tab`) to the screen point (x, y), lifted as the editor lifts it. */
+  const dragCard = async (tab, name, x, y) => {
+    await page.locator('.ed-tabs button', { hasText: tab }).click();
+    await page.waitForTimeout(100);
+    const card = page.locator('.ed-card', { hasText: name }).first();
+    await card.scrollIntoViewIfNeeded();
+    const box = await card.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(box.x + (x - box.x) * (i / 8), box.y + (y + 46 - box.y) * (i / 8));
+    await page.waitForTimeout(80);
+    await page.mouse.up();
+    await page.waitForTimeout(80);
+  };
+  /** Screen point of the design's lowest point (just under it), or of a stack part's middle. */
+  const bottom = (extra = 0) =>
+    page.evaluate((extra) => {
+      const ed = window.__game.designs.editor;
+      const placed = [...ed.placedById().values()];
+      const b = Math.min(...placed.map((p) => p.b0));
+      return window.__game.designs.debugScreen.screenOf(0, b - extra);
+    }, extra);
+  const r0 = await page.evaluate(() => document.querySelector('.ed-canvas').getBoundingClientRect().toJSON());
+  await dragCard('Control', 'Crew capsule', r0.x + r0.width / 2, r0.y + r0.height / 2);
+  if ((await count()) !== 1) problems.push('dragging the capsule card onto the empty editor did not place it');
+  const stackUnder = async (tab, name, len) => {
+    const [x, y] = await bottom(len / 2);
+    await dragCard(tab, name, x, y);
+  };
+  await stackUnder('Tanks', 'medium, long', 6);
+  await stackUnder('Engines', 'medium', 2.5);
+  if ((await count()) !== 3) problems.push(`stacking a tank and an engine under the capsule gave ${await count()} parts`);
+  // Fins on the tank's right side: mirror symmetry adds the left pair.
+  const [fx, fy] = await page.evaluate(() => {
+    const ed = window.__game.designs.editor;
+    const tank = [...ed.placedById().values()].find((p) => p.def.kind === 'tank');
+    return window.__game.designs.debugScreen.screenOf(tank.a1 + 0.8, tank.b0 + 1.2);
+  });
+  await dragCard('Side', 'Fins', fx, fy);
+  if ((await count()) !== 5) problems.push(`fins with mirror symmetry gave ${await count()} parts (expected 5)`);
+  await page.screenshot({ path: join(OUT, 'editor-built.png') });
+  // Long-press the engine and drop it on the tray: removed.
+  const [ex, ey] = await bottom(-1.2);
+  await page.mouse.move(ex, ey);
+  await page.mouse.down();
+  await page.waitForTimeout(600);
+  const tray = await page.locator('.ed-cards').boundingBox();
+  for (let i = 1; i <= 6; i++) await page.mouse.move(ex, ey + (tray.y + 30 - ey) * (i / 6));
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  if ((await count()) !== 4) problems.push(`long-pressing the engine and dropping it on the tray left ${await count()} parts`);
+  await page.locator('.ed-top button[aria-label="Undo"]').click();
+  if ((await count()) !== 5) problems.push('undo did not bring the engine back');
+  // The Moon rocket in the editor, with the staging panel and the centre-of-mass overlay.
+  await page.evaluate(async () => {
+    await window.__game.designs.debugOpen('Moon rocket');
+    window.__game.designs.debugScreen.debugPanels(true, true);
+  });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(OUT, 'editor.png') });
+  const stages = await page.locator('.ed-stage').count();
+  if (stages !== 3) problems.push(`the Moon rocket's staging panel shows ${stages} stages (expected 3)`);
+  // Launch: the pad has a prototype on it, so the editor asks first.
+  await page.locator('.ed-launch').click();
+  await page.waitForTimeout(200);
+  if (!(await page.locator('.ed-ask').isVisible())) problems.push('LAUNCH with the pad taken did not ask first');
+  await page.screenshot({ path: join(OUT, 'editor-pad-taken.png') });
+  await page.locator('.ed-ask button', { hasText: 'RECOVER IT' }).click();
+  await page.waitForTimeout(400);
+  const launched = await state();
+  if (!launched.name.startsWith('Moon rocket') || !launched.landed || launched.vessels !== 1) problems.push(`after LAUNCH: ${JSON.stringify(launched)}`);
+  await page.screenshot({ path: join(OUT, 'launched-design.png') });
+  // The library.
+  await page.locator('#b-build').click();
+  await page.waitForTimeout(300);
+  await page.locator('.ed-back').click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: join(OUT, 'design-library.png') });
+  const designs = await page.locator('#designs .design').count();
+  if (designs < 4) problems.push(`the design library lists ${designs} designs`);
+  await page.locator('#designs button', { hasText: 'CLOSE' }).click();
+  await page.evaluate(() => window.__game.designs.close());
+  const found = problems.length - already;
+  console.log(found ? `editor: ${found} problem(s)` : 'editor: drag to build, mirror, remove, undo, staging, launch and the library all work');
+  for (const p of problems.slice(already)) console.log(`  ${p}`);
+}
+
 // Rough speed check: time 120 frames of update + draw.
 const ms = await page.evaluate(() => {
   const g = window.__game.game;

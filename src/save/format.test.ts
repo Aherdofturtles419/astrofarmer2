@@ -5,16 +5,16 @@ import { PHYSICS_DT, WORLD_SEED } from '../config';
 import { Rocket } from '../physics/rocket';
 import { UniverseClock } from '../sim/clock';
 import { Fleet } from '../sim/fleet';
-import { LANDER, MOON_ROCKET, PROBE, PROTOTYPE, type RocketDesign } from '../vessel/design';
+import { DEFAULT_PAINT, LANDER, MOON_ROCKET, PROBE, PROTOTYPE, type RocketDesign } from '../vessel/design';
 import { buildHomeSystem } from '../world/home';
 import type { Body } from '../world/system';
-import { readSave, SAVE_VERSION, upgradeSave, writeSave, type SaveV1, type World } from './format';
+import { readSave, SAVE_VERSION, upgradeSave, writeSave, type SaveFile, type World } from './format';
 
 const home = buildHomeSystem();
 const { earth, moon, system, moonTerrain, planet } = home;
 
 function world(fleet: Fleet, time: number): World {
-  return { seed: WORLD_SEED, clock: new UniverseClock(time), fleet, infiniteFuel: false, game: { design: 'Prototype', launched: true, liftoffTime: -1, zoom: 1 } };
+  return { seed: WORLD_SEED, clock: new UniverseClock(time), fleet, infiniteFuel: false, game: { design: PROTOTYPE, launched: true, liftoffTime: -1, zoom: 1 } };
 }
 
 /** Through JSON and back, as a save on disk would be, loaded at the same real time it was saved. */
@@ -36,7 +36,7 @@ function run(w: World, seconds: number): void {
 }
 
 /** The saved form of a world, without the real-time stamp: equal when the worlds are the same. */
-function state(w: World): SaveV1 {
+function state(w: World): SaveFile {
   return writeSave(w, 0);
 }
 
@@ -211,6 +211,19 @@ describe('save versions', () => {
     };
     const out = upgradeSave({ version: 1, keep: true }, upgrades, 3) as unknown as Record<string, unknown>;
     expect(out).toEqual({ version: 3, keep: true, added: 'in 2', renamed: 'in 2' });
+  });
+
+  it('upgrades a version 1 save: paint for every vessel, and the design RESET rolls out kept whole', () => {
+    const r = new Rocket(earth, MOON_ROCKET);
+    r.placeOnPad(earth, 0);
+    const v2 = writeSave(world(new Fleet(r), 0), 0) as unknown as Record<string, unknown>;
+    // What step 13 wrote: no paint, the design by name.
+    const vessels = (v2.vessels as Record<string, unknown>[]).map(({ paint: _paint, ...v }) => v);
+    const v1 = { ...v2, version: 1, vessels, game: { ...(v2.game as object), design: 'Moon rocket' } };
+    const { world: w } = readSave(JSON.parse(JSON.stringify(v1)), system, 0);
+    expect(w.game.design).toEqual(MOON_ROCKET);
+    expect(w.fleet.active.parts.paint).toEqual(DEFAULT_PAINT);
+    expect(w.fleet.active.name).toBe('Moon rocket');
   });
 
   it('refuses saves from a newer game, and things that are not saves', () => {

@@ -22,6 +22,8 @@ export interface ControlActions {
   toggleVessels(): void;
   /** Open or close the ☰ menu (the save-picker). */
   toggleMenu(): void;
+  /** Open the rocket editor (BUILD). */
+  openEditor(): void;
   /** Next SAS mode (off, hold, prograde, retrograde). */
   cycleSas(): void;
   /** Open the parachutes. */
@@ -41,13 +43,15 @@ function byId<T extends HTMLElement>(id: string): T {
  *
  * Touch / mouse: drag the throttle bar, hold the rotate buttons, pinch or scroll to zoom.
  * Keyboard: W/S or ↑/↓ or Shift throttle up/down, Z full, X cut, A/D or ←/→ rotate,
- * M map, R reset, +/− zoom, Space stage, V vessel list, Esc the ☰ menu (save slots), T SAS mode; creative time tools: P pause, comma / full stop warp slower /
+ * M map, R reset, +/− zoom, Space stage, V vessel list, B the rocket editor, Esc the ☰ menu (save slots), T SAS mode; creative time tools: P pause, comma / full stop warp slower /
  * faster (as in KSP), slash back to normal speed. (Ctrl is avoided on purpose: Ctrl+W would
  * close the window.)
  */
 export class Controls {
   /** 0..1 */
   throttle = 0;
+  /** False while another screen (the editor) has the keyboard. */
+  enabled = true;
   /** How long the STAGE button has been held (s), or −1 when it isn't (or has already fired). */
   private stageHeld = -1;
   private readonly stagePointers = new Set<number>();
@@ -78,6 +82,7 @@ export class Controls {
     byId('b-reset').addEventListener('click', () => actions.reset());
     byId('b-vessels').addEventListener('click', () => actions.toggleVessels());
     byId('b-menu').addEventListener('click', () => actions.toggleMenu());
+    byId('b-build').addEventListener('click', () => actions.openEditor());
     byId('b-sas').addEventListener('click', () => actions.cycleSas());
     byId('b-chute').addEventListener('click', () => actions.openChutes());
     byId('b-pause').addEventListener('click', () => actions.togglePause());
@@ -249,7 +254,7 @@ export class Controls {
       ArrowRight: 'right',
     };
     window.addEventListener('keydown', (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || !this.enabled) return;
       const hold = holdKeys[e.code];
       if (hold) {
         e.preventDefault();
@@ -269,6 +274,9 @@ export class Controls {
           break;
         case 'KeyV':
           this.actions.toggleVessels();
+          break;
+        case 'KeyB':
+          this.actions.openEditor();
           break;
         case 'Escape':
           this.actions.toggleMenu();

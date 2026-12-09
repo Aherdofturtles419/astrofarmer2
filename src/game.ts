@@ -92,7 +92,14 @@ export class Game {
    * Set by the save slots (src/slots.ts): open or close the ☰ menu, and save the slot now. Until
    * then (while loading) they do nothing.
    */
-  readonly hooks = { toggleMenu: (): void => undefined, save: (): void => undefined };
+  readonly hooks = {
+    toggleMenu: (): void => undefined,
+    save: (): void => undefined,
+    /** Open the rocket editor (src/designs.ts). */
+    openEditor: (): void => undefined,
+    /** True while the editor or the design library covers the game. */
+    editorOpen: (): boolean => false,
+  };
   /** Real seconds until the next autosave (persistence.md, "When it saves"). */
   private autosaveTimer = AUTOSAVE_INTERVAL;
   /** A key moment happened (liftoff, staging, touchdown, a vessel lost): save at the end of the frame. */
@@ -152,6 +159,7 @@ export class Game {
       stage: () => this.stage(),
       toggleVessels: () => this.vessels.setOpen(!this.vessels.open),
       toggleMenu: () => this.hooks.toggleMenu(),
+      openEditor: () => this.hooks.openEditor(),
       cycleSas: () => this.cycleSas(),
       openChutes: () => this.openChutes(),
     });
@@ -160,11 +168,6 @@ export class Game {
       recover: (id) => this.recover(id),
       deleteDebris: () => {
         for (const v of [...this.fleet.vessels]) if (this.fleet.isDebris(v) && v !== this.rocket) this.fleet.remove(v);
-      },
-      rollOut: (name) => {
-        const design = BUILT_IN_DESIGNS.find((d) => d.name === name);
-        if (design) this.reset(design, true);
-        this.vessels.setOpen(false);
       },
       close: () => this.vessels.setOpen(false),
     });
@@ -275,7 +278,7 @@ export class Game {
       clock: this.clock,
       fleet: this.fleet,
       infiniteFuel: this.infiniteFuel,
-      game: { design: this.design.name, launched: this.launched, liftoffTime: this.liftoffTime, zoom: this.userZoom },
+      game: { design: this.design, launched: this.launched, liftoffTime: this.liftoffTime, zoom: this.userZoom },
     };
   }
 
@@ -287,7 +290,7 @@ export class Game {
     this.clock = w.clock;
     this.fleet = w.fleet;
     this.infiniteFuel = w.infiniteFuel;
-    this.design = BUILT_IN_DESIGNS.find((d) => d.name === w.game.design) ?? PROTOTYPE;
+    this.design = w.game.design;
     const pad = Assembly.fromDesign(this.design);
     this.padVessel = { height: pad.height, radius: pad.stackRadius };
     this.views.clear();
@@ -488,6 +491,31 @@ export class Game {
     for (const v of this.ids.keys()) if (!this.fleet.vessels.includes(v)) this.ids.delete(v);
   }
 
+  /** The name of the vessel standing on the pad, or null if it is free (only one vessel fits there). */
+  padOccupant(): string | null {
+    const earth = this.home.earth;
+    const turn = earth.turnAt(this.time);
+    for (const v of this.fleet.vessels) {
+      if (v.body !== earth || !v.landed || v.crashed || this.fleet.isPending(v)) continue;
+      const [sx, sy] = toSurface(v.x, v.y, turn);
+      if (Math.abs(wrapDelta(arcOf(sx, sy), PAD_S, CIRCUMFERENCE)) < PAD_RANGE) return v.name;
+    }
+    return null;
+  }
+
+  /**
+   * Launch from the editor (vehicle-assembly.md, "Rollout, the pad and recovering"): the design
+   * rolls out to the pad as a new vessel, which the player then flies. Whatever stood on the pad
+   * is recovered (the editor has asked first); every other vessel stays where it is.
+   */
+  launch(design: RocketDesign): void {
+    this.reset(structuredClone(design), true);
+    this.saveSoon = true;
+    this.snapCamera();
+    this.hud.showMessage(`${design.name.toUpperCase()}
+on the pad`, 'good', 2);
+  }
+
   /**
    * RESET: recover the vessel being flown and roll out a fresh build of a design (tanks full) on
    * the pad. With `keep`, the vessel being flown stays in the world instead (a new launch from the
@@ -540,8 +568,12 @@ export class Game {
     const real = now();
     if (this.lastReal > 0 && real - this.lastReal > AWAY_GAP) this.returnAfter(real - this.lastReal - dt);
     this.lastReal = real;
+    // The editor covers the game: the world runs on, but the keys belong to the editor and
+    // there is nothing to draw.
+    const editing = this.hooks.editorOpen();
+    this.controls.enabled = !editing;
     this.update(dt);
-    this.draw();
+    if (!editing) this.draw();
   }
 
   /**
@@ -628,7 +660,7 @@ export class Game {
     this.vesselsTimer -= dt;
     if (this.vessels.open && this.vesselsTimer <= 0) {
       this.vesselsTimer = 0.5;
-      this.vessels.update(this.vesselRows(), BUILT_IN_DESIGNS.map((d) => d.name));
+      this.vessels.update(this.vesselRows());
     }
     // Autosave every AUTOSAVE_INTERVAL real seconds, and at key moments.
     this.autosaveTimer -= dt;
@@ -697,7 +729,7 @@ export class Game {
     } else {
       this.fleet.remove(v);
     }
-    this.vessels.update(this.vesselRows(), BUILT_IN_DESIGNS.map((d) => d.name));
+    this.vessels.update(this.vesselRows());
   }
 
   /** The vessel list's rows: the active vessel first, then the rest as they were added. */
@@ -1149,7 +1181,7 @@ export class Game {
     /** Open or close the vessel list. */
     vessels: (on = true): void => {
       this.vessels.setOpen(on);
-      this.vessels.update(this.vesselRows(), BUILT_IN_DESIGNS.map((d) => d.name));
+      this.vessels.update(this.vesselRows());
     },
     /** Centre the map on a body ('sun', 'earth', 'moon'), or on the rocket (null). */
     focus: (bodyId: string | null): void => {

@@ -650,3 +650,492 @@ button {
   opacity: 0;
   pointer-events: none;
 }
+
+/* ---- The rocket editor (milestone 1 step 15): full screen over the game ---- */
+#editor {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #0d1420;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  z-index: 20;
+}
+
+#editor.hidden,
+#designs.hidden,
+#editor .hidden {
+  display: none;
+}
+
+#editor button {
+  border-radius: 8px;
+  background: rgba(60, 90, 140, 0.55);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+#editor button:disabled {
+  opacity: 0.35;
+}
+
+#editor button.on {
+  background: rgba(60, 130, 220, 0.85);
+}
+
+.ed-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  height: 46px;
+}
+
+.ed-top button {
+  height: 34px;
+  min-width: 38px;
+  padding: 0 6px;
+  font-size: 16px !important;
+}
+
+.ed-top .gap {
+  flex: 1;
+}
+
+#editor .ed-name {
+  margin: 0 8px 4px;
+  height: 22px;
+  padding: 0;
+  font-size: 14px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: transparent;
+}
+
+.ed-top .ed-paint-btn {
+  width: 38px;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.5);
+}
+
+.ed-top .ed-launch {
+  padding: 0 14px;
+  font-size: 12px !important;
+  background: #2f8f4e !important;
+}
+
+.ed-read {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: 4px;
+  padding: 0 8px 6px;
+}
+
+.ed-read .cell {
+  display: flex;
+  flex-direction: column;
+}
+
+.ed-read .k {
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: #8fb0d6;
+}
+
+.ed-read .v {
+  font-size: 15px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.ed-read .s {
+  font-size: 9px;
+  color: #8fb0d6;
+}
+
+.ed-read .cell.bad .v {
+  color: #ff7b6b;
+}
+
+.ed-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.ed-canvas canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.ed-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 40%;
+  text-align: center;
+  white-space: pre-line;
+  font-size: 13px;
+  color: #8fb0d6;
+  pointer-events: none;
+}
+
+.ed-info,
+.ed-paint,
+.ed-ask {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(5, 9, 22, 0.92);
+  box-shadow: inset 0 0 0 1px rgba(143, 176, 214, 0.35);
+  font-size: 12px;
+}
+
+.ed-paint,
+.ed-ask {
+  top: 8px;
+  bottom: auto;
+}
+
+.ed-info .title {
+  font-weight: 700;
+  margin: 0 28px 4px 0;
+}
+
+.ed-info .close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+}
+
+.ed-info .line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 1px 0;
+}
+
+.ed-info .k,
+.ed-paint .k,
+.ed-staging .k {
+  color: #8fb0d6;
+  font-size: 10px;
+}
+
+.ed-info .note {
+  margin-top: 5px;
+  font-size: 10px;
+  color: #8fb0d6;
+}
+
+#editor .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+}
+
+#editor .row button {
+  height: 28px;
+  padding: 0 8px;
+  font-size: 10px;
+}
+
+.ed-paint .row .k {
+  width: 50px;
+}
+
+.ed-paint .swatch {
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+
+.ed-paint .swatch.on {
+  box-shadow:
+    0 0 0 2px #fff,
+    inset 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+
+.ed-ask p {
+  margin-bottom: 4px;
+}
+
+/* The staging panel: a bar above the tray that pulls up over the canvas. */
+.ed-staging {
+  position: relative;
+  background: #111a28;
+  border-top: 1px solid rgba(143, 176, 214, 0.25);
+}
+
+.ed-staging.open {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 128px;
+  max-height: 62%;
+  display: flex;
+  flex-direction: column;
+  z-index: 2;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.5);
+}
+
+#editor .ed-stage-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 0;
+  background: transparent;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: #cfe0f5;
+}
+
+.ed-stage-head .warn {
+  color: #ffd166;
+}
+
+.ed-stage-body {
+  overflow-y: auto;
+  padding: 0 8px 8px;
+}
+
+.ed-stage {
+  margin-top: 6px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  background: rgba(60, 90, 140, 0.18);
+}
+
+.ed-stage.target {
+  box-shadow: inset 0 0 0 1px #6edcff;
+  cursor: pointer;
+}
+
+.ed-stage .title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.ed-stage .n {
+  font-weight: 700;
+}
+
+.ed-stage .nums {
+  flex: 1;
+  color: #8fb0d6;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+#editor .ed-stage .order button {
+  width: 24px;
+  height: 22px;
+  margin-left: 2px;
+  font-size: 10px;
+}
+
+.ed-stage .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+#editor .chip {
+  height: 24px;
+  padding: 0 7px;
+  font-size: 9px;
+}
+
+#editor .chip.engine {
+  background: rgba(214, 110, 42, 0.6);
+}
+
+#editor .chip.decoupler,
+#editor .chip.sideDecoupler {
+  background: rgba(120, 120, 130, 0.6);
+}
+
+#editor .chip.parachute {
+  background: rgba(232, 160, 48, 0.6);
+}
+
+#editor .chip.on {
+  box-shadow: 0 0 0 2px #6edcff;
+}
+
+#editor .ed-new-stage {
+  width: 100%;
+  height: 28px;
+  margin-top: 6px;
+  font-size: 10px;
+}
+
+.ed-staging .warn {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #ffd166;
+}
+
+/* The part tray: tabs, then cards that scroll sideways. */
+.ed-tray {
+  height: 128px;
+  background: #0a101a;
+  border-top: 1px solid rgba(143, 176, 214, 0.25);
+}
+
+.ed-tabs {
+  display: flex;
+  gap: 3px;
+  padding: 5px 6px 3px;
+}
+
+#editor .ed-tabs button {
+  flex: 1;
+  height: 26px;
+  font-size: 10px;
+  background: rgba(60, 90, 140, 0.3);
+}
+
+#editor .ed-tabs button.on {
+  background: rgba(60, 130, 220, 0.85);
+}
+
+.ed-cards {
+  display: flex;
+  gap: 5px;
+  padding: 3px 6px 6px;
+  overflow-x: auto;
+  touch-action: pan-x;
+}
+
+.ed-card {
+  flex: none;
+  width: 72px;
+  height: 86px;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(60, 90, 140, 0.25);
+  touch-action: none;
+}
+
+.ed-card canvas {
+  display: block;
+  width: 100%;
+  height: 52px;
+}
+
+.ed-card .label {
+  font-size: 8.5px;
+  line-height: 1.15;
+  text-align: center;
+  white-space: pre-line;
+  color: #cfe0f5;
+}
+
+/* The design library: full screen, like the editor. */
+#designs {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 10px 10px;
+  background: #0d1420;
+  font-size: 12px;
+  z-index: 21;
+}
+
+#designs h3 {
+  margin: 2px 2px 8px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #8fb0d6;
+}
+
+#designs .list {
+  flex: 1;
+  overflow-y: auto;
+}
+
+#designs .design {
+  display: flex;
+  gap: 8px;
+  padding: 6px 2px;
+  border-top: 1px solid rgba(143, 176, 214, 0.15);
+}
+
+#designs .pic {
+  flex: none;
+  width: 56px;
+  height: 76px;
+  border-radius: 6px;
+  background: #16202e;
+}
+
+#designs .info {
+  flex: 1;
+  min-width: 0;
+}
+
+#designs .name {
+  font-weight: 650;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#designs .design.active .name {
+  color: #7dffb0;
+}
+
+#designs .where,
+#designs .note {
+  font-size: 10px;
+  color: #8fb0d6;
+}
+
+#designs .tools,
+#designs .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+#designs button {
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  background: rgba(60, 90, 140, 0.55);
+}
+
+#designs button.danger {
+  background: rgba(200, 70, 60, 0.8);
+}
+
+#designs .row {
+  margin: 8px 0 4px;
+}

@@ -16,12 +16,15 @@ import { UniverseClock } from '../sim/clock';
 import { Fleet } from '../sim/fleet';
 import { Rocket, SAS_MODES, type SasMode, type VesselMemory } from '../physics/rocket';
 import { Assembly, type LivePart } from '../vessel/assembly';
-import type { AttachAt } from '../vessel/design';
+import { BUILT_IN_DESIGNS, DEFAULT_PAINT, PROTOTYPE, type AttachAt, type Paint, type RocketDesign } from '../vessel/design';
 import { part } from '../vessel/parts';
 import type { StarSystem } from '../world/system';
 
-/** The save format this version of the game writes. Bump it with an upgrade in UPGRADES. */
-export const SAVE_VERSION = 1;
+/**
+ * The save format this version of the game writes. Bump it with an upgrade in UPGRADES.
+ * 1: milestone 1 step 13. 2: step 15, each vessel's paint and the whole design RESET rolls out.
+ */
+export const SAVE_VERSION = 2;
 
 /** One part of a vessel: where it sits (its placement) and what is left of it (its live state). */
 export interface SavedPart {
@@ -68,6 +71,8 @@ export interface SavedVessel {
   crashSpeed: number;
   onRails: boolean;
   memory: VesselMemory;
+  /** The colours of the design it was built from (version 2). */
+  paint: Paint;
   parts: SavedPart[];
 }
 
@@ -80,8 +85,8 @@ export interface SavedEvent {
 
 /** Game-level notes that aren't the simulation but make reopening feel the same. */
 export interface SavedGameNotes {
-  /** The design RESET rolls out. */
-  design: string;
+  /** The design RESET rolls out: the whole design (version 2), so it doesn't depend on the design library. */
+  design: RocketDesign;
   /** The active vessel has left the pad since its rollout. */
   launched: boolean;
   /** Universe time of the liftoff ("T+"), or −1. */
@@ -90,9 +95,9 @@ export interface SavedGameNotes {
   zoom: number;
 }
 
-/** A whole save slot's universe, format version 1. */
-export interface SaveV1 {
-  version: 1;
+/** A whole save slot's universe, in the newest format (SAVE_VERSION). */
+export interface SaveFile {
+  version: number;
   /** The galaxy seed. In milestone 1 every slot uses WORLD_SEED. */
   seed: number;
   mode: 'creative';
@@ -114,8 +119,6 @@ export interface SaveV1 {
   game: SavedGameNotes;
 }
 
-/** The newest format; what `upgradeSave` returns. */
-export type SaveFile = SaveV1;
 
 /** The simulation's side of a slot: everything that keeps running while the game is closed. */
 export interface World {
@@ -192,12 +195,13 @@ export function writeVessel(v: Rocket): SavedVessel {
     crashSpeed: v.crashSpeed,
     onRails: v.onRails,
     memory: v.memory,
+    paint: { ...v.parts.paint },
     parts: v.parts.parts.map(writePart),
   };
 }
 
 export function readVessel(s: SavedVessel, system: StarSystem): Rocket {
-  const v = new Rocket(system.get(s.body), new Assembly(s.parts.map(readPart)), s.name);
+  const v = new Rocket(system.get(s.body), new Assembly(s.parts.map(readPart), s.paint), s.name);
   v.time = s.time;
   v.x = s.x;
   v.y = s.y;
@@ -221,11 +225,11 @@ export function readVessel(s: SavedVessel, system: StarSystem): Rocket {
 }
 
 /** The world as a save, at real time `realTime` (seconds, from now()). */
-export function writeSave(world: World, realTime: number): SaveV1 {
+export function writeSave(world: World, realTime: number): SaveFile {
   const { fleet, clock } = world;
   const vessels = fleet.vessels;
   return {
-    version: 1,
+    version: SAVE_VERSION,
     seed: world.seed,
     mode: 'creative',
     clock: { universeTime: clock.time, realTime, paused: clock.paused },
@@ -233,7 +237,7 @@ export function writeSave(world: World, realTime: number): SaveV1 {
     vessels: vessels.map(writeVessel),
     active: vessels.indexOf(fleet.active),
     events: fleet.queue.items.map((e) => ({ time: e.time, type: e.type, vessel: vessels.indexOf(e.vessel) })),
-    game: { ...world.game },
+    game: { ...world.game, design: structuredClone(world.game.design) },
   };
 }
 
@@ -258,7 +262,7 @@ export function readSave(raw: unknown, system: StarSystem, realTime: number): { 
   // Universe time = saved universe time + real time since (time-and-simulation.md); never backwards.
   const awaySeconds = save.clock.paused ? 0 : Math.max(0, realTime - save.clock.realTime);
   return {
-    world: { seed: save.seed, clock, fleet, infiniteFuel: save.creative.infiniteFuel, game: { ...save.game } },
+    world: { seed: save.seed, clock, fleet, infiniteFuel: save.creative.infiniteFuel, game: { ...save.game, design: structuredClone(save.game.design) } },
     awaySeconds,
   };
 }
@@ -266,9 +270,18 @@ export function readSave(raw: unknown, system: StarSystem, realTime: number): { 
 /**
  * Upgrades from each old format to the next (persistence.md, "Save versions"): UPGRADES[n] turns a
  * version-n save into version n + 1. Never change one once a save in that format can exist; add a
- * new one instead. Empty while version 1 is the only format.
+ * new one instead.
  */
-export const UPGRADES: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {};
+export const UPGRADES: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
+  // 1 → 2 (step 15): vessels get the prototype's paint; the design RESET rolls out is kept whole
+  // instead of by the name of a built-in design.
+  1: (old) => {
+    const vessels = (old.vessels as Record<string, unknown>[]).map((v) => ({ ...v, paint: { ...DEFAULT_PAINT } }));
+    const game = old.game as Record<string, unknown>;
+    const design = BUILT_IN_DESIGNS.find((d) => d.name === game.design) ?? PROTOTYPE;
+    return { ...old, vessels, game: { ...game, design: structuredClone(design) } };
+  },
+};
 
 /** Bring a save of any known version up to SAVE_VERSION. Throws on something that isn't a save, or one from a newer game. */
 export function upgradeSave(raw: unknown, upgrades = UPGRADES, current = SAVE_VERSION): SaveFile {

@@ -6,11 +6,13 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 |---|---|---|
 | Active vessel | The vessel the player is flying or looking at right now. | `foundations/time-and-simulation.md` |
 | Astronaut | A named crew member the player controls: walks on surfaces, gets into and out of vessels. There will be several, like KSP; in milestone 1 only one exists at a time, and a new one appears at the VAB when one dies. | `systems/astronaut.md` |
+| Attach point | A place on a part where another part can join it in the editor: the top or bottom of a stack part (a joint), anywhere along its sides, or the outer face of a side decoupler (a booster). Which ones a part has is the `attach` column of `data/parts.csv`. | `systems/vehicle-assembly.md` |
 | Background flight | How a flying vessel nobody is watching moves: worked out at once, step by step, with its controls as they were, until it is on rails, landed or destroyed. Until universe time reaches that moment the vessel is *finishing its flight*: not drawn, and it can't be switched to. | `foundations/time-and-simulation.md` |
 | Body | Any natural object with gravity that things can orbit or land on: a star, planet or moon. Has a sphere of influence. | `systems/star-systems.md` |
 | Catch-up | Running the world from one universe time to a later one in one go: everything on rails is worked out from the time, flights are finished step by step, and the event queue is applied in time order. Runs when a save slot is opened (last save → now), after time away while open, and for time skip. | `foundations/time-and-simulation.md` |
 | Crash speed | How fast a part can hit the ground and survive (`crash_speed_ms` in `data/parts.csv`). Hit faster, it breaks off; water gives, so parts survive hitting it at twice this. | `systems/orbits-and-flight.md` |
 | Creative mode | The game mode of milestone 1: every part unlocked and free, plus time warp, time skip and pause for testing. Stored in the save. | `systems/progression.md` |
+| Design library | The player's saved rocket designs, kept outside the save slots so every slot sees the same ones. Has its own format version. | `foundations/persistence.md` |
 | Debris | A vessel with no crew and no probe core, such as a dropped stage. Creative mode can delete it. | `systems/orbits-and-flight.md` |
 | Decoupler | A part that, when its stage fires, splits the vessel in two at that point. | `systems/orbits-and-flight.md` |
 | Destroyed | Vessel state: crashed or deleted, and removed from the save. A vessel crashes when the last of its parts breaks, or the last capsule or probe core of one that had one; until then only the parts hit too hard break off. | `foundations/time-and-simulation.md` |
@@ -29,6 +31,7 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Landed | Vessel state: resting on the ground or floating on water. Stored as angle + height on the surface, turning with the body. | `foundations/time-and-simulation.md` |
 | Launch site | The fixed, hand-made area on Earth with the launch pad and the VAB, where rockets are rolled out and launched. | `systems/vehicle-assembly.md` |
 | Maneuver node | A planned burn placed on the predicted path, with prograde and radial handles, showing the Δv, burn time and countdown. | `systems/orbits-and-flight.md` |
+| Mirror symmetry | The editor's setting that places side parts (and what hangs off them) in pairs, one on each side; the two are each other's *mirror twin* and move, change and stage together. | `systems/vehicle-assembly.md` |
 | Mare (plural maria) | A large flat dark plain on a moon: old lava that flooded a basin, with only small craters on it. The natural place to land. On the Moon, altitudes are measured from the maria. | `systems/planets-and-terrain.md` |
 | Moon | Any body that orbits a planet. "The Moon" (capitalised) is Earth's moon. | `systems/star-systems.md` |
 | Night light | The dim blue light everywhere at night, so night stays playable, brightened by moonlight (or by Earth, seen from the Moon). Never darker than this. | `systems/star-systems.md` |

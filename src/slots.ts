@@ -20,7 +20,8 @@ function ago(ms: number): string {
 
 export class Slots {
   private readonly game: Game;
-  private readonly store: SaveStore;
+  /** The device storage (the design library shares it). */
+  readonly store: SaveStore;
   private readonly picker: SavePicker;
   /** The slot being played. */
   private current: SlotRecord | null = null;

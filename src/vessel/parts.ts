@@ -27,6 +27,12 @@ export interface PartDef {
   readonly id: string;
   readonly name: string;
   readonly kind: PartKind;
+  /** The editor's tray tab it is under (parts.csv's category): control, tank, engine, structure, side. */
+  readonly category: string;
+  /** Where other parts can attach to it in the editor (parts.csv's attach column). */
+  readonly attachTop: boolean;
+  readonly attachBottom: boolean;
+  readonly attachSide: boolean;
   /** Stack parts sit in a column (top and bottom attach points); side parts go on a stack part's side. */
   readonly stack: boolean;
   /** Diameter at the bottom and at the top (m): different only for adapters and nose cones. 0 for side parts. */
@@ -107,6 +113,10 @@ function toDef(row: Readonly<Record<string, string>>): PartDef {
     id: row.id,
     name: row.name,
     kind,
+    category: row.category,
+    attachTop: row.attach.includes('top'),
+    attachBottom: row.attach.includes('bottom'),
+    attachSide: row.attach.includes('side'),
     stack: !sideOnly,
     diameterBottom: bottom,
     diameterTop: top,

@@ -2,7 +2,8 @@
 // IndexedDB, a small database every browser has. Browser-only, so it stays out of the simulation
 // code; the save itself is plain JSON from src/save/format.ts.
 //
-// Two tables ("object stores"): `slots`, one row per save slot, and `meta`, which remembers the
+// Three tables ("object stores"): `slots`, one row per save slot; `designs`, the design library,
+// shared by every slot (persistence.md, "The design library"); and `meta`, which remembers the
 // slot played last. If IndexedDB can't be opened (some private-browsing modes), slots are kept in
 // memory for the session and `durable` is false, so the game can say saving isn't working.
 //
@@ -10,6 +11,7 @@
 // browser does the disk work in the background), so callers `await` them like asyncio.
 
 import type { SaveFile } from '../save/format';
+import type { DesignRecord } from '../vessel/designFile';
 
 /** One save slot as stored. */
 export interface SlotRecord {
@@ -27,7 +29,8 @@ export interface SlotRecord {
 export type SlotInfo = Omit<SlotRecord, 'data'>;
 
 const DB_NAME = 'astrofarmer';
-const DB_VERSION = 1;
+/** 2: the design library's store (milestone 1 step 15). */
+const DB_VERSION = 2;
 
 function request<T>(r: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -47,6 +50,7 @@ function openDb(): Promise<IDBDatabase> {
       const db = r.result;
       if (!db.objectStoreNames.contains('slots')) db.createObjectStore('slots', { keyPath: 'id' });
       if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
+      if (!db.objectStoreNames.contains('designs')) db.createObjectStore('designs', { keyPath: 'id' });
     };
     r.onsuccess = () => resolve(r.result);
     r.onerror = () => reject(r.error ?? new Error('Could not open IndexedDB'));
@@ -58,6 +62,8 @@ export class SaveStore {
   private db: IDBDatabase | null = null;
   /** Used when IndexedDB isn't available. */
   private readonly memory = new Map<string, SlotRecord>();
+  private readonly memoryDesigns = new Map<string, DesignRecord>();
+  private readonly memoryMeta = new Map<string, unknown>();
   private memoryLast: string | null = null;
   /** True when saves go to the device's storage (they survive closing the game). */
   durable = false;
@@ -73,7 +79,7 @@ export class SaveStore {
     return s;
   }
 
-  private tx(store: 'slots' | 'meta', mode: IDBTransactionMode): IDBObjectStore {
+  private tx(store: 'slots' | 'meta' | 'designs', mode: IDBTransactionMode): IDBObjectStore {
     return this.db!.transaction(store, mode).objectStore(store);
   }
 
@@ -118,11 +124,49 @@ export class SaveStore {
     }
     await request(this.tx('meta', 'readwrite').put(id, 'lastSlot'));
   }
+
+  /** A remembered setting (in `meta`). */
+  async getMeta(key: string): Promise<unknown> {
+    if (!this.db) return this.memoryMeta.get(key);
+    return request(this.tx('meta', 'readonly').get(key));
+  }
+
+  async setMeta(key: string, value: unknown): Promise<void> {
+    if (!this.db) {
+      this.memoryMeta.set(key, value);
+      return;
+    }
+    await request(this.tx('meta', 'readwrite').put(value, key));
+  }
+
+  // ---- The design library ----
+
+  /** Every design, most recently changed first. */
+  async designs(): Promise<DesignRecord[]> {
+    const all = this.db ? await request(this.tx('designs', 'readonly').getAll() as IDBRequest<DesignRecord[]>) : [...this.memoryDesigns.values()];
+    return all.sort((a, b) => b.saved - a.saved);
+  }
+
+  async putDesign(d: DesignRecord): Promise<void> {
+    if (!this.db) {
+      this.memoryDesigns.set(d.id, structuredClone(d));
+      return;
+    }
+    await request(this.tx('designs', 'readwrite').put(d));
+  }
+
+  async removeDesign(id: string): Promise<void> {
+    if (!this.db) {
+      this.memoryDesigns.delete(id);
+      return;
+    }
+    await request(this.tx('designs', 'readwrite').delete(id));
+  }
 }
 
-/** A new slot id: random is fine here (it names a file, it isn't world content). */
-export function newSlotId(): string {
-  return `slot-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+/** A new slot (or design) id: random is fine here (it names a record, it isn't world content). */
+export function newSlotId(prefix = 'slot'): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 /** Offer a save as a file download (Export). */

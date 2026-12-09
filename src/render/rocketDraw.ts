@@ -1,7 +1,6 @@
 import { surfaceLight } from '../world/light';
 import { mix, rgb, type RGB } from '../math/util';
-import type { LivePart } from '../vessel/assembly';
-import { radiusAt } from '../vessel/design';
+import { radiusAt, type Paint, type PlacedPart } from '../vessel/design';
 import type { RocketLight } from './light';
 import type { RocketView } from './rocketView';
 import type { Camera } from './camera';
@@ -15,13 +14,35 @@ import { disc, line, poly, rect, type Ctx } from './shapes';
 const WHITE: RGB = [236, 236, 233];
 const DARK: RGB = [44, 46, 52];
 const ORANGE: RGB = [232, 120, 40];
-const FIN: RGB = [214, 78, 42];
 const BELL: RGB = [70, 72, 78];
 const CAPSULE: RGB = [92, 96, 108];
 const WINDOW: RGB = [160, 218, 245];
 const GOLD: RGB = [214, 170, 70];
 const PANEL: RGB = [40, 70, 140];
 const LEG: RGB = [150, 152, 158];
+
+/** A design's paint as RGB: the colour of its bodies (WHITE in the prototype) and of its accents (fins, the lowest tank's band). */
+export interface Palette {
+  body: RGB;
+  accent: RGB;
+}
+
+/** "#d64e2a" → [214, 78, 42]. */
+export function hexToRgb(hex: string): RGB {
+  const n = parseInt(hex.replace('#', '').slice(0, 6), 16);
+  return Number.isFinite(n) ? [(n >> 16) & 255, (n >> 8) & 255, n & 255] : [255, 255, 255];
+}
+
+const palettes = new Map<string, Palette>();
+export function paletteOf(paint: Paint): Palette {
+  const key = `${paint.body}${paint.accent}`;
+  let p = palettes.get(key);
+  if (!p) {
+    p = { body: hexToRgb(paint.body), accent: hexToRgb(paint.accent) };
+    palettes.set(key, p);
+  }
+  return p;
+}
 
 /**
  * Colours the rocket by the light: `u` is where a surface faces, from −1 (its left edge) to +1
@@ -65,11 +86,11 @@ function seam(ctx: Ctx, sh: Shade, a: number, b: number, r: number): void {
 }
 
 /** Tanks carry roll-pattern bands; which pattern depends on the part's place, so a stack varies. */
-function drawTank(ctx: Ctx, sh: Shade, p: LivePart, lowest: boolean): void {
+function drawTank(ctx: Ctx, sh: Shade, p: PlacedPart, lowest: boolean, pal: Palette): void {
   const r = p.def.diameterBottom / 2;
   const { a, b0, b1 } = p;
   const h = b1 - b0;
-  cyl(ctx, sh, a - r, a + r, b0, b1, WHITE);
+  cyl(ctx, sh, a - r, a + r, b0, b1, pal.body);
   if (h >= 3) {
     // The checker of the prototype: one dark quarter on the left, one lower down on the right.
     const q = h * 0.17;
@@ -78,10 +99,10 @@ function drawTank(ctx: Ctx, sh: Shade, p: LivePart, lowest: boolean): void {
     cyl(ctx, sh, a, a + r, top - 2 * q, top - q, DARK);
   }
   cyl(ctx, sh, a - r, a + r, b1 - Math.min(0.35, h * 0.06), b1, DARK);
-  if (lowest) cyl(ctx, sh, a - r, a + r, b0 + h * 0.12, b0 + h * 0.12 + Math.max(0.2, h * 0.05), ORANGE);
+  if (lowest) cyl(ctx, sh, a - r, a + r, b0 + h * 0.12, b0 + h * 0.12 + Math.max(0.2, h * 0.05), pal.accent);
 }
 
-function drawEngine(ctx: Ctx, sh: Shade, p: LivePart): void {
+function drawEngine(ctx: Ctx, sh: Shade, p: PlacedPart): void {
   const r = p.def.diameterBottom / 2;
   const { a, b0, b1 } = p;
   const h = b1 - b0;
@@ -92,7 +113,7 @@ function drawEngine(ctx: Ctx, sh: Shade, p: LivePart): void {
   if (p.def.veSeaLevel < p.def.veVacuum * 0.6) rect(ctx, a - r * 0.85, b0, a + r * 0.85, b0 + h * 0.05, sh(LEG, 0, 0.9));
 }
 
-function drawCapsule(ctx: Ctx, sh: Shade, p: LivePart): void {
+function drawCapsule(ctx: Ctx, sh: Shade, p: PlacedPart): void {
   const r = p.def.diameterBottom / 2;
   const { a, b0, b1 } = p;
   const h = b1 - b0;
@@ -101,7 +122,7 @@ function drawCapsule(ctx: Ctx, sh: Shade, p: LivePart): void {
   disc(ctx, a - r * 0.3, b0 + h * 0.42, r * 0.22, sh(WINDOW, -0.3));
 }
 
-function drawProbe(ctx: Ctx, sh: Shade, p: LivePart): void {
+function drawProbe(ctx: Ctx, sh: Shade, p: PlacedPart): void {
   const r = p.def.diameterBottom / 2;
   const { a, b0, b1 } = p;
   cyl(ctx, sh, a - r, a + r, b0, b1, CAPSULE);
@@ -109,7 +130,7 @@ function drawProbe(ctx: Ctx, sh: Shade, p: LivePart): void {
   disc(ctx, a, b1 - (b1 - b0) * 0.18, Math.min(0.12, r * 0.1), 'rgb(120,255,140)');
 }
 
-function drawSidePart(ctx: Ctx, sh: Shade, p: LivePart): void {
+function drawSidePart(ctx: Ctx, sh: Shade, p: PlacedPart, pal: Palette): void {
   const s = p.side;
   const { a, b0, b1 } = p;
   const h = b1 - b0;
@@ -118,7 +139,7 @@ function drawSidePart(ctx: Ctx, sh: Shade, p: LivePart): void {
   switch (p.def.kind) {
     case 'fins':
       // Swept back, like the prototype's: root along the body, tip lower down.
-      poly(ctx, [a, b1, tip, b0 + h * 0.25, tip, b0, a, b0 + h * 0.15], sh(FIN, s));
+      poly(ctx, [a, b1, tip, b0 + h * 0.25, tip, b0, a, b0 + h * 0.15], sh(pal.accent, s));
       break;
     case 'legs':
       line(ctx, [a, b1, tip, b0 + 0.15], sh(LEG, s), Math.max(0.12, reach * 0.12));
@@ -145,11 +166,12 @@ function drawSidePart(ctx: Ctx, sh: Shade, p: LivePart): void {
 }
 
 /** Draw one stack part. */
-function drawStackPart(ctx: Ctx, sh: Shade, p: LivePart, lowestTank: boolean): void {
+function drawStackPart(ctx: Ctx, sh: Shade, p: PlacedPart, lowestTank: boolean, pal: Palette): void {
   const { a, b0, b1, def } = p;
+  const WHITE = pal.body;
   switch (def.kind) {
     case 'tank':
-      drawTank(ctx, sh, p, lowestTank);
+      drawTank(ctx, sh, p, lowestTank, pal);
       break;
     case 'engine':
       drawEngine(ctx, sh, p);
@@ -176,11 +198,11 @@ function drawStackPart(ctx: Ctx, sh: Shade, p: LivePart, lowestTank: boolean): v
 }
 
 /** All the parts: side parts behind the stack, then the stack bottom to top with seams between. */
-function drawParts(ctx: Ctx, sh: Shade, parts: readonly LivePart[]): void {
-  for (const p of parts) if (!p.def.stack) drawSidePart(ctx, sh, p);
-  let lowest: LivePart | null = null;
+function drawParts(ctx: Ctx, sh: Shade, parts: readonly PlacedPart[], pal: Palette): void {
+  for (const p of parts) if (!p.def.stack) drawSidePart(ctx, sh, p, pal);
+  let lowest: PlacedPart | null = null;
   for (const p of parts) if (p.def.kind === 'tank' && (!lowest || p.b0 < lowest.b0)) lowest = p;
-  for (const p of parts) if (p.def.stack) drawStackPart(ctx, sh, p, p === lowest);
+  for (const p of parts) if (p.def.stack) drawStackPart(ctx, sh, p, p === lowest, pal);
   for (const p of parts) {
     if (p.def.stack && p.def.kind !== 'engine' && p.def.diameterBottom > 0) seam(ctx, sh, p.a, p.b0, p.def.diameterBottom / 2);
   }
@@ -307,5 +329,20 @@ export function drawRocket(ctx: Ctx, cam: Camera, rocket: RocketView, time: numb
   }
   const sh = shader(light);
   drawCanopies(ctx, sh, rocket);
-  drawParts(ctx, sh, parts);
+  drawParts(ctx, sh, parts, paletteOf(rocket.parts.paint));
+}
+
+/** Even light for the editor: a bright sky, and the Sun from the upper right. */
+const EDITOR_LIGHT: RocketLight = {
+  light: { sun: undefined as never, direct: [0.55, 0.55, 0.55], sky: [0.62, 0.62, 0.62], night: [0, 0, 0] },
+  side: 0.5,
+};
+
+/**
+ * Draw laid-out parts (a design in the editor, or its picture in the library) in the current
+ * transform, which must map design coordinates (a right, b up, in metres) to the canvas. Lit
+ * evenly from the upper right.
+ */
+export function drawDesignParts(ctx: Ctx, parts: readonly PlacedPart[], paint: Paint): void {
+  drawParts(ctx, shader(EDITOR_LIGHT), parts, paletteOf(paint));
 }

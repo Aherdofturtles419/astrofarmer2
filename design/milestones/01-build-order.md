@@ -90,9 +90,10 @@ The order follows dependencies: the world's scale and clock first, because every
 
 ## Phase F: building and the astronaut
 
-- [ ] **15. The rocket editor.**
+- [x] **15. The rocket editor.**
   The editor layout on the phone: part tray, drag to add, snap and mirror, long-press to move, undo and redo, the centre-of-mass and thrust overlay, readouts. The staging panel with automatic order and warnings. Paint colours. The design library (shared by all slots, autosaved, Export / Import). Launch to the pad, one vessel on the pad, recover.
   *Try it:* build a three-stage Moon rocket from scratch.
+  *Done 2026-12-09: model in `src/vessel/editor.ts` and `staging.ts` (tested in Node), screens in `src/ui/editorScreen.ts` and `designLibrary.ts`, library in IndexedDB (`src/designs.ts`), save format 2. Staging is changed by tap-then-tap instead of long-press drag (to try on the S23).*
 
 - [ ] **16. The astronaut.**
   Walking, running and jumping on a round surface, low-gravity movement from physics, drawn in front of buildings, the look and walk cycle, the marker when zoomed out. Enter the VAB; board and get out of landed vessels; death in a crash, and a new astronaut at the VAB.

@@ -26,11 +26,34 @@ export interface DesignPart {
    * lit at rollout (the launch engines); the STAGE button fires 1, then 2, and so on.
    */
   stage?: number;
+  /**
+   * The editor's mirror twin (index of the part on the other side, placed with mirror symmetry
+   * on), so moving, removing or restaging one does the same to the other. Layout ignores it.
+   */
+  twin?: number;
 }
+
+/** A design's paint: the colour of its bodies and of its accents (fins, the band on the lowest tank, the astronaut's stripe). */
+export interface Paint {
+  /** CSS colours, "#rrggbb". */
+  body: string;
+  accent: string;
+}
+
+/** The prototype's colours: white bodies, red-orange fins. */
+export const DEFAULT_PAINT: Paint = { body: '#ececE9', accent: '#d64e2a' };
+
+/** The editor's paint choices (vehicle-assembly.md, "Paint"). */
+export const BODY_PAINTS: readonly string[] = ['#ececE9', '#c9ccd2', '#3a3e48', '#e8dcc0', '#2f4f7a'];
+export const ACCENT_PAINTS: readonly string[] = ['#d64e2a', '#e8a030', '#3a8fd6', '#46b06a', '#9a5ad0', '#e0e0e0'];
 
 export interface RocketDesign {
   name: string;
   parts: DesignPart[];
+  /** Left out: DEFAULT_PAINT. */
+  paint?: Paint;
+  /** The player has changed the staging by hand, so the editor no longer orders it automatically. */
+  manualStaging?: boolean;
 }
 
 /** One part of a laid-out design. */

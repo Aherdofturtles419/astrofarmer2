@@ -7,7 +7,7 @@
 // design's lowest point (see design.ts).
 
 import { DRAG_NOSE_FACTOR } from '../config';
-import { layout, type PlacedPart, type RocketDesign } from './design';
+import { DEFAULT_PAINT, layout, type Paint, type PlacedPart, type RocketDesign } from './design';
 import type { PartDef } from './parts';
 
 export interface LivePart extends PlacedPart {
@@ -31,6 +31,14 @@ export interface Contact {
   b: number;
   /** Index (in `parts`) of the part it belongs to: its crash speed counts. */
   part: number;
+}
+
+/** One stage of `Assembly.stagePlan`. */
+export interface StagePlan {
+  deltaV: number;
+  thrust: number;
+  mass: number;
+  burnTime: number;
 }
 
 /** What the engines did during one burn step. */
@@ -61,9 +69,12 @@ export class Assembly {
   /** Area the air pushes on when flying nose first (m²). */
   dragArea = 0;
   contacts: Contact[] = [];
+  /** The colours it was painted in its design (pieces that break off keep them). */
+  paint: Paint;
 
-  constructor(parts: LivePart[]) {
+  constructor(parts: LivePart[], paint: Paint = DEFAULT_PAINT) {
     this.parts = parts;
+    this.paint = paint;
     this.regroup();
     this.refresh();
   }
@@ -80,6 +91,7 @@ export class Assembly {
         output: 0,
         chute: 0,
       })),
+      design.paint ?? DEFAULT_PAINT,
     );
   }
 
@@ -307,16 +319,29 @@ export class Assembly {
   }
 
   /**
-   * Δv of every stage still to come (m/s), the current one first: as if each stage burns all the
-   * fuel its engines can reach, then the next stage fires (its engines light, its decouplers drop
-   * what hangs below them). `next` is the next stage number to fire. The current stage is rated at
-   * air density `air` (where the vessel is now); later stages in vacuum, as they fire high up.
+   * Δv of every stage still to come (m/s), the current one first: see `stagePlan`.
    */
   stageDeltaV(air: number, next: number): number[] {
-    const copy = new Assembly(this.parts.map((p) => ({ ...p })));
-    const out: number[] = [];
+    return this.stagePlan(air, next).map((s) => s.deltaV);
+  }
+
+  /**
+   * Every stage still to come, the current one first: as if each stage burns all the fuel its
+   * engines can reach, then the next stage fires (its engines light, its decouplers drop what
+   * hangs below them). `next` is the next stage number to fire. The current stage is rated at air
+   * density `air` (where the vessel is now); later stages in vacuum, as they fire high up. For
+   * each: its Δv (m/s), the thrust of its lit engines (N), the mass when it starts (kg) and how
+   * long its engines burn at full throttle (s). The editor's staging panel shows these.
+   */
+  stagePlan(air: number, next: number): StagePlan[] {
+    const copy = new Assembly(this.parts.map((p) => ({ ...p })), this.paint);
+    const out: StagePlan[] = [];
     for (let n = next; ; n++) {
-      out.push(copy.deltaV(n === next ? air : 0));
+      const rho = n === next ? air : 0;
+      let flow = 0;
+      for (const e of copy.engines) flow += e.def.thrust / exhaustSpeed(e.def, rho);
+      const fuel = copy.reachableFuel;
+      out.push({ deltaV: copy.deltaV(rho), thrust: copy.maxThrust, mass: copy.mass, burnTime: flow > 0 ? fuel / flow : 0 });
       if (n > copy.lastStage) break;
       // Burn this stage dry, then fire the next.
       const lit = new Set(copy.engines.map((e) => e.group));
@@ -551,7 +576,7 @@ export class Assembly {
     this.parts.push(...kept);
     this.regroup();
     this.refresh();
-    return new Assembly(gone);
+    return new Assembly(gone, this.paint);
   }
 
   /** Fill every tank (a fresh vessel, or the creative-mode refuel). */

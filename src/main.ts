@@ -1,11 +1,12 @@
 import './style.css';
 import { Game } from './game';
+import { Designs } from './designs';
 import { Slots } from './slots';
 
 declare global {
   interface Window {
     /** Exposed for the screenshot script and for poking at the game from the browser console. */
-    __game?: { game: Game; ready: boolean; debug: Game['debug']; slots: Slots };
+    __game?: { game: Game; ready: boolean; debug: Game['debug']; slots: Slots; designs: Designs };
   }
 }
 
@@ -30,9 +31,11 @@ async function start(): Promise<void> {
   game.endWarmUp();
   // Into the slot played last, caught up to now (or a new game the first time).
   const slots = await Slots.start(game);
+  // The design library, in the same device storage, shared by every slot.
+  const designs = await Designs.start(game, slots.store);
   game.draw();
   game.hud.hideLoading();
-  window.__game = { game, ready: true, debug: game.debug, slots };
+  window.__game = { game, ready: true, debug: game.debug, slots, designs };
 
   let last = performance.now();
   const loop = (now: number): void => {
