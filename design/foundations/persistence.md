@@ -93,10 +93,15 @@ Step 17 (2026-12-09):
 
 - **Format version 4:** each vessel saves its maneuver nodes (time, prograde and radial Δv, the body's id and the planned state just after the burn), so a plan comes back exactly as it was. The upgrade from version 3 gives every vessel an empty list. Tests: nodes come back on the same vessel, and a version-3 save upgrades.
 
+Step 18 (2026-12-09):
+
+- **Format version 5:** the creative settings gain **auto-delete debris** (`creative.autoDeleteDebris`), and the game notes' `zoom` changes meaning: it is the world view's zoom (CSS pixels per metre) once the player has pinched, or `null` while the camera zooms by itself (it was a factor on top of the automatic zoom). The upgrade from version 4 turns auto-delete off and sets the zoom to `null`. Tests: a version-4 save upgrades; the settings and a pinched zoom come back.
+- **Device settings** are not in any slot: "Show frame time" (☰ › THIS DEVICE) is kept in the browser's localStorage (`src/platform/deviceSettings.ts`), shared by every slot on the device and not exported with a save.
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 - **Opening the game** goes straight into the slot played last (no screen in between). After time away, a message says how long ("AWAY 3 h 12 m") and how many vessels were destroyed meanwhile.
-- **The save-picker** opens from the ☰ button (under VESSELS; Esc on the keyboard). It lists every slot, most recently saved first: its name, universe time and when it was saved, with PLAY, RENAME, EXPORT and DELETE. The slot being played says PLAYING and can't be deleted; DELETE asks again ("SURE?") before it deletes. Under the list: NEW GAME, IMPORT and CLOSE, and a line saying saves stay on this device (or that this browser won't keep them).
+- **The save-picker** opens from the ☰ menu's SAVE SLOTS (☰ under VESSELS, or Esc on the keyboard; since step 18 the ☰ button opens the whole menu first). It lists every slot, most recently saved first: its name, universe time and when it was saved, with PLAY, RENAME, EXPORT and DELETE. The slot being played says PLAYING and can't be deleted; DELETE asks again ("SURE?") before it deletes. Under the list: NEW GAME, IMPORT and CLOSE, and a line saying saves stay on this device (or that this browser won't keep them).
 - **Export** downloads the slot as `<name>.json`; **Import** picks a file, checks it loads (running any upgrades), and adds it as a new slot. Importing never overwrites a slot.
 - *Built (step 13, `src/ui/savePicker.ts`).*
 

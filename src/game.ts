@@ -1,9 +1,9 @@
-import { ASTRONAUT, AUTOSAVE_INTERVAL, AWAY_GAP, CIRCUMFERENCE, INFINITE_FUEL_AND_POWER, MAX_PATCHES, NODE_DONE, NODE_DV_RATE, PAD_RANGE, PAD_S, PHYSICS_DT, RESET_DELAY, VAB_S, WALK_VIEW, WORLD_SEED } from './config';
+import { ASTRONAUT, AUTOSAVE_INTERVAL, CAMERA_INTRO_EASE, CAMERA_INTRO_HOLD, CAMERA_SPEED_VIEW, AWAY_GAP, CIRCUMFERENCE, INFINITE_FUEL_AND_POWER, MAX_PATCHES, NODE_DONE, NODE_DV_RATE, PAD_RANGE, PAD_S, PHYSICS_DT, RESET_DELAY, VAB_S, WALK_VIEW, WORLD_SEED } from './config';
 import { clamp, mix, smoothstep, wrapAngle, wrapDelta } from './math/util';
 import { orbitFromState, type StateVec } from './physics/orbit';
 import { Rocket, SAS_MODES } from './physics/rocket';
 import { moonTransfer } from './physics/transfer';
-import type { World } from './save/format';
+import type { CreativeSettings, World } from './save/format';
 import { formatDuration, formatUniverseTime, now, UniverseClock } from './sim/clock';
 import { Fleet, type CatchUpSummary } from './sim/fleet';
 import { Astronaut, astronautName, STAND, type Crew, type WalkInput } from './sim/astronaut';
@@ -13,13 +13,15 @@ import { placePatch, type Patch } from './physics/trajectory';
 import { burnLeft, nodeBasis, nodeDeltaV, planPath, stateOnPath, type ManeuverNode } from './physics/nodes';
 import { NODE_HANDLE_PX, nodeHandles, type NodeHandle, type NodeMark } from './render/overlay';
 import type { PlacedBody } from './render/bodies';
-import type { PlacedGhost } from './render/mapView';
+import type { MapMark, PlacedGhost } from './render/mapView';
 import { Particles } from './render/particles';
 import { Renderer } from './render/renderer';
 import { RocketView } from './render/rocketView';
 import { Controls } from './ui/controls';
 import { formatDistance, Hud } from './ui/hud';
 import { VesselList, type VesselRow } from './ui/vesselList';
+import { Menu } from './ui/menu';
+import { loadDeviceSettings, saveDeviceSettings, type DeviceSettings } from './platform/deviceSettings';
 import { Viewport } from './ui/viewport';
 import { arcOf, fromSurface, groundVelocity, toSurface } from './world/arc';
 import { CloudField } from './world/clouds';
@@ -68,6 +70,17 @@ function brokeName(names: string[]): string {
   return say.length > 2 ? `${say.length} PARTS` : say.join(' AND ');
 }
 
+/** What the vessel's next stage does, for the STAGE button: "ENGINE · DECOUPLER", "PARACHUTE ×2". */
+function nextStageWhat(r: Rocket): string {
+  const words: Partial<Record<string, string>> = { engine: 'ENGINE', decoupler: 'DECOUPLER', parachute: 'PARACHUTE' };
+  const counts = new Map<string, number>();
+  for (const p of r.parts.parts) {
+    const w = p.stage === r.nextStage ? words[p.def.kind] : undefined;
+    if (w) counts.set(w, (counts.get(w) ?? 0) + 1);
+  }
+  return [...counts].map(([w, n]) => (n > 1 ? `${w} ×${n}` : w)).join(' · ');
+}
+
 /** "\n2 vessels destroyed", for the skip and time-away messages (nothing if none were). */
 function lostLine(s: CatchUpSummary): string {
   const n = s.destroyed.length;
@@ -92,9 +105,14 @@ export class Game {
   private design: RocketDesign = PROTOTYPE;
   /** Size of the vessel rolled out last: the launch tower is built to fit it. */
   private padVessel = { height: 20, radius: 1.5 };
-  /** Creative mode's infinite fuel and power switch, given to every new vessel. */
-  private infiniteFuel = INFINITE_FUEL_AND_POWER;
+  /** Creative mode's settings (☰ menu): infinite fuel and power is given to every vessel. */
+  private creative: CreativeSettings = { infiniteFuel: INFINITE_FUEL_AND_POWER, autoDeleteDebris: false };
   readonly vessels: VesselList;
+  /** The ☰ menu, and this device's own settings (frame time). */
+  readonly menu: Menu;
+  private device: DeviceSettings = loadDeviceSettings();
+  /** Frame timing for the frame-time readout: work time (ms) and frames since it was last shown. */
+  private perf = { frames: 0, work: 0, worst: 0, since: 0, lastStart: 0 };
   private vesselsTimer = 0;
   readonly particles = new Particles();
   readonly renderer: Renderer;
@@ -112,12 +130,17 @@ export class Game {
   /** Universe time, warp, pause and skip. Replaced when a save slot loads. */
   clock = new UniverseClock();
   /**
-   * Set by the save slots (src/slots.ts): open or close the ☰ menu, and save the slot now. Until
+   * Set by the save slots (src/slots.ts) and the design library: the save-picker, and save the slot now. Until
    * then (while loading) they do nothing.
    */
   readonly hooks = {
-    toggleMenu: (): void => undefined,
     save: (): void => undefined,
+    /** Open the save-picker; whether it is open; close it (src/slots.ts). */
+    openSaves: (): void => undefined,
+    savesOpen: (): boolean => false,
+    closeSaves: (): void => undefined,
+    /** The name of the slot being played. */
+    slotName: (): string => '',
     /** Open the rocket editor (src/designs.ts). */
     openEditor: (): void => undefined,
     /** True while the editor or the design library covers the game. */
@@ -133,7 +156,17 @@ export class Game {
   private accumulator = 0;
   private mapMode = false;
   private mapBlend = 0;
+  /**
+   * The world view's zoom on top of the automatic one. Once the player pinches, the automatic zoom
+   * stops (`zoomPinned`) and this alone changes it, until they switch vessel (ui-mobile.md, "Camera").
+   */
   private userZoom = 1;
+  private zoomPinned = false;
+  /** Seconds into a new game's opening shot of the launch site (CAMERA_INTRO_HOLD), or −1 when there is none. */
+  private intro = -1;
+  /** The world view's automatic zoom this frame, and the zoom actually used (CSS px per metre). */
+  private autoZoomNow = 1;
+  private followZoomNow = 1;
   /** What the map is centred on: a body the player tapped, or null for the rocket's own body and path. */
   private mapFocus: Body | null = null;
   /** The player's pinch zoom on the map, on top of the zoom that fits the focus. */
@@ -141,6 +174,12 @@ export class Game {
   /** Where the map centre was when the focus last changed, and how far it has moved to the new one (0..1). */
   private focusFrom: [number, number] = [0, 0];
   private focusBlend = 1;
+  /** How far the player has dragged the map from its centre (m, in the camera body's space frame, which the map keeps still). */
+  private mapPan: [number, number] = [0, 0];
+  /** The vessel (or the astronaut) tapped on the map: its name shows, with a SWITCH TO button. */
+  private mapPick: Rocket | 'astronaut' | null = null;
+  /** Other vessels and the astronaut as map icons, and what each one is. */
+  private mapMarks: (MapMark & { target: Rocket | 'astronaut' })[] = [];
   private followZoomLog = 0;
   private mapZoomLog = 0;
   private resetTimer = -1;
@@ -187,10 +226,10 @@ export class Game {
       toggleMap: () => this.setMap(!this.mapMode),
       // While walking, RESET leaves the vessel the astronaut got out of where it is.
       reset: () => this.reset(this.design, this.crew.walking),
-      zoom: (f) => {
-        if (this.mapMode) this.mapUserZoom *= f;
-        else this.userZoom = clamp(this.userZoom * f, 0.25, 8);
-      },
+      zoom: (f) => this.pinch(f),
+      pan: (dx, dy) => this.panMap(dx, dy),
+      switchPicked: () => this.switchToPicked(),
+      cycleVessel: (dir) => this.cycleVessel(dir),
       tap: (x, y) => this.tap(x, y),
       togglePause: () => this.clock.setPaused(!this.clock.paused),
       warpFaster: () => this.clock.warpUp(this.canWarp),
@@ -200,7 +239,7 @@ export class Game {
       skip: (seconds) => this.skip(seconds),
       stage: () => this.stage(),
       toggleVessels: () => this.vessels.setOpen(!this.vessels.open),
-      toggleMenu: () => this.hooks.toggleMenu(),
+      toggleMenu: () => this.toggleMenu(),
       openEditor: () => this.hooks.openEditor(),
       cycleSas: () => this.cycleSas(),
       openChutes: () => this.openChutes(),
@@ -222,6 +261,23 @@ export class Game {
         for (const v of [...this.fleet.vessels]) if (this.fleet.isDebris(v) && v !== this.rocket) this.fleet.remove(v);
       },
       close: () => this.vessels.setOpen(false),
+    });
+    this.menu = new Menu({
+      openSaves: () => {
+        this.menu.setOpen(false);
+        this.hooks.openSaves();
+      },
+      setCreative: (change) => {
+        this.setCreative(change);
+        this.refreshMenu();
+      },
+      setDevice: (change) => {
+        Object.assign(this.device, change);
+        saveDeviceSettings(this.device);
+        if (!this.device.showFrameTime) this.hud.setPerf(null);
+        this.refreshMenu();
+      },
+      close: () => this.menu.setOpen(false),
     });
     this.viewport = new Viewport(phone, (size) => this.renderer.resize(size.width, size.height, size.dpr));
     this.viewport.update();
@@ -331,9 +387,9 @@ export class Game {
       seed: WORLD_SEED,
       clock: this.clock,
       fleet: this.fleet,
-      infiniteFuel: this.infiniteFuel,
+      creative: { ...this.creative },
       crew: this.crew,
-      game: { design: this.design, launched: this.launched, liftoffTime: this.liftoffTime, zoom: this.userZoom },
+      game: { design: this.design, launched: this.launched, liftoffTime: this.liftoffTime, zoom: this.zoomPinned ? this.followZoomNow : null },
     };
   }
 
@@ -344,7 +400,7 @@ export class Game {
   loadWorld(w: World, awaySeconds: number): CatchUpSummary | null {
     this.clock = w.clock;
     this.fleet = w.fleet;
-    this.infiniteFuel = w.infiniteFuel;
+    this.creative = { ...w.creative };
     this.crew = w.crew;
     this.design = w.game.design;
     const pad = Assembly.fromDesign(this.design);
@@ -356,7 +412,12 @@ export class Game {
     this.setMap(false);
     this.hud.showSkipMenu(false);
     this.hud.clearMessage(true);
-    this.userZoom = clamp(w.game.zoom, 0.25, 8);
+    this.autoZoom();
+    if (w.game.zoom !== null) {
+      // The player had pinched: keep their zoom (the automatic zoom stays off).
+      this.zoomPinned = true;
+      this.followZoomLog = Math.log(clamp(w.game.zoom, 1e-4, MAX_ZOOM));
+    }
     this.launched = w.game.launched;
     this.liftoffTime = w.game.liftoffTime;
     this.accumulator = 0;
@@ -383,7 +444,7 @@ export class Game {
   newWorld(): void {
     this.clock = new UniverseClock(0);
     this.fleet = new Fleet(new Rocket(this.home.earth, PROTOTYPE));
-    this.infiniteFuel = INFINITE_FUEL_AND_POWER;
+    this.creative = { infiniteFuel: INFINITE_FUEL_AND_POWER, autoDeleteDebris: false };
     this.views.clear();
     this.ids.clear();
     this.vessels.setOpen(false);
@@ -391,7 +452,8 @@ export class Game {
     // The first astronaut, next to the VAB at sunrise with the pad in view (astronaut.md).
     this.crew = { astronaut: this.spawnAstronaut(1), inside: null, walking: true, accent: DEFAULT_PAINT.accent };
     this.syncView();
-    this.userZoom = 1;
+    this.autoZoom();
+    this.intro = 0;
     this.clouds.update(this.time);
     this.snapCamera();
     this.autosaveTimer = AUTOSAVE_INTERVAL;
@@ -456,6 +518,7 @@ export class Game {
       },
       () => {
         this.userZoom = 4;
+        this.zoomPinned = false;
         run(0.1);
         this.draw();
         this.clouds.rainEverywhere = false;
@@ -480,9 +543,11 @@ export class Game {
   }
 
   setMap(on: boolean): void {
+    if (on) this.intro = -1;
     this.mapMode = on;
-    this.userZoom = 1;
     this.mapUserZoom = 1;
+    this.mapPan = [0, 0];
+    this.mapPick = null;
     this.mapFocus = null;
     this.focusBlend = 1;
     this.hud.setMapActive(on);
@@ -657,7 +722,7 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
     const fresh = new Rocket(earth, design);
     fresh.placeOnPad(earth, this.time);
     fresh.time = this.time;
-    fresh.infiniteFuel = this.infiniteFuel;
+    fresh.infiniteFuel = this.creative.infiniteFuel;
     for (const v of [...this.fleet.vessels]) {
       if (!this.fleet.isPending(v) && this.atPad(v)) this.fleet.remove(v);
     }
@@ -672,6 +737,7 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
     this.checkCrew();
     this.padVessel = { height: fresh.parts.height, radius: fresh.parts.stackRadius };
     this.forgetNodeUi();
+    this.autoZoom();
     this.particles.clear();
     this.controls.throttle = 0;
     this.resetTimer = -1;
@@ -688,8 +754,24 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
     this.setMap(false);
   }
 
+  /** Open or close the ☰ menu (☰ or Esc); from the save-picker, close that instead. */
+  toggleMenu(): void {
+    if (this.hooks.savesOpen()) {
+      this.hooks.closeSaves();
+      return;
+    }
+    this.vessels.setOpen(false);
+    this.refreshMenu();
+    this.menu.setOpen(!this.menu.open);
+  }
+
+  private refreshMenu(): void {
+    this.menu.update({ creative: this.creative, device: this.device, slot: this.hooks.slotName() });
+  }
+
   /** Advance the game by dt seconds and draw it. */
   frame(dt: number): void {
+    const start = performance.now();
     // Time away that the frame loop never saw (the tab was hidden, the computer slept): the
     // world carried on, so catch it up.
     const real = now();
@@ -701,6 +783,28 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
     this.controls.enabled = !editing;
     this.update(dt);
     if (!editing) this.draw();
+    this.measure(start);
+  }
+
+  /**
+   * The frame-time readout (☰ › THIS DEVICE › Show frame time), for the S23 pass: frames per
+   * second, and the average and worst time the game spent on a frame (simulation and drawing;
+   * the browser's own compositing comes on top), every half second.
+   */
+  private measure(start: number): void {
+    if (!this.device.showFrameTime) return;
+    const p = this.perf;
+    const end = performance.now();
+    const work = end - start;
+    p.frames++;
+    p.work += work;
+    p.worst = Math.max(p.worst, work);
+    if (p.since === 0) p.since = start;
+    if (end - p.since >= 500) {
+      const fps = (p.frames * 1000) / (end - p.since);
+      this.hud.setPerf(`${fps.toFixed(0)} fps · ${(p.work / p.frames).toFixed(1)} ms (worst ${p.worst.toFixed(0)})`);
+      Object.assign(p, { frames: 0, work: 0, worst: 0, since: end });
+    }
   }
 
   /**
@@ -763,6 +867,7 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
     this.jumpQueued = false;
     // Vessels outside the bubble: brought up to time, or their flight finished at once.
     this.fleet.update(this.physicsTime);
+    this.autoDeleteDebris();
     this.syncView();
     this.handleEvents();
     this.checkCrew();
@@ -803,6 +908,8 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
     this.viewPaths = this.patches.map((p) => placePatch(p, active.body, now, turn, this.mapBlend < 0.5));
     this.updateNodes(flying, now, turn);
     this.placed = this.placeBodies(now, turn);
+    this.mapMarks = this.mapBlend > 0.05 || this.mapMode ? this.buildMarks(now, turn) : [];
+    this.hud.setMapPick(this.mapMode && this.mapPick ? (this.mapPick === 'astronaut' ? this.crew.astronaut.name : this.mapPick.name) : null);
     this.ghosts = findGhosts(this.patches, now).map((g) => {
       const at = g.body.relativeTo(active.body, now + g.time);
       const [x, y] = toSurface(at.x, at.y, turn);
@@ -869,6 +976,7 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
     // The astronaut stays where they are (standing still, if on foot).
     this.crew.walking = false;
     this.forgetNodeUi();
+    this.autoZoom();
     this.vessels.setOpen(false);
     if (v.body !== from) this.particles.clear();
     this.controls.throttle = v.throttle;
@@ -883,6 +991,19 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
     this.syncView();
     this.snapCamera();
     this.hud.showMessage(`${v.name.toUpperCase()}`, 'good', 1.5);
+  }
+
+  /** The next (+1) or previous (−1) vessel in the vessel list's order that can be switched to (the [ and ] keys). */
+  private cycleVessel(dir: 1 | -1): void {
+    const rows = this.vesselRows();
+    const here = Math.max(0, rows.findIndex((r) => r.active));
+    for (let k = 1; k < rows.length; k++) {
+      const row = rows[(here + dir * k + rows.length * k) % rows.length];
+      if (row.canSwitch) {
+        this.switchTo(row.id);
+        return;
+      }
+    }
   }
 
   /** Remove a vessel from the game (creative mode: any vessel, anywhere). Recovering the active one rolls out a new one. */
@@ -1027,6 +1148,7 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
     c.inside = v;
     c.walking = false;
     c.accent = v.parts.paint.accent;
+    this.autoZoom();
     this.controls.throttle = v.throttle;
     this.clock.stopWarp();
     this.resetTimer = -1;
@@ -1062,6 +1184,7 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
     c.inside = null;
     c.walking = true;
     c.accent = r.parts.paint.accent;
+    this.autoZoom();
     r.throttle = 0;
     this.controls.throttle = 0;
     this.clock.stopWarp();
@@ -1078,6 +1201,7 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
     if (c.inside || c.walking) return;
     const from = this.body;
     c.walking = true;
+    this.autoZoom();
     this.vessels.setOpen(false);
     this.clock.stopWarp();
     if (c.astronaut.body !== from) this.particles.clear();
@@ -1118,6 +1242,7 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
       paths: this.viewPaths,
       ghosts: this.ghosts,
       map: this.mapBlend,
+      marks: this.mapMarks,
       turn: this.turn,
       liftoffAge: this.liftoffTime < 0 ? -1 : this.time - this.liftoffTime,
       safeBottom: this.viewport.safeBottom,
@@ -1268,7 +1393,7 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
     // Δv: every stage left, each burnt in turn with the air where the vessel is now.
     const deltaV = r.infiniteFuel ? Infinity : r.crashed ? 0 : parts.stageDeltaV(v.air, r.nextStage).reduce((s, d) => s + d, 0);
     this.hud.setFuel({ share: capacity > 0 ? parts.reachableFuel / capacity : 0, deltaV });
-    this.hud.setStage(r.commandable && !r.crashed ? r.stagesLeft : 0, this.controls.stageProgress);
+    this.hud.setStage(r.commandable && !r.crashed ? r.stagesLeft : 0, this.controls.stageProgress, nextStageWhat(r));
     const store = parts.chargeCapacity;
     this.hud.setPower({ share: store > 0 ? parts.charge / store : null, left: r.powerLeft, infinite: r.infiniteFuel });
     this.hud.setSas({ mode: r.sas.toUpperCase(), shown: parts.hasSas && !r.crashed, works: r.sasWorks });
@@ -1305,20 +1430,50 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
       ground = Math.max(GROUND_VIEW_MIN, GROUND_VIEW_PER_HEIGHT * parts.height);
     }
 
-    // Zoom out smoothly as the rocket climbs (the smoothing is done on the logarithm, so it feels even).
+    // Gentle auto-zoom (ui-mobile.md, "Camera"): out smoothly as the vessel climbs and speeds up,
+    // back in as it comes down to land. The smoothing is done on the logarithm, so it feels even.
+    // Once the player pinches, the zoom is theirs until they switch vessel.
     const k = 1 - Math.exp(-dt * 2.5);
-    const autoZoom = cam.height / (ground + 2.2 * Math.max(0, clearance - 0.8 * ground));
-    this.followZoomLog += (Math.log(autoZoom) - this.followZoomLog) * k;
-    const followZoom = Math.exp(this.followZoomLog) * this.userZoom;
+    let speed = 0;
+    if (!walker && !this.rocket.landed) {
+      const r = this.rocket;
+      const [gx, gy] = groundVelocity(r.x, r.y, r.body.turnRate);
+      speed = Math.hypot(r.vx - gx, r.vy - gy);
+    }
+    const autoZoom = cam.height / (ground + 2.2 * Math.max(0, clearance - 0.8 * ground) + CAMERA_SPEED_VIEW * speed);
+    this.autoZoomNow = autoZoom;
+    if (!this.zoomPinned) this.followZoomLog += (Math.log(autoZoom) - this.followZoomLog) * k;
+    const followZoom = clamp(Math.exp(this.followZoomLog) * this.userZoom, 1e-7, MAX_ZOOM);
+    this.followZoomNow = followZoom;
 
     // On the pad, slide the view towards the VAB; centre on the rocket once it climbs, moves
     // away, or the player zooms in close (then the VAB wouldn't fit anyway).
     const nearPad = onEarth && !walker ? 1 - smoothstep(60, 260, Math.abs(wrapDelta(s, PAD_S, CIRCUMFERENCE))) : 0;
-    const shift = nearPad * (1 - smoothstep(10, 240, clearance)) * (1 - smoothstep(1.2, 2.5, this.userZoom));
+    const shift = nearPad * (1 - smoothstep(10, 240, clearance)) * (1 - smoothstep(1.2, 2.5, followZoom / autoZoom));
     const offset = ((PAD_VIEW_SHIFT * cam.width) / followZoom) * shift;
     const up = Math.atan2(py, px);
-    const tx = px + offset * Math.sin(up);
-    const ty = py - offset * Math.cos(up);
+    let tx = px + offset * Math.sin(up);
+    let ty = py - offset * Math.cos(up);
+    let worldZoom = followZoom;
+
+    // A new game's opening shot: the VAB and the pad together, then in to the astronaut. Walking,
+    // pinching or anything that changes what the camera follows ends it.
+    if (this.intro >= 0) {
+      if (dt < 1) this.intro += dt;
+      if (walker && this.controls.walk !== 0) this.intro = -1;
+      const w = this.intro < 0 ? 0 : 1 - smoothstep(CAMERA_INTRO_HOLD, CAMERA_INTRO_HOLD + CAMERA_INTRO_EASE, this.intro);
+      if (w <= 0) this.intro = -1;
+      else {
+        const sMid = (PAD_S + VAB_S) / 2;
+        const ER = this.home.earth.radius;
+        const rMid = ER + this.home.earth.terrain.groundHeight(sMid) + 25;
+        const wide = cam.width / (Math.abs(PAD_S - VAB_S) + 140);
+        const e = smoothstep(0, 1, w);
+        tx = mix(tx, rMid * Math.sin(sMid / ER), e);
+        ty = mix(ty, rMid * Math.cos(sMid / ER), e);
+        worldZoom = Math.exp(mix(Math.log(followZoom), Math.log(wide), e));
+      }
+    }
 
     // The map: centred on the focused body (or on the rocket's body, fitting its whole path),
     // zoomed to fit, then the player's pinch on top, from one orbit out to the whole system.
@@ -1332,8 +1487,10 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
     this.mapUserZoom = mapZoomNow / Math.exp(this.mapZoomLog);
     this.focusBlend = Math.min(1, this.focusBlend + dt * 2.5);
     const fb = smoothstep(0, 1, this.focusBlend);
-    const mx = mix(this.focusFrom[0], fx, fb);
-    const my = mix(this.focusFrom[1], fy, fb);
+    // The player's drag, kept in space so it stays put while the planet turns under the map.
+    const [panX, panY] = toSurface(this.mapPan[0], this.mapPan[1], this.turn);
+    const mx = mix(this.focusFrom[0], fx, fb) + panX;
+    const my = mix(this.focusFrom[1], fy, fb) + panY;
 
     // Map view: blend to the map, north up in space: the map turns with the stars, so orbits
     // stay still on screen and the planet turns under them.
@@ -1342,7 +1499,7 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
     const turn = this.turn;
     cam.x = mix(tx, mx, b);
     cam.y = mix(ty, my, b);
-    cam.zoom = clamp(Math.exp(mix(Math.log(followZoom), Math.log(mapZoomNow), b)), 1e-7, MAX_ZOOM);
+    cam.zoom = clamp(Math.exp(mix(Math.log(worldZoom), Math.log(mapZoomNow), b)), 1e-7, MAX_ZOOM);
     const followUp = Math.atan2(ty, tx);
     cam.up = followUp + wrapAngle(Math.PI / 2 + turn - followUp) * b;
     cam.skyTurn = turn;
@@ -1394,6 +1551,31 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
     if (this.placeNodeAt(sx, sy)) return;
     this.selectedNode = null;
     const cam = this.renderer.cam;
+    // A vessel or the astronaut: pick it (its name and SWITCH TO show) and centre on its body.
+    let mark: (typeof this.mapMarks)[number] | null = null;
+    let markDist = 22;
+    for (const m of this.mapMarks) {
+      const [px, py] = cam.toScreen(m.x, m.y);
+      const d = Math.hypot(px - sx, py - sy);
+      if (d < markDist) {
+        markDist = d;
+        mark = m;
+      }
+    }
+    if (mark) {
+      this.mapPick = mark.target;
+      const body = mark.target === 'astronaut' ? this.crew.astronaut.body : mark.target.body;
+      const focus = body === this.body ? null : body;
+      if (focus !== this.mapFocus) {
+        this.focusFrom = [cam.x, cam.y];
+        this.focusBlend = 0;
+        this.mapFocus = focus;
+        this.mapUserZoom = 1;
+        this.mapPan = [0, 0];
+      }
+      return;
+    }
+    this.mapPick = null;
     const candidates: { focus: Body | null; x: number; y: number; r: number }[] = [
       { focus: null, x: this.focusPoint()[0], y: this.focusPoint()[1], r: 0 },
       { focus: this.body, x: 0, y: 0, r: this.body.radius },
@@ -1414,6 +1596,104 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
     this.focusBlend = 0;
     this.mapFocus = best.focus;
     this.mapUserZoom = 1;
+    this.mapPan = [0, 0];
+  }
+
+  /** Fly (or walk) the vessel or astronaut picked on the map. */
+  private switchToPicked(): void {
+    const pick = this.mapPick;
+    if (!pick) return;
+    this.mapPick = null;
+    if (pick === 'astronaut') this.switchTo(ASTRONAUT_ROW);
+    else if (this.fleet.vessels.includes(pick)) this.switchTo(this.idOf(pick));
+  }
+
+  /** The map's icons: every vessel but the one being flown (none still finishing its flight), and the astronaut on foot. */
+  private buildMarks(t: number, turn: number): (MapMark & { target: Rocket | 'astronaut' })[] {
+    const ref = this.body;
+    const out: (MapMark & { target: Rocket | 'astronaut' })[] = [];
+    const s: StateVec = { x: 0, y: 0, vx: 0, vy: 0 };
+    const pick = this.mapPick;
+    const add = (target: Rocket | 'astronaut', body: Body, x: number, y: number, mark: Omit<MapMark, 'x' | 'y' | 'picked'>): void => {
+      body.relativeTo(ref, t, s);
+      const [px, py] = toSurface(s.x + x, s.y + y, turn);
+      out.push({ ...mark, x: px, y: py, picked: pick === target, target });
+    };
+    for (const v of this.fleet.vessels) {
+      if ((v === this.rocket && !this.crew.walking) || v.crashed || this.fleet.isPending(v)) continue;
+      add(v, v.body, v.x, v.y, { name: v.name, kind: this.fleet.isDebris(v) ? 'debris' : 'vessel', accent: v.parts.paint.accent });
+    }
+    const c = this.crew;
+    if (!c.inside && !c.walking) {
+      const a = c.astronaut;
+      const r = a.body.radius + a.h;
+      const phi = a.s / a.body.radius;
+      const [x, y] = fromSurface(r * Math.sin(phi), r * Math.cos(phi), a.body.turnAt(t));
+      add('astronaut', a.body, x, y, { name: a.name, kind: 'astronaut', accent: c.accent });
+    }
+    // Forget a pick that is gone (recovered, destroyed, or now the one being flown).
+    if (pick && !out.some((m) => m.target === pick)) this.mapPick = null;
+    return out;
+  }
+
+  /** A one-finger drag on the map (CSS pixels): the map moves with the finger. */
+  private panMap(dx: number, dy: number): void {
+    if (!this.mapMode) return;
+    const cam = this.renderer.cam;
+    const sinU = Math.sin(cam.up);
+    const cosU = Math.cos(cam.up);
+    // The camera point moves the other way to the finger (see Camera.toWorld).
+    const wx = (-dx * sinU + dy * cosU) / cam.zoom;
+    const wy = (dx * cosU + dy * sinU) / cam.zoom;
+    const [qx, qy] = fromSurface(wx, wy, this.turn);
+    this.mapPan = [this.mapPan[0] + qx, this.mapPan[1] + qy];
+  }
+
+  /** A pinch (or the mouse wheel, + and −): the map's zoom, or the world view's, which then stops zooming by itself. */
+  private pinch(f: number): void {
+    if (this.mapMode) {
+      this.mapUserZoom *= f;
+      return;
+    }
+    this.intro = -1;
+    if (!this.zoomPinned) {
+      this.zoomPinned = true;
+      this.followZoomLog = Math.log(this.followZoomNow);
+      this.userZoom = 1;
+    }
+    // From close up out to the whole body on screen (ui-mobile.md, "Camera").
+    const cam = this.renderer.cam;
+    const widest = Math.min(cam.width, cam.height) / (2.4 * this.body.radius);
+    this.followZoomLog = Math.log(clamp(Math.exp(this.followZoomLog) * f, widest, MAX_ZOOM));
+  }
+
+  /** Give the world view's zoom back to the camera (a new vessel, or the astronaut). */
+  private autoZoom(): void {
+    this.intro = -1;
+    this.zoomPinned = false;
+    this.userZoom = 1;
+  }
+
+  /** Creative settings from the ☰ menu (progression.md). Infinite fuel and power goes to every vessel. */
+  setCreative(change: Partial<CreativeSettings>): void {
+    Object.assign(this.creative, change);
+    if (change.infiniteFuel !== undefined) for (const v of this.fleet.vessels) v.infiniteFuel = this.creative.infiniteFuel;
+    this.saveSoon = true;
+  }
+
+  get creativeSettings(): Readonly<CreativeSettings> {
+    return this.creative;
+  }
+
+  /**
+   * Auto-delete debris (creative): debris goes as soon as it is outside the physics bubble, so a
+   * dropped stage is seen falling away and then is gone. While the game is closed this happens at
+   * the next frame after catch-up, which changes nothing else (debris touches nothing).
+   */
+  private autoDeleteDebris(): void {
+    if (!this.creative.autoDeleteDebris) return;
+    const f = this.fleet;
+    for (const v of [...f.vessels]) if (v !== this.rocket && f.isDebris(v) && !f.inBubble(v)) f.remove(v);
   }
 
   /** Forget the node selection and any drag (another vessel, or a new one). */
@@ -1767,11 +2047,14 @@ over by ${left.total.toFixed(1)} m/s` : 'BURN COMPLETE', 'good', 2);
       this.snapCamera();
     },
     map: (on = true): void => this.setMap(on),
-    /** Creative mode's infinite fuel and power switch (off by default). */
-    infiniteFuel: (on = true): void => {
-      this.infiniteFuel = on;
-      for (const v of this.fleet.vessels) v.infiniteFuel = on;
+    /** A new game's opening shot of the launch site, `seconds` in (0 = its start). */
+    intro: (seconds = 0): void => {
+      this.intro = seconds;
     },
+    /** Creative mode's infinite fuel and power switch (off by default). */
+    infiniteFuel: (on = true): void => this.setCreative({ infiniteFuel: on }),
+    /** Creative mode's auto-delete debris setting. */
+    autoDeleteDebris: (on = true): void => this.setCreative({ autoDeleteDebris: on }),
     /** Roll out a built-in design ('Prototype', 'Moon rocket') on the pad, alone in the world. */
     rollOut: (name = 'Moon rocket'): void => {
       const design = BUILT_IN_DESIGNS.find((d) => d.name === name);
@@ -1811,9 +2094,25 @@ over by ${left.total.toFixed(1)} m/s` : 'BURN COMPLETE', 'good', 2);
     mapZoom: (f: number): void => {
       this.mapUserZoom *= f;
     },
+    /** Zoom the world view to z times the automatic zoom (which carries on, unlike a pinch). */
     zoom: (z: number): void => {
+      this.zoomPinned = false;
       this.userZoom = z;
     },
+    /** A pinch by factor f, as the player's fingers do (the automatic zoom stops). */
+    pinch: (f: number): void => this.pinch(f),
+    /** Drag the map by (dx, dy) CSS pixels, as a finger does. */
+    pan: (dx: number, dy: number): void => this.panMap(dx, dy),
+    /** Tap the game at (x, y) CSS pixels. */
+    tap: (x: number, y: number): void => this.tap(x, y),
+    /** Where the map shows each vessel and the astronaut (CSS pixels), and which one is picked. */
+    marks: (): { name: string; x: number; y: number; picked: boolean }[] =>
+      this.mapMarks.map((m) => {
+        const [x, y] = this.renderer.cam.toScreen(m.x, m.y);
+        return { name: m.name, x, y, picked: m.picked };
+      }),
+    /** The world view's zoom: automatic or pinned, and the zoom now. */
+    camera: (): { pinned: boolean; zoom: number; auto: number } => ({ pinned: this.zoomPinned, zoom: this.followZoomNow, auto: this.autoZoomNow }),
     /** Make every cloud a rain cloud right away (until debug.at or a reload). */
     rainAll: (): void => {
       this.clouds.rainEverywhere = true;

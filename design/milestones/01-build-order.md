@@ -109,8 +109,9 @@ The order follows dependencies: the world's scale and clock first, because every
 
 ## Phase G: finishing
 
-- [ ] **18. Screens, menu and camera polish.**
+- [x] **18. Screens, menu and camera polish.**
   All screens and buttons from `systems/ui-mobile.md`, the ☰ menu with creative settings and the mode switch, gentle auto-zoom in flight, the zoom animation between world view and map, desktop keyboard keys.
+  *Done 2026-12-09: the ☰ menu in `src/ui/menu.ts` (save slots, creative settings with auto-delete debris, the mode, and "Show frame time" for step 19), save format 5. Auto-zoom also follows speed, and a pinch takes over until the next vessel. Every vessel and the astronaut are icons on the map, with tap and SWITCH TO; one finger pans the map. A new game opens on a wide shot of the VAB and pad. [ and ] switch vessel; the STAGE button names what the next stage fires. The mode switch shows SURVIVAL greyed out, since survival doesn't exist yet. The world-to-map zoom animation was already there (step 5).*
 
 - [ ] **19. The S23 pass and tuning.**
   Check the budgets in `data/performance.csv` on the real phone (60 fps, catch-up time). Play-test and tune the placeholder numbers (parts, engines, walking). Then set milestone 1 to `built`.

@@ -44,11 +44,14 @@
           <button id="b-reset" class="small" type="button">RESET</button>
           <button id="b-vessels" class="small" type="button">VESSELS</button>
           <button id="b-build" class="small" type="button" aria-label="Rocket editor">BUILD</button>
-          <button id="b-menu" class="small" type="button" aria-label="Menu: save slots">☰</button>
+          <button id="b-menu" class="small" type="button" aria-label="Menu">☰</button>
         </div>
 
         <!-- The vessel list (milestone 1 step 10): switch to, recover, delete all debris, roll out. Filled by ui/vesselList.ts. -->
         <div id="vessels" class="hidden"></div>
+
+        <!-- The ☰ menu (milestone 1 step 18): save slots, creative settings, mode, this device. Filled by ui/menu.ts. -->
+        <div id="menu" class="hidden"></div>
 
         <!-- The save-picker (milestone 1 step 13): save slots, new game, export / import. Filled by ui/savePicker.ts. -->
         <div id="saves" class="hidden"></div>
@@ -65,6 +68,12 @@
 
         <div id="message"></div>
 
+        <!-- On the map (step 18): fly the vessel, or walk the astronaut, picked by tapping their icon. -->
+        <button id="b-map-switch" class="hidden" type="button"></button>
+
+        <!-- ☰ › THIS DEVICE › Show frame time (step 18, for the S23 pass). -->
+        <div id="perf" class="hidden"></div>
+
         <!-- SAS: tap to cycle off, hold, prograde, retrograde (milestone 1 step 11). -->
         <button id="b-sas" type="button">SAS · HOLD</button>
 
@@ -75,6 +84,7 @@
         <button id="b-stage" type="button">
           <div id="stage-fill"></div>
           <span id="stage-label">STAGE</span>
+          <span id="stage-what"></span>
         </button>
 
         <div id="turn-buttons">

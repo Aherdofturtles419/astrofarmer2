@@ -321,6 +321,13 @@ await shot('moon-walk', () => {
   d.walkFor(1.5, 1);
   d.walkFor(0.9, 1, false, true);
 });
+// Step 18: a new game's opening shot of the launch site, before it eases in to the astronaut.
+await shot('intro', () => {
+  const d = window.__game.debug;
+  d.walk();
+  d.intro(0);
+  d.advance(0.5);
+});
 await shot('astronaut-far', () => {
   const d = window.__game.debug;
   d.walk();
@@ -493,14 +500,19 @@ if (!only.length || only.includes('saves')) {
   const after = await rows();
   console.log(`saved ${JSON.stringify(before)}, reloaded ${JSON.stringify(after)}`);
   if (JSON.stringify(before) !== JSON.stringify(after)) problems.push(`reloading the page changed the vessels: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
+  // Esc opens the ☰ menu; SAVE SLOTS opens the save-picker.
   await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  if (!(await page.locator('#menu').isVisible())) problems.push('Esc did not open the menu');
+  await page.locator('#menu button', { hasText: 'SAVE SLOTS' }).tap();
   await page.waitForTimeout(500);
-  if ((await page.locator('#saves .slot').count()) !== 1) problems.push('Esc did not open the save-picker with one slot');
+  if ((await page.locator('#saves .slot').count()) !== 1) problems.push('SAVE SLOTS did not open the save-picker with one slot');
   await page.locator('#saves button', { hasText: 'NEW GAME' }).tap();
   await page.waitForTimeout(500);
   const fresh = await state();
   if (fresh.vessels !== 1 || fresh.time > 5 || !fresh.landed) problems.push(`NEW GAME did not start at the epoch on the pad: ${JSON.stringify(fresh)}`);
   await page.locator('#b-menu').tap();
+  await page.locator('#menu button', { hasText: 'SAVE SLOTS' }).tap();
   await page.waitForTimeout(500);
   await page.screenshot({ path: join(OUT, 'saves.png') });
   if ((await page.locator('#saves .slot').count()) !== 2) problems.push('the save-picker does not list two slots');
@@ -706,6 +718,108 @@ if (!only.length || only.includes('nodes')) {
   if ((await nodes()).nodes.length !== 0) problems.push('DELETE did not remove the node');
   const found = problems.length - already;
   console.log(found ? `nodes: ${found} problem(s)` : 'nodes: tap the path, pull a handle and delete all work');
+  for (const p of problems.slice(already)) console.log(`  ${p}`);
+}
+
+// Step 18: the ☰ menu and its settings, the map's vessel icons and SWITCH TO, dragging the map,
+// and a pinch taking the zoom over from the automatic zoom until the next vessel.
+if (!only.length || only.includes('screens')) {
+  const already = problems.length;
+  // (The saves check reloads the page, which forgets the helper.)
+  await page.evaluate((src) => (window.__shots = { climbAndStage: src }), climbAndStage.toString());
+  await page.evaluate(() => window.__game.debug.at(400));
+  await page.locator('#b-menu').tap();
+  await page.waitForTimeout(200);
+  if (!(await page.locator('#menu').isVisible())) problems.push('☰ did not open the menu');
+  const setting = (name) => page.locator('#menu .setting', { hasText: name }).locator('button');
+  if ((await setting('Auto-delete debris').textContent()) !== 'OFF') problems.push('auto-delete debris is not off to start with');
+  await setting('Auto-delete debris').tap();
+  await setting('Infinite fuel and power').tap();
+  await setting('Show frame time').tap();
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: join(OUT, 'menu.png') });
+  if ((await setting('Auto-delete debris').textContent()) !== 'ON') problems.push('the auto-delete debris switch did not turn on');
+  if (!(await page.evaluate(() => window.__game.game.rocket.infiniteFuel))) problems.push('infinite fuel and power did not reach the rocket');
+  if (!(await page.locator('#perf').isVisible())) problems.push('show frame time did not show the frame time');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(100);
+  if (await page.locator('#menu').isVisible()) problems.push('Esc did not close the menu');
+  // With auto-delete on, a dropped stage is gone once it is out of the physics bubble.
+  const debrisLeft = await page.evaluate(() => {
+    const d = window.__game.debug;
+    (0, eval)(`(${window.__shots.climbAndStage})`)();
+    const g = window.__game.game;
+    const n0 = g.fleet.vessels.length;
+    // About half a minute after staging it is 2.5 km away.
+    let t = 0;
+    while (t < 60 && g.fleet.vessels.length > 1) {
+      d.advance(2);
+      t += 2;
+    }
+    return { n0, n1: g.fleet.vessels.length, seconds: t };
+  });
+  if (!(debrisLeft.n0 >= 2 && debrisLeft.n1 === 1)) problems.push(`auto-delete debris left the dropped stage: ${JSON.stringify(debrisLeft)}`);
+  // Put everything back as it was.
+  await page.locator('#b-menu').tap();
+  await setting('Auto-delete debris').tap();
+  await setting('Infinite fuel and power').tap();
+  await setting('Show frame time').tap();
+  await page.locator('#menu button', { hasText: 'CLOSE' }).tap();
+
+  // The map: the astronaut standing by the VAB while the player flies the rocket shows as an icon;
+  // tap it, then SWITCH TO walks them.
+  await page.evaluate(() => {
+    const d = window.__game.debug;
+    d.at(400);
+    d.walk();
+    d.switchTo(1);
+    d.map(true);
+    d.advance(1.5);
+  });
+  const marks = await page.evaluate(() => window.__game.debug.marks());
+  const me = marks.find((m) => m.name === marks[0]?.name);
+  if (!me) problems.push(`the map shows no icons: ${JSON.stringify(marks)}`);
+  else {
+    await page.touchscreen.tap(me.x, me.y);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: join(OUT, 'map-pick.png') });
+    if (!(await page.locator('#b-map-switch').isVisible())) problems.push('tapping the astronaut on the map did not show SWITCH TO');
+    else {
+      await page.locator('#b-map-switch').tap();
+      await page.waitForTimeout(200);
+      if (!(await page.evaluate(() => window.__game.game.walking))) problems.push('SWITCH TO on the map did not walk the astronaut');
+    }
+  }
+  // Drag the map with one finger: its centre moves.
+  await page.evaluate(() => {
+    window.__game.debug.orbit();
+    window.__game.debug.map(true);
+    window.__game.debug.advance(1.5);
+  });
+  const c0 = await page.evaluate(() => [window.__game.game.renderer.cam.x, window.__game.game.renderer.cam.y]);
+  await page.mouse.move(180, 400);
+  await page.mouse.down();
+  await page.mouse.move(260, 460, { steps: 6 });
+  await page.mouse.up();
+  await page.evaluate(() => window.__game.debug.advance(0.5));
+  const c1 = await page.evaluate(() => [window.__game.game.renderer.cam.x, window.__game.game.renderer.cam.y]);
+  if (Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) < 1) problems.push('dragging the map did not move it');
+  // A pinch in flight takes the zoom over; switching vessel gives it back.
+  const zoom = await page.evaluate(() => {
+    const d = window.__game.debug;
+    d.map(false);
+    d.setThrottle(1);
+    d.advance(1);
+    const before = d.camera();
+    d.pinch(2);
+    d.advance(2);
+    const pinned = d.camera();
+    d.at(400);
+    return { before, pinned, after: d.camera() };
+  });
+  if (zoom.before.pinned || !zoom.pinned.pinned || zoom.after.pinned) problems.push(`the pinch did not take over the zoom until the next vessel: ${JSON.stringify(zoom)}`);
+  const found = problems.length - already;
+  console.log(found ? `screens: ${found} problem(s)` : 'screens: menu, settings, auto-delete, map icons, SWITCH TO, map drag and pinch all work');
   for (const p of problems.slice(already)) console.log(`  ${p}`);
 }
 

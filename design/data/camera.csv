@@ -1,0 +1,7 @@
+id,value,unit,notes
+camera_speed_view,2,s,"Flight auto-zoom: the world view shows this many seconds of travel at the vessel's speed over the ground, on top of what its height needs, so it eases out while speeding up and back in while slowing to land. CAMERA_SPEED_VIEW in src/config.ts. Starting value, to tune on the S23."
+camera_intro_hold,2.5,s,"A new game opens on a wide shot of the VAB and the pad together, held this long. CAMERA_INTRO_HOLD in src/config.ts."
+camera_intro_ease,2.5,s,"...then eases in to the astronaut over this long. Walking, pinching, the map or switching vessel ends it at once. CAMERA_INTRO_EASE in src/config.ts."
+max_zoom,60,CSS px per m,"Closest the world view gets: the astronaut about 100 px tall. MAX_ZOOM in src/game.ts."
+widest_zoom,2.4,body radii,"Farthest a pinch takes the world view: the screen's short side shows this many radii of the body (all of it, with a margin)."
+map_icon_reach,22,px,"A tap this close to a vessel's or the astronaut's map icon picks it."

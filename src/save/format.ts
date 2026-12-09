@@ -26,9 +26,18 @@ import type { StarSystem } from '../world/system';
 /**
  * The save format this version of the game writes. Bump it with an upgrade in UPGRADES.
  * 1: milestone 1 step 13. 2: step 15, each vessel's paint and the whole design RESET rolls out.
- * 3: step 16, the astronaut. 4: step 17, each vessel's maneuver nodes.
+ * 3: step 16, the astronaut. 4: step 17, each vessel's maneuver nodes. 5: step 18, the
+ * auto-delete debris setting, and the world view's zoom kept only when the player pinched it.
  */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
+
+/** Creative mode's settings (progression.md, "Creative mode"), set in the ☰ menu and kept with the slot. */
+export interface CreativeSettings {
+  /** Engines and electricity never run out. */
+  infiniteFuel: boolean;
+  /** Debris is deleted as soon as it is outside the physics bubble (version 5). */
+  autoDeleteDebris: boolean;
+}
 
 /** One part of a vessel: where it sits (its placement) and what is left of it (its live state). */
 export interface SavedPart {
@@ -122,8 +131,11 @@ export interface SavedGameNotes {
   launched: boolean;
   /** Universe time of the liftoff ("T+"), or −1. */
   liftoffTime: number;
-  /** The player's pinch zoom in the world view. */
-  zoom: number;
+  /**
+   * The world view's zoom (CSS px per metre) once the player has pinched it, or null while the
+   * camera zooms by itself (version 5; before that, a factor on top of the automatic zoom).
+   */
+  zoom: number | null;
 }
 
 /** A whole save slot's universe, in the newest format (SAVE_VERSION). */
@@ -141,7 +153,7 @@ export interface SaveFile {
     paused: boolean;
   };
   /** Creative-mode settings. */
-  creative: { infiniteFuel: boolean };
+  creative: CreativeSettings;
   vessels: SavedVessel[];
   /** Which vessel the player is flying (a place in `vessels`). */
   active: number;
@@ -157,7 +169,7 @@ export interface World {
   seed: number;
   clock: UniverseClock;
   fleet: Fleet;
-  infiniteFuel: boolean;
+  creative: CreativeSettings;
   crew: Crew;
   game: SavedGameNotes;
 }
@@ -268,7 +280,7 @@ export function writeSave(world: World, realTime: number): SaveFile {
     seed: world.seed,
     mode: 'creative',
     clock: { universeTime: clock.time, realTime, paused: clock.paused },
-    creative: { infiniteFuel: world.infiniteFuel },
+    creative: { ...world.creative },
     vessels: vessels.map(writeVessel),
     active: vessels.indexOf(fleet.active),
     events: fleet.queue.items.map((e) => ({ time: e.time, type: e.type, vessel: vessels.indexOf(e.vessel) })),
@@ -299,7 +311,7 @@ export function readSave(raw: unknown, system: StarSystem, realTime: number): { 
   // Universe time = saved universe time + real time since (time-and-simulation.md); never backwards.
   const awaySeconds = save.clock.paused ? 0 : Math.max(0, realTime - save.clock.realTime);
   return {
-    world: { seed: save.seed, clock, fleet, infiniteFuel: save.creative.infiniteFuel, crew, game: { ...save.game, design: structuredClone(save.game.design) } },
+    world: { seed: save.seed, clock, fleet, creative: { ...save.creative }, crew, game: { ...save.game, design: structuredClone(save.game.design) } },
     awaySeconds,
   };
 }
@@ -362,6 +374,13 @@ export const UPGRADES: Record<number, (old: Record<string, unknown>) => Record<s
   },
   // 3 → 4 (step 17): maneuver nodes. Older vessels have none.
   3: (old) => ({ ...old, vessels: (old.vessels as Record<string, unknown>[]).map((v) => ({ ...v, nodes: [] })) }),
+  // 4 → 5 (step 18): auto-delete debris, off; the camera goes back to zooming by itself (the old
+  // zoom was a factor on the automatic zoom, which no longer exists).
+  4: (old) => ({
+    ...old,
+    creative: { ...(old.creative as object), autoDeleteDebris: false },
+    game: { ...(old.game as object), zoom: null },
+  }),
 };
 
 /** Bring a save of any known version up to SAVE_VERSION. Throws on something that isn't a save, or one from a newer game. */

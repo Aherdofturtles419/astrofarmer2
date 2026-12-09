@@ -47,7 +47,7 @@
 - KSP style: each vessel has an ordered **stage list**. One **Stage** button fires the next stage, which lights its engines, fires its decouplers and opens its parachutes.
 - A **decoupler** is a part. Firing it splits the vessel in two at that point; the part below becomes a separate vessel.
 - **Dropped stages are vessels** and follow the usual rules: physics inside the physics bubble, then they finish their flight in the background (`foundations/time-and-simulation.md`). A crashed stage is destroyed. One that lands or stays in orbit **remains** as a vessel.
-- **Debris** is a vessel with no crew and no probe core. Creative mode has a **"delete all debris"** button in the vessel list, and an **auto-delete debris** setting.
+- **Debris** is a vessel with no crew and no probe core. Creative mode has a **"delete all debris"** button in the vessel list, and an **auto-delete debris** setting (☰ menu; built in step 18): debris outside the physics bubble is deleted, so a dropped stage falls away out of sight and is gone (`progression.md`).
 - Later (survival): landed or orbiting debris can be recovered for parts or salvage.
 
 ### Rigid vessels and turning (decided 2026-12-08)

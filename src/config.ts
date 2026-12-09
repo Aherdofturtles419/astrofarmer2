@@ -246,6 +246,18 @@ export const ASTRONAUT = {
 } as const;
 /** On foot, the screen shows this many metres top to bottom (before the player zooms): the astronaut about 45 px tall. */
 export const WALK_VIEW = 32;
+/**
+ * Flight auto-zoom (ui-mobile.md, "Camera"): the screen shows this many seconds of travel at the
+ * vessel's speed over the ground, on top of what its height above the ground needs, so the view
+ * eases out as it speeds up and back in as it slows to land.
+ */
+export const CAMERA_SPEED_VIEW = 2;
+/**
+ * A new game opens on a wide shot of the launch site, VAB and pad together, held this long (s),
+ * then eases in to the astronaut over CAMERA_INTRO_EASE seconds (any walk or pinch ends it at once).
+ */
+export const CAMERA_INTRO_HOLD = 2.5;
+export const CAMERA_INTRO_EASE = 2.5;
 /** On foot, a walk button pressed again within this many seconds of the last press runs (s). */
 export const RUN_DOUBLE_TAP = 0.35;
 

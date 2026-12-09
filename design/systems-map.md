@@ -57,6 +57,7 @@ flowchart LR
   ui_mobile["ui-mobile"] -.->|"pause, warp, skip"| time_and_simulation["time-and-simulation"]
   ui_mobile["ui-mobile"] -.->|"switch save slot, export, import"| persistence["persistence"]
   ui_mobile["ui-mobile"] -.->|"change mode, creative settings"| progression["progression"]
+  progression["progression"] -->|"game mode and creative settin…"| ui_mobile["ui-mobile"]
 ```
 
 Solid arrows are data; dotted arrows are events.
@@ -98,6 +99,7 @@ Solid arrows are data; dotted arrows are events.
 | progression | orbits-and-flight | creative settings: infinite fuel and power, auto-delete debris | data |
 | progression | time-and-simulation | whether pause, warp and skip are allowed | data |
 | progression | persistence | game mode and creative settings to save | data |
+| progression | ui-mobile | game mode and creative settings, to show in the ☰ menu | data |
 | vehicle-assembly | orbits-and-flight | launch: a new vessel on the pad; recover a vessel | event |
 | vehicle-assembly | persistence | design library to save | data |
 | vehicle-assembly | astronaut | astronaut put by the VAB when their vessel is recovered | event |

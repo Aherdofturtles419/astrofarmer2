@@ -1,6 +1,6 @@
 // The save-picker (design/systems/ui-mobile.md, "Save slots"; persistence.md, "Mobile UI"): every
 // save slot with PLAY, RENAME, EXPORT and DELETE, then NEW GAME, IMPORT and CLOSE. Opened with
-// the ☰ button. Like the vessel list, it is handed plain rows and only builds the page elements.
+// ☰ › SAVE SLOTS. Like the vessel list, it is handed plain rows and only builds the page elements.
 
 /** One slot, as the game describes it. */
 export interface SlotRow {
@@ -19,6 +19,8 @@ export interface SavePickerActions {
   newGame(): void;
   importSlot(): void;
   close(): void;
+  /** Back to the ☰ menu. */
+  back(): void;
 }
 
 function button(text: string, onClick: () => void, disabled = false): HTMLButtonElement {
@@ -103,7 +105,7 @@ export class SavePicker {
     });
     const tools = document.createElement('div');
     tools.className = 'row';
-    tools.append(button('NEW GAME', () => a.newGame()), button('IMPORT', () => a.importSlot()), button('CLOSE', () => a.close()));
+    tools.append(button('NEW GAME', () => a.newGame()), button('IMPORT', () => a.importSlot()), button('‹ MENU', () => a.back()), button('CLOSE', () => a.close()));
     this.el.replaceChildren(title, note, ...items, tools);
   }
 }

@@ -99,6 +99,7 @@ export class Hud {
   private readonly throttleLabel = byId('throttle-label');
   private readonly throttleEl = byId('throttle');
   private readonly mapButton = byId('b-map');
+  private mapPick: string | null = null;
   private readonly fuel = {
     pct: byId('fuel-pct'),
     fill: byId('fuel-fill'),
@@ -109,6 +110,7 @@ export class Hud {
     button: byId('b-stage'),
     fill: byId('stage-fill'),
     label: byId('stage-label'),
+    what: byId('stage-what'),
   };
   private lastStageFill = -1;
   private readonly power = {
@@ -230,10 +232,12 @@ export class Hud {
   }
 
   /** The STAGE button: how many stages are left (hidden at 0), and how far the hold has got (0..1). */
-  setStage(left: number, progress: number): void {
+  /** The STAGE button: stages left, what the next one does ("ENGINE · DECOUPLER"), and the hold so far (0..1). */
+  setStage(left: number, progress: number, what = ''): void {
     const hide = left <= 0;
     if (this.stage.button.classList.contains('hidden') !== hide) this.stage.button.classList.toggle('hidden', hide);
     this.set(this.stage.label, `STAGE · ${left} LEFT`);
+    this.set(this.stage.what, what);
     const w = Math.round(progress * 100);
     if (w !== this.lastStageFill) {
       this.lastStageFill = w;
@@ -296,6 +300,22 @@ export class Hud {
 
   setMapActive(on: boolean): void {
     this.mapButton.classList.toggle('active', on);
+  }
+
+  /** The SWITCH TO button on the map for the vessel or astronaut picked there (null hides it). */
+  setMapPick(name: string | null): void {
+    if (name === this.mapPick) return;
+    this.mapPick = name;
+    const b = byId('b-map-switch');
+    b.classList.toggle('hidden', name === null);
+    b.textContent = name === null ? '' : `SWITCH TO ${name.toUpperCase()}`;
+  }
+
+  /** The frame-time readout (☰ › SETTINGS); null hides it. */
+  setPerf(text: string | null): void {
+    const el = byId('perf');
+    el.classList.toggle('hidden', text === null);
+    if (text !== null) el.textContent = text;
   }
 
   setStamp(text: string): void {

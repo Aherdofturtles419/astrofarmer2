@@ -19,7 +19,7 @@ function world(fleet: Fleet, time: number): World {
   const astronaut = new Astronaut('Ada Okafor', 1, earth);
   astronaut.standAt(earth, -290);
   const crew = { astronaut, inside: fleet.active, walking: false, accent: '#d64e2a' };
-  return { seed: WORLD_SEED, clock: new UniverseClock(time), fleet, infiniteFuel: false, crew, game: { design: PROTOTYPE, launched: true, liftoffTime: -1, zoom: 1 } };
+  return { seed: WORLD_SEED, clock: new UniverseClock(time), fleet, creative: { infiniteFuel: false, autoDeleteDebris: false }, crew, game: { design: PROTOTYPE, launched: true, liftoffTime: -1, zoom: null } };
 }
 
 /** Through JSON and back, as a save on disk would be, loaded at the same real time it was saved. */
@@ -300,6 +300,27 @@ describe('save versions', () => {
     expect(w.crew.walking).toBe(false);
     expect(w.crew.astronaut.serial).toBe(1);
     expect(w.crew.accent).toBe(w.fleet.active.parts.paint.accent);
+  });
+
+  it('upgrades a version 4 save: auto-delete debris off, and the camera zooming by itself again', () => {
+    const r = new Rocket(earth, PROTOTYPE);
+    r.placeOnPad(earth, 0);
+    const v5 = writeSave(world(new Fleet(r), 0), 0);
+    const v4 = { ...v5, version: 4, creative: { infiniteFuel: true }, game: { ...v5.game, zoom: 2.5 } };
+    const { world: w } = readSave(JSON.parse(JSON.stringify(v4)), system, 0);
+    expect(w.creative).toEqual({ infiniteFuel: true, autoDeleteDebris: false });
+    expect(w.game.zoom).toBeNull();
+  });
+
+  it('keeps the creative settings and a pinched zoom', () => {
+    const r = new Rocket(earth, PROTOTYPE);
+    r.placeOnPad(earth, 0);
+    const w = world(new Fleet(r), 0);
+    w.creative = { infiniteFuel: true, autoDeleteDebris: true };
+    w.game.zoom = 3.25;
+    const back = reload(w);
+    expect(back.creative).toEqual({ infiniteFuel: true, autoDeleteDebris: true });
+    expect(back.game.zoom).toBe(3.25);
   });
 
   it('refuses saves from a newer game, and things that are not saves', () => {

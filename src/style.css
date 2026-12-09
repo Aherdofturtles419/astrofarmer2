@@ -303,6 +303,24 @@ button {
 
 #stage-label {
   position: relative;
+  display: block;
+}
+
+/* What the next stage does (step 18): "ENGINE · DECOUPLER". */
+#stage-what {
+  position: relative;
+  display: block;
+  margin-top: 1px;
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  color: rgba(255, 214, 170, 0.85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#stage-what:empty {
+  display: none;
 }
 
 /* ---- SAS (tap to cycle), above STAGE ---- */
@@ -356,7 +374,8 @@ button {
 
 /* ---- Vessel list, and the save-picker (same look) ---- */
 #vessels,
-#saves {
+#saves,
+#menu {
   position: absolute;
   top: calc(env(safe-area-inset-top, 0px) + 130px);
   left: 8px;
@@ -371,12 +390,14 @@ button {
 }
 
 #vessels.hidden,
-#saves.hidden {
+#saves.hidden,
+#menu.hidden {
   display: none;
 }
 
 #vessels h3,
-#saves h3 {
+#saves h3,
+#menu h3 {
   margin: 2px 2px 6px;
   font-size: 10px;
   letter-spacing: 0.1em;
@@ -399,13 +420,15 @@ button {
 }
 
 #vessels .info,
-#saves .info {
+#saves .info,
+#menu .info {
   flex: 1;
   min-width: 0;
 }
 
 #vessels .name,
-#saves .name {
+#saves .name,
+#menu .name {
   font-weight: 650;
   white-space: nowrap;
   overflow: hidden;
@@ -413,13 +436,15 @@ button {
 }
 
 #vessels .where,
-#saves .where {
+#saves .where,
+#menu .where {
   font-size: 10px;
   color: #8fb0d6;
 }
 
 #vessels button,
 #saves button,
+#menu button,
 #vessels .row button,
 #saves .row button {
   height: 26px;
@@ -432,12 +457,14 @@ button {
 }
 
 #vessels button:disabled,
-#saves button:disabled {
+#saves button:disabled,
+#menu button:disabled {
   opacity: 0.35;
 }
 
 #vessels .row,
-#saves .row {
+#saves .row,
+#menu .row {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
@@ -457,7 +484,8 @@ button {
   gap: 4px;
 }
 
-#saves .note {
+#saves .note,
+#menu .note {
   margin: 0 2px 6px;
   font-size: 10px;
   color: #8fb0d6;
@@ -1240,5 +1268,84 @@ button {
 }
 
 #phone.walking #node-panel {
+  display: none;
+}
+
+/* ---- The ☰ menu (step 18) ---- */
+#menu h3 {
+  margin-top: 12px;
+}
+
+#menu h3:first-child {
+  margin-top: 2px;
+}
+
+#menu .wide {
+  width: 100%;
+  height: 34px;
+  text-align: left;
+  padding: 0 10px;
+}
+
+#menu .setting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 2px;
+  border-top: 1px solid rgba(143, 176, 214, 0.15);
+}
+
+#menu .switch {
+  min-width: 46px;
+}
+
+#menu .on {
+  background: rgba(40, 150, 95, 0.75);
+}
+
+#menu .note {
+  margin-top: 5px;
+}
+
+/* ---- The map's SWITCH TO button (step 18), under the status and the node panel ---- */
+#b-map-switch {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(env(safe-area-inset-top, 0px) + 206px);
+  max-width: 62%;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(20, 70, 40, 0.8);
+  box-shadow: inset 0 0 0 2px rgba(120, 220, 150, 0.6);
+  color: #c8f5d4;
+}
+
+#b-map-switch.hidden {
+  display: none;
+}
+
+/* ---- Frame time (☰ › THIS DEVICE) ---- */
+#perf {
+  position: absolute;
+  left: 176px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 1px);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  background: rgba(5, 9, 22, 0.7);
+  color: #ffd166;
+  pointer-events: none;
+}
+
+#perf.hidden {
   display: none;
 }

@@ -41,8 +41,15 @@ export class Slots {
       newGame: () => void this.newGame(),
       importSlot: () => void this.importSlot(),
       close: () => this.picker.setOpen(false),
+      back: () => {
+        this.picker.setOpen(false);
+        game.toggleMenu();
+      },
     });
-    game.hooks.toggleMenu = () => void this.toggle();
+    game.hooks.openSaves = () => void this.openPicker();
+    game.hooks.savesOpen = () => this.picker.open;
+    game.hooks.closeSaves = () => this.picker.setOpen(false);
+    game.hooks.slotName = () => this.current?.name ?? '';
     game.hooks.save = () => void this.save();
     // On leaving (persistence.md, "When it saves"): the app goes to the background or the page is
     // closed. Hidden first, as the page may not get another chance.
@@ -99,11 +106,8 @@ export class Slots {
     }
   }
 
-  private async toggle(): Promise<void> {
-    if (this.picker.open) {
-      this.picker.setOpen(false);
-      return;
-    }
+  /** Open the save-picker (☰ › SAVE SLOTS). */
+  private async openPicker(): Promise<void> {
     this.game.vessels.setOpen(false);
     // Save first, so the list shows this slot as it is now.
     await this.save();

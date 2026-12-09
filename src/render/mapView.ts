@@ -22,6 +22,20 @@ export interface PlacedGhost extends Ghost {
   y: number;
 }
 
+/**
+ * A vessel or the astronaut as an icon on the map (ui-mobile.md, "Map"), placed in the camera's
+ * frame. Tapping one picks it; the picked one shows its name (and the game a SWITCH TO button).
+ */
+export interface MapMark {
+  x: number;
+  y: number;
+  name: string;
+  kind: 'vessel' | 'debris' | 'astronaut';
+  /** Accent colour (the astronaut's suit stripe). */
+  accent: string;
+  picked: boolean;
+}
+
 const ORBIT_POINTS = 240;
 const FONT = '600 11px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
@@ -166,6 +180,52 @@ export class MapView {
         if (Math.hypot(sx - qx, sy - qy) < 24) continue;
       }
       mapLabel(ctx, b.name, sx, sy + r + 9, 'rgba(200,214,240,0.9)', 'center');
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /**
+   * Vessels and the astronaut as icons: a diamond for a vessel (dim for debris), a ring for the
+   * astronaut. Drawn only where the thing itself would be too small to see.
+   */
+  drawMarks(ctx: Ctx, cam: Camera, marks: readonly MapMark[], alpha: number): void {
+    if (alpha <= 0.01 || !marks.length) return;
+    cam.applyScreen(ctx);
+    ctx.globalAlpha = alpha;
+    for (const m of marks) {
+      const [x, y] = cam.toScreen(m.x, m.y);
+      if (x < -20 || x > cam.width + 20 || y < -20 || y > cam.height + 20) continue;
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(3,6,16,0.85)';
+      if (m.picked) {
+        ctx.beginPath();
+        ctx.arc(x, y, 11, 0, TAU);
+        ctx.strokeStyle = 'rgba(125,255,176,0.9)';
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(3,6,16,0.85)';
+      }
+      ctx.beginPath();
+      if (m.kind === 'astronaut') {
+        ctx.arc(x, y, 4.5, 0, TAU);
+        ctx.fillStyle = '#ffffff';
+        ctx.stroke();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(x, y, 2, 0, TAU);
+        ctx.fillStyle = m.accent;
+        ctx.fill();
+      } else {
+        const r = m.kind === 'debris' ? 3.5 : 5;
+        ctx.moveTo(x, y - r);
+        ctx.lineTo(x + r, y);
+        ctx.lineTo(x, y + r);
+        ctx.lineTo(x - r, y);
+        ctx.closePath();
+        ctx.fillStyle = m.kind === 'debris' ? '#8a96ab' : '#d8e6ff';
+        ctx.stroke();
+        ctx.fill();
+      }
+      if (m.picked) mapLabel(ctx, m.name, x, y - 18, '#7dffb0', 'center');
     }
     ctx.globalAlpha = 1;
   }

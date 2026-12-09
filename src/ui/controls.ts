@@ -7,6 +7,12 @@ export interface ControlActions {
   reset(): void;
   /** Multiply the zoom by this factor. */
   zoom(factor: number): void;
+  /** One finger dragged across the game by (dx, dy) CSS pixels (pans the map). */
+  pan(dx: number, dy: number): void;
+  /** The map's SWITCH TO button: fly the vessel (or walk the astronaut) picked on the map. */
+  switchPicked(): void;
+  /** Switch to the next (+1) or previous (−1) vessel in the vessel list ([ and ]). */
+  cycleVessel(dir: 1 | -1): void;
   togglePause(): void;
   warpFaster(): void;
   warpSlower(): void;
@@ -20,7 +26,7 @@ export interface ControlActions {
   stage(): void;
   /** Open or close the vessel list. */
   toggleVessels(): void;
-  /** Open or close the ☰ menu (the save-picker). */
+  /** Open or close the ☰ menu. */
   toggleMenu(): void;
   /** Open the rocket editor (BUILD). */
   openEditor(): void;
@@ -59,7 +65,7 @@ function byId<T extends HTMLElement>(id: string): T {
  * Keyboard: W/S or ↑/↓ or Shift throttle up/down, Z full, X cut, A/D or ←/→ rotate,
  * Maneuver nodes: on the map, tap the path to place one, drag it or its handles; Delete removes the selected one.
  * On foot: A/D or ←/→ walk, hold Shift to run, J or Space jump, E the context button (enter, board, get out).
- * M map, R reset, +/− zoom, Space stage, V vessel list, B the rocket editor, Esc the ☰ menu (save slots), T SAS mode; creative time tools: P pause, comma / full stop warp slower /
+ * M map, R reset, +/− zoom, Space stage, V vessel list, [ / ] previous / next vessel, B the rocket editor, Esc the ☰ menu, T SAS mode; creative time tools: P pause, comma / full stop warp slower /
  * faster (as in KSP), slash back to normal speed. (Ctrl is avoided on purpose: Ctrl+W would
  * close the window.)
  */
@@ -110,6 +116,7 @@ export class Controls {
     });
     byId('b-act').addEventListener('click', () => actions.act());
     byId('b-node-delete').addEventListener('click', () => actions.deleteNode());
+    byId('b-map-switch').addEventListener('click', () => actions.switchPicked());
     this.setupCanvas(canvas);
     this.setupKeys();
     byId('b-map').addEventListener('click', () => actions.toggleMap());
@@ -293,6 +300,12 @@ export class Controls {
       }
       const p = this.canvasPointers.get(e.pointerId);
       if (!p) return;
+      if (this.canvasPointers.size === 1) {
+        // One finger: drag (the map pans). In the game's own CSS pixels, like `local`.
+        const rect = canvas.getBoundingClientRect();
+        const k = canvas.clientWidth / (rect.width || 1);
+        this.actions.pan((e.clientX - p.x) * k, (e.clientY - p.y) * k);
+      }
       p.x = e.clientX;
       p.y = e.clientY;
       if (this.canvasPointers.size === 2 && this.pinchDistance > 0) {
@@ -375,6 +388,12 @@ export class Controls {
           break;
         case 'KeyV':
           this.actions.toggleVessels();
+          break;
+        case 'BracketLeft':
+          this.actions.cycleVessel(-1);
+          break;
+        case 'BracketRight':
+          this.actions.cycleVessel(1);
           break;
         case 'KeyB':
           this.actions.openEditor();

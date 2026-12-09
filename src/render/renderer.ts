@@ -8,7 +8,7 @@ import type { Body, StarSystem } from '../world/system';
 import type { Vegetation } from '../world/vegetation';
 import { BodyPainter, type PlacedBody } from './bodies';
 import { Camera } from './camera';
-import { MapView, type PlacedGhost } from './mapView';
+import { MapView, type MapMark, type PlacedGhost } from './mapView';
 import { GroundView } from './ground';
 import { LaunchSiteView } from './launchSite';
 import { MoonTerrain } from '../world/moonTerrain';
@@ -47,6 +47,8 @@ export interface Frame {
   ghosts: readonly PlacedGhost[];
   /** 0 = the world view, 1 = the map (in between while switching). */
   map: number;
+  /** Other vessels and the astronaut as map icons. */
+  marks: readonly MapMark[];
   /** How far the camera body's surface frame has turned now. */
   turn: number;
   /** Seconds since the rocket left the pad, or −1 while it stands on it. */
@@ -221,6 +223,7 @@ export class Renderer {
     f.particles.drawFire(ctx, cam);
     f.paths.forEach((p, i) => drawMarkers(ctx, cam, p, i === 0 || (p.leg > 0 && f.paths[i - 1].leg !== p.leg)));
     drawNodes(ctx, cam, f.nodes);
+    this.mapView.drawMarks(ctx, cam, f.marks, mapAlpha);
     if (f.rocket) drawRocketMarker(ctx, cam, f.rocket);
     if (a) drawAstronautMarker(ctx, cam, a);
 
