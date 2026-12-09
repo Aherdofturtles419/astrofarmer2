@@ -14,8 +14,9 @@
 
 | Direction | What | From / To | Kind (resource / data / event) |
 |---|---|---|---|
-| Consumes | | | |
-| Produces | | | |
+| Produces | the device clock, through now() | to `time-and-simulation` | data |
+| Produces | device storage (IndexedDB) | to `persistence` | data |
+| Produces | touch and keyboard input | to `ui-mobile` | data |
 
 ## State
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->

@@ -15,8 +15,8 @@ Not every world is worth going to. Many are barren or poor, which makes the gala
 
 | Direction | What | From / To | Kind (resource / data / event) |
 |---|---|---|---|
-| Consumes | | | |
-| Produces | | | |
+| Consumes | galaxy seed | from `persistence` | data |
+| Produces | real and generated star systems, in the body format | to `star-systems` | data |
 
 ## State
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->

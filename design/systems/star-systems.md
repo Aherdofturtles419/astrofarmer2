@@ -14,8 +14,14 @@
 
 | Direction | What | From / To | Kind (resource / data / event) |
 |---|---|---|---|
-| Consumes | | | |
-| Produces | | | |
+| Consumes | sizes, gravity, spin and orbits of the Sun, Earth and Moon (data/bodies.csv) | from `scale-and-units` | data |
+| Consumes | real and generated star systems, in the body format | from `galaxy-generation` | data |
+| Consumes | universe time | from `time-and-simulation` | data |
+| Produces | body descriptions | to `planets-and-terrain` | data |
+| Produces | body positions, gravity (μ), spheres of influence; sunlight and eclipses | to `orbits-and-flight` | data |
+| Produces | the Sun's direction and eclipses | to `climate-and-weather` | data |
+| Produces | gravity; the Sun's direction | to `astronaut` | data |
+| Produces | bodies and their orbits for the map | to `ui-mobile` | data |
 
 ## State
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->

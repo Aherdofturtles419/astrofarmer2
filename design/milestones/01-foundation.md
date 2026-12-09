@@ -12,7 +12,7 @@ This is the base every later system builds on. It has no resources, costs, machi
 
 Each item is a question that must be answered before this milestone can be built. Each one names the doc the answer goes in. Tick it when the answer is written there; a choice that is hard to undo also gets a decision record. Work through the sections roughly in order: later ones depend on earlier ones.
 
-**Already answered by the prototype** (still to be written into the docs): fixed 120 Hz physics step, inverse-square gravity, orbits on rails above the air, the predicted path with Ap/Pe markers, simple air drag, crash speeds, Earth's terrain, plants and weather, the hand-drawn launch site.
+**Already answered by the prototype** (written into the docs on 2026-12-09, in each doc's "What the prototype already does" section): fixed 120 Hz physics step, inverse-square gravity, orbits on rails above the air, the predicted path with Ap/Pe markers, simple air drag, crash speeds, Earth's terrain, plants and weather, the hand-drawn launch site.
 
 ---
 
@@ -207,5 +207,5 @@ Their docs stay at **idea**. Each answer above should still leave room for them,
 
 ## Before building
 
-- Write the behaviour already answered by the prototype into the docs (see the top of this file).
-- Fill in the Consumes / Produces tables of the systems this milestone touches, and update `../systems-map.md` to match.
+- [x] Write the behaviour already answered by the prototype into the docs (done 2026-12-09).
+- [x] Fill in the Consumes / Produces tables of the systems this milestone touches, and update `../systems-map.md` to match (done 2026-12-09).

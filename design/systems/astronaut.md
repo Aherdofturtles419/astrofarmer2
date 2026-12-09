@@ -14,8 +14,17 @@
 
 | Direction | What | From / To | Kind (resource / data / event) |
 |---|---|---|---|
-| Consumes | | | |
-| Produces | | | |
+| Consumes | saved astronaut | from `persistence` | data |
+| Consumes | gravity; the Sun's direction | from `star-systems` | data |
+| Consumes | ground height and slope, water | from `planets-and-terrain` | data |
+| Consumes | sunlight colour for drawing the astronaut | from `climate-and-weather` | data |
+| Consumes | astronaut put by the VAB when their vessel is recovered | from `vehicle-assembly` | event |
+| Consumes | vessel landed (can get out); vessel destroyed with the astronaut inside | from `orbits-and-flight` | event |
+| Consumes | walking controls | from `ui-mobile` | data |
+| Produces | enter the VAB | to `vehicle-assembly` | event |
+| Produces | board a vessel; get out | to `orbits-and-flight` | event |
+| Produces | astronaut to save (name, position) | to `persistence` | data |
+| Produces | astronaut position; context buttons | to `ui-mobile` | data |
 
 ## State
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->

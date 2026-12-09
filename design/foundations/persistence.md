@@ -14,8 +14,19 @@
 
 | Direction | What | From / To | Kind (resource / data / event) |
 |---|---|---|---|
-| Consumes | | | |
-| Produces | | | |
+| Consumes | device storage (IndexedDB) | from `platform` | data |
+| Consumes | clock and event queue to save | from `time-and-simulation` | data |
+| Consumes | game mode and creative settings to save | from `progression` | data |
+| Consumes | design library to save | from `vehicle-assembly` | data |
+| Consumes | astronaut to save (name, position) | from `astronaut` | data |
+| Consumes | vessels to save (parts, state, controls, nodes) | from `orbits-and-flight` | data |
+| Consumes | switch save slot, export, import | from `ui-mobile` | event |
+| Produces | galaxy seed | to `galaxy-generation` | data |
+| Produces | saved clock and event queue | to `time-and-simulation` | data |
+| Produces | saved vessels | to `orbits-and-flight` | data |
+| Produces | saved astronaut | to `astronaut` | data |
+| Produces | design library | to `vehicle-assembly` | data |
+| Produces | saved game mode and creative settings | to `progression` | data |
 
 ## State
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->

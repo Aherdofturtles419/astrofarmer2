@@ -14,8 +14,12 @@
 
 | Direction | What | From / To | Kind (resource / data / event) |
 |---|---|---|---|
-| Consumes | | | |
-| Produces | | | |
+| Consumes | saved game mode and creative settings | from `persistence` | data |
+| Consumes | change mode, creative settings | from `ui-mobile` | event |
+| Produces | game mode: free parts, editor anywhere | to `vehicle-assembly` | data |
+| Produces | creative settings: infinite fuel and power, auto-delete debris | to `orbits-and-flight` | data |
+| Produces | whether pause, warp and skip are allowed | to `time-and-simulation` | data |
+| Produces | game mode and creative settings to save | to `persistence` | data |
 
 ## State
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->

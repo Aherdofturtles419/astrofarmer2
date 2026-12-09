@@ -14,8 +14,8 @@
 
 | Direction | What | From / To | Kind (resource / data / event) |
 |---|---|---|---|
-| Consumes | | | |
-| Produces | | | |
+| Produces | part definitions (data/parts.csv) | to `vehicle-assembly` | data |
+| Produces | part numbers: mass, thrust, fuel, electricity, crash speed, drawing | to `orbits-and-flight` | data |
 
 ## State
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->

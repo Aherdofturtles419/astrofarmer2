@@ -14,8 +14,11 @@
 
 | Direction | What | From / To | Kind (resource / data / event) |
 |---|---|---|---|
-| Consumes | | | |
-| Produces | | | |
+| Consumes | body descriptions | from `star-systems` | data |
+| Consumes | sky and sunlight colours | from `climate-and-weather` | data |
+| Produces | ground height and slope, water, air density | to `orbits-and-flight` | data |
+| Produces | ground height and slope, water | to `astronaut` | data |
+| Produces | atmosphere settings | to `climate-and-weather` | data |
 
 ## State
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->
@@ -48,6 +51,15 @@ Mimic the real lunar landscape. Numbers and colours in [`../data/terrain.csv`](.
 - No air, plants, water or weather. The sky is black, with Earth and the Sun in it.
 - The seed is fixed, so the Moon is the same in every save ([0011](../decisions/0011-real-neighbourhood-procedural-beyond.md)).
 
+### What the prototype already does
+Built in milestone 0 (the one-planet prototype). Tuning values are in `src/config.ts` under the names given. Where a milestone 1 decision changes it, that is noted.
+
+Code: `src/world/planet.ts`, `vegetation.ts`, `src/render/ground.ts`. All of it is built from the seed (`WORLD_SEED`), following the concept art and `reference_material/render.py`.
+
+- **Earth's terrain:** layered noise sampled around a circle so it wraps seamlessly: broad hills, smaller bumps, and a slow variation in roughness. A height table every ~0.25 m. The ground is flattened around the launch site. *Milestone 1: Earth grows from 2.2 km to 30 km radius, so these feature sizes need re-tuning.*
+- **Lakes:** basins dug into valley floors away from the launch site, with a flat water surface.
+- **Crust cross-section:** colour bands by depth below the local surface (bright grass, soil, darker rock, near-black deep down), with a ragged grass-to-soil edge, buried stones and a grain texture.
+- **Plants:** conifers (more common on higher ground) and round trees, with a back row drawn darker and bluer; bushes and grass blades. A forest-density noise sets meadows and forests. No trees or grass on the launch site's roads and concrete.
 
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->

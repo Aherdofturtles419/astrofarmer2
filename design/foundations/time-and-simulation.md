@@ -14,8 +14,16 @@
 
 | Direction | What | From / To | Kind (resource / data / event) |
 |---|---|---|---|
-| Consumes | | | |
-| Produces | | | |
+| Consumes | the device clock, through now() | from `platform` | data |
+| Consumes | saved clock and event queue | from `persistence` | data |
+| Consumes | whether pause, warp and skip are allowed | from `progression` | data |
+| Consumes | scheduled events: background flight results, battery full | from `orbits-and-flight` | event |
+| Consumes | pause, warp, skip | from `ui-mobile` | event |
+| Produces | clock and event queue to save | to `persistence` | data |
+| Produces | universe time | to `star-systems` | data |
+| Produces | universe time | to `climate-and-weather` | data |
+| Produces | universe time; catch-up (advance from, to) | to `orbits-and-flight` | data |
+| Produces | universe time and warp speed | to `ui-mobile` | data |
 
 ## State
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->
@@ -103,6 +111,13 @@ A flying vessel the player stops watching (it leaves the physics bubble, the pla
 - If the game is closed before that finishes, the catch-up on next open does it. The inputs are known, so the result is the same.
 - The same rule covers every vessel, crewed, probe or debris.
 - The result is known as soon as the vessel leaves the player's view, so the predicted timeline sent to the server ([0007](../decisions/0007-server-stores-saves-phone-simulates.md)) can include it ("Your rocket will crash in 3 m").
+
+### What the prototype already does
+Built in milestone 0 (the one-planet prototype). Tuning values are in `src/config.ts` under the names given. Where a milestone 1 decision changes it, that is noted.
+
+- **Fixed physics step:** the simulation runs 120 steps per second whatever the frame rate (`PHYSICS_DT`), integrating with semi-implicit Euler, which keeps orbits stable (`src/physics/rocket.ts`).
+- **Switching onto rails:** when the rocket is above the atmosphere, not touching the ground and its engine is off, it switches from step-by-step physics to an exact Kepler orbit (universal-variable propagation in `src/physics/orbit.ts`), and back again when the engine fires or it drops into the air. This is the *on rails* state.
+- **Not yet in the prototype:** a universe clock, catch-up, saving, the event queue, more than one body.
 
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->

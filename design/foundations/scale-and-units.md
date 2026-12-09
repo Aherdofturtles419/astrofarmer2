@@ -14,8 +14,7 @@
 
 | Direction | What | From / To | Kind (resource / data / event) |
 |---|---|---|---|
-| Consumes | | | |
-| Produces | | | |
+| Produces | sizes, gravity, spin and orbits of the Sun, Earth and Moon (data/bodies.csv) | to `star-systems` | data |
 
 ## State
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->

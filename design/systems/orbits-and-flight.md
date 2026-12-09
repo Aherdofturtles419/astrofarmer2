@@ -14,8 +14,20 @@
 
 | Direction | What | From / To | Kind (resource / data / event) |
 |---|---|---|---|
-| Consumes | | | |
-| Produces | | | |
+| Consumes | saved vessels | from `persistence` | data |
+| Consumes | universe time; catch-up (advance from, to) | from `time-and-simulation` | data |
+| Consumes | body positions, gravity (μ), spheres of influence; sunlight and eclipses | from `star-systems` | data |
+| Consumes | ground height and slope, water, air density | from `planets-and-terrain` | data |
+| Consumes | sunlight colour for drawing vessels | from `climate-and-weather` | data |
+| Consumes | part numbers: mass, thrust, fuel, electricity, crash speed, drawing | from `rocket-parts` | data |
+| Consumes | creative settings: infinite fuel and power, auto-delete debris | from `progression` | data |
+| Consumes | launch: a new vessel on the pad; recover a vessel | from `vehicle-assembly` | event |
+| Consumes | board a vessel; get out | from `astronaut` | event |
+| Consumes | flight controls: throttle, turn, stage, SAS, nodes; switch vessel | from `ui-mobile` | data |
+| Produces | vessel landed (can get out); vessel destroyed with the astronaut inside | to `astronaut` | event |
+| Produces | scheduled events: background flight results, battery full | to `time-and-simulation` | event |
+| Produces | vessels to save (parts, state, controls, nodes) | to `persistence` | data |
+| Produces | vessel readouts, predicted paths, ghosts, maneuver nodes | to `ui-mobile` | data |
 
 ## State
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->
@@ -82,6 +94,21 @@ KSP style, decided 2026-12-08. Numbers in [`../data/map.csv`](../data/map.csv).
 - With no autopilot yet, the player does the burn. A missed node stays a plan; nothing happens on its own.
 
 **Docking** is not in milestone 1.
+
+### What the prototype already does
+Built in milestone 0 (the one-planet prototype). Tuning values are in `src/config.ts` under the names given. Where a milestone 1 decision changes it, that is noted.
+
+Code: `src/physics/rocket.ts`, `orbit.ts`, `trajectory.ts`, `src/render/overlay.ts`, `particles.ts`, `src/ui/hud.ts`.
+
+- **Gravity:** inverse-square from one planet's centre (`MU`).
+- **Thrust:** a fixed thrust-to-weight ratio of 2 (`THRUST_TO_WEIGHT`), no fuel. *Milestone 1: thrust and fuel come from parts.*
+- **Air drag:** air density falls off exponentially with height (`AIR_SCALE_HEIGHT`) and reaches exactly zero at the top of the atmosphere (`ATMOSPHERE_HEIGHT`). Drag grows with density × speed², tuned so a falling rocket tops out near 70 m/s (`SEA_LEVEL_DRAG`). *Milestone 1: drag is measured against air turning with the ground.*
+- **Turning:** rotate controls spin the rocket at a set acceleration up to a top turn rate (`TURN_ACCEL`, `MAX_TURN_RATE`); when released, a free SAS damps the spin (`SAS_DAMPING`). The rocket can't turn while standing on the ground. *Milestone 1: turning force comes from parts, and reaction wheels use electricity.*
+- **Ground contact:** points around the rocket's outline are tested against the terrain; contact pushes back with a small bounce and friction (`GROUND_BOUNCE`, `GROUND_FRICTION`).
+- **Landed:** both fin tips down, nearly still, and thrust below weight.
+- **Crashing:** fins and engine bell survive up to `CRASH_SPEED_LEGS`; any other point up to `CRASH_SPEED_BODY`; lying on its side for 0.6 s also counts. A crash destroys the whole rocket, with an explosion, and it is back on the pad after `RESET_DELAY`. *Milestone 1: parts break one at a time; no automatic reset.*
+- **Predicted path:** the coasting path is worked out from the current orbit and drawn with Ap and Pe markers and an impact cross; escape paths are cut off at 5 planet radii. *Milestone 1: patches across spheres of influence, ghosts, maneuver nodes.*
+- **On screen:** readouts (altitude, speed, vertical and horizontal speed, Ap, Pe), an attitude dial (sky/ground, nose direction, direction of travel), an arrow marking the rocket when it is too small to see, engine smoke in the lower air, and an explosion with flying pieces and camera shake.
 
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->

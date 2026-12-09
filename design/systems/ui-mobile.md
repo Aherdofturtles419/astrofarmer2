@@ -14,8 +14,17 @@
 
 | Direction | What | From / To | Kind (resource / data / event) |
 |---|---|---|---|
-| Consumes | | | |
-| Produces | | | |
+| Consumes | touch and keyboard input | from `platform` | data |
+| Consumes | universe time and warp speed | from `time-and-simulation` | data |
+| Consumes | bodies and their orbits for the map | from `star-systems` | data |
+| Consumes | astronaut position; context buttons | from `astronaut` | data |
+| Consumes | vessel readouts, predicted paths, ghosts, maneuver nodes | from `orbits-and-flight` | data |
+| Produces | flight controls: throttle, turn, stage, SAS, nodes; switch vessel | to `orbits-and-flight` | data |
+| Produces | walking controls | to `astronaut` | data |
+| Produces | editor input | to `vehicle-assembly` | data |
+| Produces | pause, warp, skip | to `time-and-simulation` | event |
+| Produces | switch save slot, export, import | to `persistence` | event |
+| Produces | change mode, creative settings | to `progression` | event |
 
 ## State
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->

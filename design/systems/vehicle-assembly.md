@@ -14,8 +14,14 @@
 
 | Direction | What | From / To | Kind (resource / data / event) |
 |---|---|---|---|
-| Consumes | | | |
-| Produces | | | |
+| Consumes | design library | from `persistence` | data |
+| Consumes | part definitions (data/parts.csv) | from `rocket-parts` | data |
+| Consumes | game mode: free parts, editor anywhere | from `progression` | data |
+| Consumes | enter the VAB | from `astronaut` | event |
+| Consumes | editor input | from `ui-mobile` | data |
+| Produces | launch: a new vessel on the pad; recover a vessel | to `orbits-and-flight` | event |
+| Produces | design library to save | to `persistence` | data |
+| Produces | astronaut put by the VAB when their vessel is recovered | to `astronaut` | event |
 
 ## State
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->
@@ -47,6 +53,11 @@
 - **Recover** removes a vessel from the game. In creative mode, any vessel anywhere can be recovered from the vessel list. (Later, in survival: only near the launch site, refunding part of the cost.)
 - Recovering a vessel with the astronaut inside puts the astronaut next to the VAB.
 
+### What the prototype already does
+Built in milestone 0 (the one-planet prototype). Tuning values are in `src/config.ts` under the names given. Where a milestone 1 decision changes it, that is noted.
+
+- **The launch site** is drawn by hand, like the concept art, mostly ported from `reference_material/render.py` (`src/render/launchSite.ts`): the pad with its mount and slab, the VAB, roads and concrete, placed by arc position along the surface (`PAD_S`, `VAB_S`, `SITE_CENTER_S`, `SITE_HALF_WIDTH`). The terrain is flattened under it and trees are kept clear (`TREE_GAP`, `NO_GRASS`).
+- One fixed rocket stands on the pad; there is no editor.
 
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
