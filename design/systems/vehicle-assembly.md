@@ -38,6 +38,22 @@
 
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
+### The rocket editor (decided 2026-12-08)
+Top to bottom on the 360×780 portrait screen:
+- **Top bar:** design name, mirror symmetry toggle, undo, redo, centre-of-mass/thrust overlay toggle, Launch.
+- **Readouts:** total Δv (in vacuum, and at launch in air), thrust-to-weight at launch on Earth's surface, total mass.
+- **Canvas:** the rocket; drag to pan, pinch to zoom.
+- **Part tray:** category tabs (Control, Tanks, Engines, Structure, Side) and part cards that scroll sideways.
+- **Staging panel:** pulls up from the bottom, with Δv and thrust-to-weight per stage.
+
+Controls:
+- **Add:** drag a part card onto the rocket. Valid attach points glow and the part snaps when close; side parts show their mirror twin while dragging.
+- **Move:** long-press a part to pick it up together with everything attached below it, and drop it elsewhere.
+- **Remove:** drag it back onto the part tray.
+- **Tap** a part for an info card (mass, fuel, thrust, crash speed) with a size swap (for example short ↔ long tank).
+- **Undo / redo**, since thumbs mis-drop.
+- The **overlay** shows the centre of mass and each engine's thrust line, to warn about lopsided designs.
+
 
 ## Edge cases and failure modes
 

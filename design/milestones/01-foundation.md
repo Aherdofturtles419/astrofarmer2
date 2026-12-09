@@ -139,8 +139,10 @@ Each item is a question that must be answered before this milestone can be built
 
 - [x] **Where building happens:** the astronaut walks into the VAB, or an editor screen opens from anywhere?
   → **Answered 2026-12-08:** walk into the VAB; creative also has an editor button anywhere.
-- [ ] **The editor on a phone:** how parts are picked, placed, moved and removed with thumbs, on a 360 px wide screen.
-- [ ] **Readouts:** Δv per stage, thrust-to-weight ratio, total mass.
+- [x] **The editor on a phone:** how parts are picked, placed, moved and removed with thumbs, on a 360 px wide screen.
+  → **Answered 2026-12-09:** top bar, readouts, canvas, part tray with category tabs, pull-up staging panel; drag to add, long-press to move (with what's below), drag to tray to remove, tap for info, undo/redo. In `systems/vehicle-assembly.md`.
+- [x] **Readouts:** Δv per stage, thrust-to-weight ratio, total mass.
+  → **Answered 2026-12-09:** total Δv (vacuum and at launch), thrust-to-weight at launch, total mass; per stage in the staging panel; centre-of-mass/thrust overlay.
 - [ ] **Staging editor:** how the player orders stages.
 - [ ] **Designs:** save, name, load and copy rocket designs.
 - [x] **Rollout:** how a design gets to the pad, whether only one vessel can sit on the pad, and how vessels are removed (recover or delete).
