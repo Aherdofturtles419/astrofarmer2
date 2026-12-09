@@ -4,7 +4,7 @@
 
 **Status:** idea  <!-- idea | draft | agreed | built -->
 **Code:** <!-- where it lives in src/ once built -->
-**Last reviewed:** —
+**Last reviewed:** 2026-12-09
 
 ## Purpose
 <!-- What the player does and feels. Why this system exists in the game. -->
@@ -25,6 +25,18 @@
 
 ## Rules and numbers
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
+### Creative mode (milestone 1)
+Gathered from decisions made across milestone 1:
+- **Every part unlocked, no costs.** Parts carry a cost field that creative mode ignores (`../data/parts.csv`).
+- **Fuel and electricity are used**, with an **infinite fuel and power** switch (`orbits-and-flight.md`).
+- **Time tools:** pause, time warp (rails up to 1,000×, physics up to 4×) and time skip, which normal play doesn't have ([0001](../decisions/0001-no-time-warp.md), `../foundations/time-and-simulation.md`).
+- **Debris tools:** delete all debris, and an auto-delete setting.
+- **Recover any vessel anywhere** from the vessel list (`vehicle-assembly.md`).
+- **Rocket editor from anywhere**, as well as in the VAB.
+- **The astronaut can die** in a crash; a new astronaut appears at the VAB (`astronaut.md`).
+- **The mode is stored in the save**, so later modes (survival) share the same code and check the mode where they differ.
+- Creative mode deliberately skips pillar 4 ("Do it by hand first, then automate it"); that pillar applies to the later survival mode.
+
 
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->

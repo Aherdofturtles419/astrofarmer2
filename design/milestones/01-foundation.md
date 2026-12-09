@@ -181,8 +181,10 @@ Each item is a question that must be answered before this milestone can be built
 ## 13. Creative mode → `systems/progression.md`
 
 - [ ] **What creative mode means exactly:** every part unlocked, no costs, fuel as settled in section 8, the astronaut can't die or respawns at once.
-- [ ] **Is the mode stored in the save,** so later modes (survival) can share the same code?
-- [ ] Note in the doc: creative mode deliberately skips pillar 4 ("Do it by hand first"); that pillar applies to the later survival mode.
+- [x] **Is the mode stored in the save,** so later modes (survival) can share the same code?
+  → **Answered 2026-12-08:** yes (`foundations/persistence.md`).
+- [x] Note in the doc: creative mode deliberately skips pillar 4 ("Do it by hand first"); that pillar applies to the later survival mode.
+  → **Done 2026-12-09** in `systems/progression.md`.
 
 ---
 
