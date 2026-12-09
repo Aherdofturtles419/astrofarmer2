@@ -152,9 +152,12 @@ Each item is a question that must be answered before this milestone can be built
 
 ## 11. The astronaut → `systems/astronaut.md`
 
-- [ ] **Spawn:** where on Earth they appear (next to the VAB?), and where they respawn.
-- [ ] **Walking on a round planet:** speed, jumping, slopes, what they can't walk through (buildings, water).
-- [ ] **Low gravity:** walking and jumping on the Moon.
+- [x] **Spawn:** where on Earth they appear (next to the VAB?), and where they respawn.
+  → **Answered 2026-12-09:** next to the VAB at sunrise; respawn at the same spot.
+- [x] **Walking on a round planet:** speed, jumping, slopes, what they can't walk through (buildings, water).
+  → **Answered 2026-12-09:** placeholder walk 3 m/s, run 6 m/s, ~1 m jump, 40° slopes. The astronaut walks in front of buildings (a layer above them) and enters by button; deep water blocks.
+- [x] **Low gravity:** walking and jumping on the Moon.
+  → **Answered 2026-12-09:** from physics: the same jump push everywhere (~6 m hops on the Moon) and grip proportional to gravity.
 - [ ] **Getting in and out of vessels:** walk up to the capsule, enter, exit. Climbing a ladder or using the tower's swing arm, or simply teleporting in?
 - [ ] **EVA in space:** can they leave a vessel in orbit? If yes, a jetpack and its limits.
 - [ ] **Danger:** can the astronaut die (falling, explosions, drifting away)? In creative mode, do they just respawn?

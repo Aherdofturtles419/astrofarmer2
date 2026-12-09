@@ -4,7 +4,7 @@
 
 **Status:** idea  <!-- idea | draft | agreed | built -->
 **Code:** <!-- where it lives in src/ once built -->
-**Last reviewed:** —
+**Last reviewed:** 2026-12-09
 
 ## Purpose
 <!-- What the player does and feels. Why this system exists in the game. -->
@@ -25,6 +25,21 @@
 
 ## Rules and numbers
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
+### Spawn (decided 2026-12-09)
+A new game starts with the astronaut next to the VAB at sunrise, with the Moon up and the pad in view. Respawning (if needed) happens at the same spot.
+
+### Walking (decided 2026-12-09)
+Numbers are placeholders in [`../data/astronaut.csv`](../data/astronaut.csv); height 1.8 m in [`../data/sizes.csv`](../data/sizes.csv).
+- Walk and run on the round surface; "up" always points away from the body's centre.
+- Jumps, and a steepest walkable slope (steeper ground and the astronaut slides back).
+- **Buildings don't block the astronaut:** the astronaut is drawn on a layer in front of buildings and walks past them. Entering a building (such as the VAB) is a button shown while standing in front of it.
+- **Deep water does block:** the astronaut stops at the shore. Swimming may come later.
+
+### Low gravity (decided 2026-12-09)
+Movement comes from physics, not per-body rules, so it works on any body:
+- Jumps use the same push everywhere, so a ~1 m hop on Earth is a ~6 m hop on the Moon and lasts about six times longer.
+- Speeding up, braking and turning are limited by grip × local gravity, so low gravity feels floaty and slippery, and Apollo-style bunny hops come naturally.
+
 
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->

@@ -1,0 +1,6 @@
+id,value,unit,notes
+walk_speed,3,m/s,"PLACEHOLDER, tuned for fun (real walking is ~1.4 m/s)."
+run_speed,6,m/s,"PLACEHOLDER."
+jump_speed,3.7,m/s,"PLACEHOLDER. The same push on every body: ~1 m high on Earth (7 m/s²), ~6 m on the Moon (1.16 m/s²)."
+max_slope,40,degrees,"PLACEHOLDER. Steeper ground and the astronaut slides back."
+grip,1,x gravity,"PLACEHOLDER. Ground acceleration, braking and turning are limited to grip × local gravity, so low gravity feels floaty and slippery."
