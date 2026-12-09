@@ -55,6 +55,21 @@
 
 **Desktop keyboard** (for testing): the prototype's keys, plus Space to stage, T for SAS, M for the map, J to jump.
 
+### The camera (decided 2026-12-09)
+Two views, switched with the Map button and joined by a short zoom animation.
+
+**World view (Surface and Flight):** full detail.
+- Pinch zoom from close up (the astronaut ~100 px tall) out to all of Earth on screen.
+- Detail fades with zoom: grass and trees blend into the ground colour, then terrain becomes the planet's outline. This keeps drawing fast.
+- "Up" points away from the nearest body's centre, so the ground stays at the bottom (as in the prototype).
+- Follows the active vessel or the astronaut.
+- Gentle auto-zoom in flight: eases out while climbing and speeding up, back in while landing. A pinch takes over until the player switches vessel.
+
+**Map:** a clean diagram, with bodies as discs, orbits and paths as lines, vessels and the astronaut as icons.
+- Zooms from one vessel's orbit out to the whole Sun system (later, the galaxy).
+- Fixed orientation (doesn't turn with Earth).
+- Centred on the focused object (tap to change); its path stays in view.
+
 Surface and Flight both show **Map**, **Vessels** and **☰ Menu** buttons. In creative mode a small **time bar** is always visible: Pause, warp ◀ ▶ with the current speed, and Skip.
 
 

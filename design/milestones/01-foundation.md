@@ -175,7 +175,8 @@ Each item is a question that must be answered before this milestone can be built
   → **Answered 2026-12-09:** Enter VAB / Board / Get out / Launch as context buttons; Map, Vessels and Menu from surface and flight.
 - [x] **Controls per screen:** walking controls (move, jump, enter), flight controls (prototype's, plus staging), map controls (zoom from the surface to the whole system).
   → **Answered 2026-12-09:** walking ◀ ▶ / run / jump / context button; flight: prototype throttle and rotate, hold-to-stage, SAS modes, more readouts; map: pan, pinch, tap to focus or place nodes. Keyboard keys for desktop.
-- [ ] **The camera:** zooming from a 2 m astronaut to the whole Earth–Moon system, and following the right thing.
+- [x] **The camera:** zooming from a 2 m astronaut to the whole Earth–Moon system, and following the right thing.
+  → **Answered 2026-12-09:** a detailed world view (local up, follows the active thing, gentle auto-zoom, detail fading with zoom) and a diagram map (fixed orientation, out to the whole system), joined by a zoom animation.
 
 ## 13. Creative mode → `systems/progression.md`
 
