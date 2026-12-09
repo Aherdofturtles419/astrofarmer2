@@ -22,6 +22,48 @@ export interface PlacedBody {
   y: number;
 }
 
+/** How a body is lit, for drawing its day and night sides (step 7). */
+export interface DiscLight {
+  /** Direction from the body towards the Sun, in the camera's frame (unit vector). */
+  sunX: number;
+  sunY: number;
+  /** Cosine of the phase angle seen from the camera point: 1 = full, −1 = new. */
+  cosPhase: number;
+  /** Fraction of the Sun that reaches the body (less than 1 in a lunar eclipse). */
+  sunlit: number;
+  /** For the star: fraction of its disc not hidden by an eclipse (dims its glow). */
+  shining: number;
+}
+
+/** Night side of a body on the map or in space: dark, but still showing against black space. */
+const NIGHT_SIDE = 'rgba(4,7,18,0.86)';
+/** The Sun's disc, white-yellow (design: "a white-yellow disc with a soft glow"). */
+const SUN_DISC = '#fff8e6';
+
+/**
+ * The dark part of a disc of radius r centred at (0, 0), with the Sun towards +x. `k` is the
+ * cosine of the phase angle: the line between day and night (the terminator) is half an
+ * ellipse from the top of the disc to the bottom, k·r wide, bulging away from the Sun when
+ * more than half is lit.
+ */
+function nightPath(r: number, k: number): Path2D {
+  const p = new Path2D();
+  const n = 24;
+  for (let i = 0; i <= n; i++) {
+    const t = -1 + (2 * i) / n;
+    const w = Math.sqrt(Math.max(0, 1 - t * t)) * r;
+    if (i === 0) p.moveTo(-w, t * r);
+    else p.lineTo(-w, t * r);
+  }
+  for (let i = n; i >= 0; i--) {
+    const t = -1 + (2 * i) / n;
+    const w = Math.sqrt(Math.max(0, 1 - t * t)) * r;
+    p.lineTo(-k * w, t * r);
+  }
+  p.closePath();
+  return p;
+}
+
 /** Straight up on the sky backdrop is drawn this far down the screen (CSS px), below the flight numbers and time bar. */
 const SKY_TOP = 200;
 
@@ -119,16 +161,49 @@ export class BodyPainter {
     return s;
   }
 
-  /** One body's picture, centred at screen point (sx, sy) with radius r (CSS pixels). */
-  private stamp(ctx: Ctx, body: Body, sx: number, sy: number, r: number): void {
-    if (body.def.surface.style === 'none') {
-      // The star: a plain bright disc for now (its look and glow come with sunlight, step 7).
-      ctx.fillStyle = body.def.surface.color;
-      ctx.beginPath();
-      ctx.arc(sx, sy, r, 0, TAU);
-      ctx.fill();
-      return;
+  /** The star: a white-yellow disc with a soft glow, dimmed by an eclipse. `tint` colours it through air. */
+  private stampStar(ctx: Ctx, sx: number, sy: number, r: number, shining: number, tint: string | null): void {
+    const alpha = ctx.globalAlpha;
+    const glowR = r * 4.5;
+    const g = ctx.createRadialGradient(sx, sy, r * 0.8, sx, sy, glowR);
+    g.addColorStop(0, `rgba(255,236,190,${(0.55 * (0.25 + 0.75 * shining)).toFixed(3)})`);
+    g.addColorStop(0.25, `rgba(255,220,160,${(0.16 * (0.4 + 0.6 * shining)).toFixed(3)})`);
+    g.addColorStop(1, 'rgba(255,210,150,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(sx - glowR, sy - glowR, 2 * glowR, 2 * glowR);
+    if (shining < 0.6) {
+      // Near totality the Sun's pale outer glow (the corona) shows round the Moon.
+      const c = 1 - shining / 0.6;
+      const cr = r * 2.6;
+      const corona = ctx.createRadialGradient(sx, sy, r * 0.95, sx, sy, cr);
+      corona.addColorStop(0, `rgba(235,240,255,${(0.75 * c).toFixed(3)})`);
+      corona.addColorStop(0.3, `rgba(220,228,255,${(0.25 * c).toFixed(3)})`);
+      corona.addColorStop(1, 'rgba(210,220,255,0)');
+      ctx.fillStyle = corona;
+      ctx.fillRect(sx - cr, sy - cr, 2 * cr, 2 * cr);
     }
+    ctx.globalAlpha = alpha * (0.35 + 0.65 * shining);
+    ctx.fillStyle = tint ?? SUN_DISC;
+    ctx.beginPath();
+    ctx.arc(sx, sy, r, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = alpha;
+  }
+
+  /**
+   * One body's picture, centred at screen point (sx, sy) with radius r (CSS pixels). With
+   * `light`, the side away from the Sun is drawn dark: `dir` is the Sun's direction on screen,
+   * `k` the cosine of the phase angle (0 for a disc seen from above, as on the map), and
+   * `night` the colour of the dark side (the sky behind, when seen from the ground).
+   */
+  private stamp(
+    ctx: Ctx,
+    body: Body,
+    sx: number,
+    sy: number,
+    r: number,
+    light?: { dirX: number; dirY: number; k: number; sunlit: number; night: string; nightAlpha: number },
+  ): void {
     if (r < 2) {
       ctx.fillStyle = body.def.surface.color;
       ctx.beginPath();
@@ -139,16 +214,49 @@ export class BodyPainter {
     // The painted disc fills the sprite less a 2 px border.
     const half = (r * SPRITE) / (SPRITE - 4);
     ctx.drawImage(this.sprite(body), sx - half, sy - half, 2 * half, 2 * half);
+    if (!light) return;
+    const alpha = ctx.globalAlpha;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(Math.atan2(light.dirY, light.dirX));
+    if (light.sunlit < 0.999) {
+      // In another body's shadow (a lunar eclipse): the whole disc darkens to a dull red.
+      ctx.globalAlpha = alpha * 0.85 * (1 - light.sunlit);
+      ctx.fillStyle = 'rgb(40,12,8)';
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = Math.min(1, light.nightAlpha);
+    ctx.fillStyle = light.night;
+    ctx.fill(nightPath(r + 0.5, light.k));
+    ctx.restore();
+    ctx.globalAlpha = alpha;
   }
 
-  /** Each body as a disc at its real place, if it is on screen. */
-  drawDiscs(ctx: Ctx, cam: Camera, bodies: readonly PlacedBody[], minRadius = 1.2): void {
+  /**
+   * Each body as a disc at its real place, if it is on screen, seen from above: half lit, with
+   * the lit half facing the Sun. `lights` gives each body's light (none for the star).
+   */
+  drawDiscs(ctx: Ctx, cam: Camera, bodies: readonly PlacedBody[], lights: ReadonlyMap<Body, DiscLight>, minRadius = 1.2): void {
     cam.applyScreen(ctx);
     for (const { body, x, y } of bodies) {
       const [sx, sy] = cam.toScreen(x, y);
       const r = Math.max(minRadius, body.radius * cam.zoom);
+      const l = lights.get(body);
+      if (body.def.surface.style === 'none') {
+        const glow = r * 4.5;
+        if (sx < -glow || sx > cam.width + glow || sy < -glow || sy > cam.height + glow) continue;
+        this.stampStar(ctx, sx, sy, r, l?.shining ?? 1, null);
+        continue;
+      }
       if (sx < -r || sx > cam.width + r || sy < -r || sy > cam.height + r) continue;
-      this.stamp(ctx, body, sx, sy, r);
+      if (!l) {
+        this.stamp(ctx, body, sx, sy, r);
+        continue;
+      }
+      const [ex, ey] = cam.toScreen(x + l.sunX, y + l.sunY);
+      this.stamp(ctx, body, sx, sy, r, { dirX: ex - sx, dirY: ey - sy, k: 0, sunlit: l.sunlit, night: NIGHT_SIDE, nightAlpha: 1 });
     }
   }
 
@@ -157,7 +265,15 @@ export class BodyPainter {
    * size. `strength` (0..1) fades the whole backdrop, `airAlpha` (0..1) is how much shows
    * through the daytime sky.
    */
-  drawSky(ctx: Ctx, cam: Camera, bodies: readonly PlacedBody[], strength: number, airAlpha: number): void {
+  drawSky(
+    ctx: Ctx,
+    cam: Camera,
+    bodies: readonly PlacedBody[],
+    lights: ReadonlyMap<Body, DiscLight>,
+    strength: number,
+    airAlpha: number,
+    sky: { behind: string; sunTint: string | null },
+  ): void {
     if (strength <= 0.01) return;
     cam.applyScreen(ctx);
     // The dome: straight up is just below the buttons at the top of the screen, the horizons at
@@ -166,19 +282,45 @@ export class BodyPainter {
     const horizon = cam.cy;
     const rx = cam.width * 0.47;
     const ry = Math.max(80, horizon - SKY_TOP);
-    for (const { body, x, y } of bodies) {
+    const dome = bodies.map(({ body, x, y }) => {
       const dx = x - cam.x;
       const dy = y - cam.y;
       const dist = Math.hypot(dx, dy);
       // Angle from straight up (the camera's up), positive to the right.
       const phi = wrapAngle(cam.up - Math.atan2(dy, dx));
+      return { body, dist, phi, sx: cx + Math.sin(phi) * rx, sy: horizon - Math.cos(phi) * ry };
+    });
+    const sun = dome.find((d) => d.body.def.surface.style === 'none');
+    // Farthest first, so a nearer body passes in front (the Moon in front of the Sun).
+    dome.sort((a, b) => b.dist - a.dist);
+    for (const { body, dist, phi, sx, sy } of dome) {
       const above = 1 - smoothstep(Math.PI * 0.42, Math.PI * 0.5, Math.abs(phi));
       if (above <= 0) continue;
-      const sx = cx + Math.sin(phi) * rx;
-      const sy = horizon - Math.cos(phi) * ry;
       const r = Math.max(1.5, Math.asin(Math.min(1, body.radius / dist)) * SKY_SCALE);
+      const l = lights.get(body);
+      if (body === sun?.body) {
+        ctx.globalAlpha = strength * above;
+        this.stampStar(ctx, sx, sy, r, l?.shining ?? 1, sky.sunTint);
+        continue;
+      }
       ctx.globalAlpha = strength * above * airAlpha;
-      this.stamp(ctx, body, sx, sy, r);
+      if (!l || !sun) {
+        this.stamp(ctx, body, sx, sy, r);
+        continue;
+      }
+      // Seen from the ground, the lit side faces the Sun along the sky, and how much of the
+      // disc is lit is its phase. The dark side shows the sky behind it, so it hides the Sun
+      // in an eclipse and the stars at night.
+      const dirX = sun.sx - sx || 1;
+      const dirY = sun.sy - sy;
+      this.stamp(ctx, body, sx, sy, r, {
+        dirX,
+        dirY,
+        k: l.cosPhase,
+        sunlit: l.sunlit,
+        night: sky.behind,
+        nightAlpha: strength * above,
+      });
     }
     ctx.globalAlpha = 1;
   }

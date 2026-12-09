@@ -49,9 +49,11 @@ await page.waitForFunction(() => window.__game?.ready === true, null, { timeout:
 console.log(`game ready after ${Date.now() - t0} ms`);
 await page.evaluate(() => window.__game.debug.paintAllClouds());
 
-const shot = async (name, setup) => {
+// Each shot starts at a set universe time, so its light is the same every run: by default
+// mid-morning at the launch site (see debug.at in src/game.ts for the times of day).
+const shot = async (name, setup, time = 400) => {
   if (only.length && !only.includes(name)) return;
-  await page.evaluate(() => window.__game.game.reset());
+  await page.evaluate((t) => window.__game.debug.at(t), time);
   await page.evaluate(setup);
   await page.waitForTimeout(150);
   await page.screenshot({ path: join(OUT, `${name}.png`) });
@@ -160,6 +162,28 @@ await shot('zoomed', () => {
   window.__game.debug.zoom(4);
   window.__game.debug.advance(1.5);
 });
+
+// Light (milestone 1 step 7): times of day and eclipses at the launch site.
+await shot('sunset', () => window.__game.debug.advance(1), 1960);
+await shot('night', () => window.__game.debug.advance(1), 2980);
+await shot('moonlit', () => window.__game.debug.advance(1), 19270);
+await shot('night-launch', () => {
+  window.__game.debug.setThrottle(1);
+  window.__game.debug.advance(6);
+}, 2980);
+await shot('eclipse', () => window.__game.debug.advance(1), 82610);
+await shot('blood-moon', () => window.__game.debug.advance(1), 88630);
+await shot('terminator', () => {
+  // In orbit over the launch site at sunset: day on one side of Earth, night on the other.
+  window.__game.debug.orbit();
+  window.__game.debug.zoom(0.12);
+  window.__game.debug.advance(1);
+}, 1960);
+await shot('map-night', () => {
+  window.__game.debug.orbit();
+  window.__game.debug.map(true);
+  window.__game.debug.advance(2);
+}, 1960);
 
 // Real input, with the game running in real time: keyboard first, then touch.
 const problems = [];

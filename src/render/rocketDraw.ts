@@ -1,4 +1,6 @@
+import { surfaceLight } from '../world/light';
 import { mix, rgb, type RGB } from '../math/util';
+import type { RocketLight } from './light';
 import type { RocketView } from './rocketView';
 import type { Camera } from './camera';
 import { disc, line, poly, rect, type Ctx } from './shapes';
@@ -14,34 +16,55 @@ const W1 = 8.5;
 const W2 = 7.0;
 const B0 = 1;
 
-/** A cylinder section with simple shading: darker on the right, a highlight stripe on the left. */
-function cyl(ctx: Ctx, a0: number, a1: number, b0: number, b1: number, base: RGB): void {
-  const w = a1 - a0;
-  rect(ctx, a0, b0, a1, b1, rgb(base));
-  rect(ctx, a0 + 0.62 * w, b0, a1, b1, rgb(base, 0.9));
-  rect(ctx, a0 + 0.84 * w, b0, a1, b1, rgb(base, 0.8));
-  rect(ctx, a0 + 0.14 * w, b0, a0 + 0.26 * w, b1, rgb(base, 1.06));
+/**
+ * Colours the rocket by the light: `u` is where a surface faces, from −1 (its left edge) to +1
+ * (its right edge), on a round body seen side-on. The side towards the Sun is brighter.
+ */
+type Shade = (c: RGB, u?: number, k?: number) => string;
+
+function shader(light: RocketLight): Shade {
+  return (c, u = 0, k = 1) => {
+    // Round things also look a little darker towards their edges, whatever the light.
+    const facing = Math.max(0.15, 1 + 0.6 * u * light.side) * (1 - 0.12 * u * u);
+    const m = surfaceLight(light.light, facing);
+    return rgb(c, [k * m[0], k * m[1], k * m[2]]);
+  };
 }
 
-function drawBody(ctx: Ctx): void {
-  poly(ctx, [-4.6, B0 + 7, 4.6, B0 + 7, 6.6, B0, -6.6, B0], 'rgb(70,72,78)'); // engine bell
-  poly(ctx, [1.5, B0 + 7, 4.6, B0 + 7, 6.6, B0, 3.0, B0], 'rgb(52,54,60)');
-  cyl(ctx, -W1, W1, B0 + 7, B0 + 54, WHITE);
-  cyl(ctx, -W1, 0, B0 + 38, B0 + 47, DARK);
-  cyl(ctx, 0, W1, B0 + 29, B0 + 38, DARK);
-  cyl(ctx, -W1, W1, B0 + 13, B0 + 16, ORANGE);
-  poly(ctx, [-W1, B0 + 23, -W1 - 8.5, B0 + 5, -W1 - 8.5, B0 - 1, -W1, B0 + 7], rgb(FIN));
-  poly(ctx, [W1, B0 + 23, W1 + 8.5, B0 + 5, W1 + 8.5, B0 - 1, W1, B0 + 7], rgb(FIN, 0.8));
-  poly(ctx, [-1.2, B0 + 20, 1.2, B0 + 20, 1.2, B0 + 1, -1.2, B0 + 1], rgb(FIN, 0.9));
-  cyl(ctx, -W1 - 0.5, W1 + 0.5, B0 + 54, B0 + 57, DARK);
-  cyl(ctx, -W2, W2, B0 + 57, B0 + 76, WHITE);
-  cyl(ctx, -W2, W2, B0 + 66, B0 + 68, DARK);
-  poly(ctx, [-W2, B0 + 76, W2, B0 + 76, 3.0, B0 + 90, -3.0, B0 + 90], 'rgb(92,96,108)'); // capsule
-  poly(ctx, [2.0, B0 + 76, W2, B0 + 76, 3.0, B0 + 90, 1.0, B0 + 90], 'rgb(72,76,88)');
-  disc(ctx, -1.6, B0 + 81.5, 1.7, 'rgb(160,218,245)'); // window
-  rect(ctx, -1.7, B0 + 90, 1.7, B0 + 92.5, rgb(DARK));
-  line(ctx, [0, B0 + 92.5, 0, B0 + 101], 'rgb(205,64,44)', 1.0); // escape tower
-  poly(ctx, [-1.3, B0 + 99, 1.3, B0 + 99, 0, B0 + 104], 'rgb(205,64,44)');
+/** A cylinder section, shaded in five strips from left to right. */
+function cyl(ctx: Ctx, sh: Shade, a0: number, a1: number, b0: number, b1: number, base: RGB): void {
+  const w = a1 - a0;
+  for (let i = 0; i < 5; i++) {
+    const u = (i + 0.5) / 5 * 2 - 1;
+    // Overlap the strips slightly so no gaps show between them.
+    rect(ctx, a0 + (w * i) / 5, b0, a0 + (w * (i + 1)) / 5 + (i < 4 ? 0.05 : 0), b1, sh(base, u));
+  }
+}
+
+const BELL: RGB = [70, 72, 78];
+const CAPSULE: RGB = [92, 96, 108];
+const WINDOW: RGB = [160, 218, 245];
+const TOWER: RGB = [205, 64, 44];
+
+function drawBody(ctx: Ctx, sh: Shade): void {
+  poly(ctx, [-4.6, B0 + 7, 0, B0 + 7, 0, B0, -6.6, B0], sh(BELL, -0.6)); // engine bell
+  poly(ctx, [0, B0 + 7, 4.6, B0 + 7, 6.6, B0, 0, B0], sh(BELL, 0.6));
+  cyl(ctx, sh, -W1, W1, B0 + 7, B0 + 54, WHITE);
+  cyl(ctx, sh, -W1, 0, B0 + 38, B0 + 47, DARK);
+  cyl(ctx, sh, 0, W1, B0 + 29, B0 + 38, DARK);
+  cyl(ctx, sh, -W1, W1, B0 + 13, B0 + 16, ORANGE);
+  poly(ctx, [-W1, B0 + 23, -W1 - 8.5, B0 + 5, -W1 - 8.5, B0 - 1, -W1, B0 + 7], sh(FIN, -1));
+  poly(ctx, [W1, B0 + 23, W1 + 8.5, B0 + 5, W1 + 8.5, B0 - 1, W1, B0 + 7], sh(FIN, 1));
+  poly(ctx, [-1.2, B0 + 20, 1.2, B0 + 20, 1.2, B0 + 1, -1.2, B0 + 1], sh(FIN, 0, 0.9));
+  cyl(ctx, sh, -W1 - 0.5, W1 + 0.5, B0 + 54, B0 + 57, DARK);
+  cyl(ctx, sh, -W2, W2, B0 + 57, B0 + 76, WHITE);
+  cyl(ctx, sh, -W2, W2, B0 + 66, B0 + 68, DARK);
+  poly(ctx, [-W2, B0 + 76, 0, B0 + 76, 0, B0 + 90, -3.0, B0 + 90], sh(CAPSULE, -0.6)); // capsule
+  poly(ctx, [0, B0 + 76, W2, B0 + 76, 3.0, B0 + 90, 0, B0 + 90], sh(CAPSULE, 0.6));
+  disc(ctx, -1.6, B0 + 81.5, 1.7, sh(WINDOW, -0.3)); // window
+  rect(ctx, -1.7, B0 + 90, 1.7, B0 + 92.5, sh(DARK));
+  line(ctx, [0, B0 + 92.5, 0, B0 + 101], sh(TOWER), 1.0); // escape tower
+  poly(ctx, [-1.3, B0 + 99, 1.3, B0 + 99, 0, B0 + 104], sh(TOWER));
 }
 
 /** Exhaust flame below the engine bell. It flickers, and spreads wide in the thin air near space. */
@@ -98,9 +121,10 @@ function drawFlame(ctx: Ctx, throttle: number, vacuum: number, time: number): vo
   ctx.fill();
 }
 
-export function drawRocket(ctx: Ctx, cam: Camera, rocket: RocketView, time: number): void {
+/** The rocket, lit from the Sun's real direction (the flame makes its own light). */
+export function drawRocket(ctx: Ctx, cam: Camera, rocket: RocketView, time: number, light: RocketLight): void {
   const [x, y] = rocket.pointAt(0, 0);
   cam.applyLocal(ctx, x, y, rocket.angle);
   if (rocket.throttle > 0.001) drawFlame(ctx, rocket.throttle, rocket.vacuum, time);
-  drawBody(ctx);
+  drawBody(ctx, shader(light));
 }

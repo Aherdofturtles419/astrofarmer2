@@ -45,7 +45,7 @@ The order follows dependencies: the world's scale and clock first, because every
 
 ## Phase C: light
 
-- [ ] **7. Sunlight.**
+- [x] **7. Sunlight.** *Done 2026-12-09 (`src/world/sunlight.ts`, `src/world/light.ts`, `src/render/light.ts`): day and night from the Sun's real direction, sunrise as the disc crosses the horizon, phases, solar eclipses (total near the Moon's closest point, with a corona) and red lunar eclipses; the world drawn on a layer multiplied by the light; the rocket, trees and clouds lit from the Sun's side. Every full and new Moon is an eclipse somewhere, since the game is flat.*
   The Sun's disc (213 km); day and night sides on every body; vessels shaded from the Sun's real direction; a dim blue night light, brighter under the Moon; Moon phases; eclipses dimming the light.
   *Try it:* a night launch; watch an eclipse with time warp.
 

@@ -19,6 +19,15 @@ const SKY: ColorStops = [
 const SPACE: RGB = hex('#03040B');
 export const SPACE_COLOR = '#03040b';
 
+/**
+ * The colour of the daytime sky at atmosphere fraction t (0 = ground, 1 = space), seen over
+ * black space, dimmed towards space by `day` (0 = night, 1 = day).
+ */
+export function skyColour(t: number, day: number): RGB {
+  const c = ramp(SKY, clamp(t, 0, 1));
+  return [SPACE[0] + (c[0] - SPACE[0]) * day, SPACE[1] + (c[1] - SPACE[1]) * day, SPACE[2] + (c[2] - SPACE[2]) * day];
+}
+
 /** The atmosphere gradient starts this far below the base radius (valleys go below it). */
 const INNER = 220;
 const SPAN = INNER + ATMOSPHERE_HEIGHT;
@@ -189,9 +198,14 @@ export class Sky {
     ctx.drawImage(this.stars, -this.size / 2, -this.size / 2, this.size, this.size);
   }
 
-  /** The blue atmosphere: a radial gradient centred on the planet that fades out into space. */
-  drawAtmosphere(ctx: Ctx, cam: Camera): void {
+  /**
+   * The blue atmosphere: a radial gradient centred on the planet that fades out into space.
+   * `day` (0..1) fades it out at night, so the stars show.
+   */
+  drawAtmosphere(ctx: Ctx, cam: Camera, day = 1): void {
+    if (day <= 0.003) return;
     cam.applyWorld(ctx);
+    ctx.globalAlpha = day;
     const cx = -cam.x;
     const cy = -cam.y;
     const g = ctx.createRadialGradient(cx, cy, PLANET_RADIUS - INNER, cx, cy, PLANET_RADIUS + ATMOSPHERE_HEIGHT);
@@ -199,5 +213,6 @@ export class Sky {
     ctx.fillStyle = g;
     const ext = Math.hypot(cam.width, cam.height) / cam.zoom;
     ctx.fillRect(-ext, -ext, 2 * ext, 2 * ext);
+    ctx.globalAlpha = 1;
   }
 }

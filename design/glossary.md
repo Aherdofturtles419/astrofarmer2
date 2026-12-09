@@ -13,6 +13,7 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Destroyed | Vessel state: crashed or deleted, and removed from the save. | `foundations/time-and-simulation.md` |
 | EC | Electric charge: the unit electricity is counted in. | `systems/rocket-parts.md` |
 | Electricity | A vessel resource made by batteries, solar panels and engine alternators, and used by reaction wheels and probe cores. | `systems/orbits-and-flight.md` |
+| Eclipse | A body passing in front of the Sun, dimming the light by the fraction of the Sun's disc it covers. Solar: the Moon hides the Sun from part of Earth. Lunar: the Moon passes through Earth's shadow and turns dull red. | `systems/star-systems.md` |
 | Encounter | The point where a predicted path enters another body's sphere of influence. | `systems/orbits-and-flight.md` |
 | Epoch | Universe time 0: the moment a save's new game was created. | `foundations/time-and-simulation.md` |
 | EVA | Extra-vehicular activity: the astronaut outside a vessel. In milestone 1 only on a surface, after leaving a landed vessel; EVA in space comes later. | `systems/astronaut.md` |
@@ -25,7 +26,9 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Maneuver node | A planned burn placed on the predicted path, with prograde and radial handles, showing the Δv, burn time and countdown. | `systems/orbits-and-flight.md` |
 | Mare (plural maria) | A large flat dark plain on a moon: old lava that flooded a basin, with only small craters on it. The natural place to land. On the Moon, altitudes are measured from the maria. | `systems/planets-and-terrain.md` |
 | Moon | Any body that orbits a planet. "The Moon" (capitalised) is Earth's moon. | `systems/star-systems.md` |
+| Night light | The dim blue light everywhere at night, so night stays playable, brightened by moonlight (or by Earth, seen from the Moon). Never darker than this. | `systems/star-systems.md` |
 | On rails | Vessel state: above the air with engines off. Its position is worked out from universe time (a Kepler orbit, or a straight line between stars). | `foundations/time-and-simulation.md` |
+| Phase | How much of a moon's (or planet's) disc looks lit from where you are, from the angle between the Sun and you as seen from it: new, crescent, half, gibbous, full. | `systems/star-systems.md` |
 | Part | One building block of a vessel (capsule, fuel tank, engine, decoupler…), with its own numbers in `data/parts.csv`. | `systems/rocket-parts.md` |
 | Patch | One piece of a predicted path inside a single sphere of influence. The map shows up to 3. | `systems/orbits-and-flight.md` |
 | Pause | Creative mode only: universe time stops, including while the game is closed, until the player unpauses. | `foundations/time-and-simulation.md` |

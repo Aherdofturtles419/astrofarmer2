@@ -134,6 +134,8 @@ export class GroundView {
   readonly sprites: TreeSprites;
   /** The ground's outline this frame, in camera-relative world coordinates (for clipping). */
   ground = new Path2D();
+  /** True when the Sun is to the east (screen right): the tree pictures are drawn mirrored. */
+  sunOnRight = false;
   /** False when the camera is so high that no ground is on screen. */
   visible = false;
   private readonly planet: Planet;
@@ -438,7 +440,7 @@ export class GroundView {
       const sprite = (back ? set.back : set.front)[t.variant];
       const phi = t.s / R;
       const r = R + this.planet.height(t.s) - 1.5;
-      drawSprite(ctx, cam, sprite, r * Math.sin(phi), r * Math.cos(phi), upAngleAt(t.s), t.scale);
+      drawSprite(ctx, cam, sprite, r * Math.sin(phi), r * Math.cos(phi), upAngleAt(t.s), t.scale, this.sunOnRight);
     });
   }
 
@@ -448,7 +450,7 @@ export class GroundView {
       const phi = b.s / R;
       const r = R + this.planet.height(b.s) - 1;
       const sprite = this.sprites.bush[b.variant];
-      drawSprite(ctx, cam, sprite, r * Math.sin(phi), r * Math.cos(phi), upAngleAt(b.s), (b.scale * 5) / BUSH_PAINT_WIDTH);
+      drawSprite(ctx, cam, sprite, r * Math.sin(phi), r * Math.cos(phi), upAngleAt(b.s), (b.scale * 5) / BUSH_PAINT_WIDTH, this.sunOnRight);
     });
   }
 

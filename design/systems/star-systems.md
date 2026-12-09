@@ -28,6 +28,7 @@
 
 ## Offline behavior
 <!-- Pick one and explain: calculable for any moment (closed-form) / rates until the next event / scheduled events / feedback system (coarse model) / not allowed offline (frozen). -->
+Calculable for any moment. Every body's place and spin is worked out from universe time, and so is the light: where the Sun is from any point, how much of it is hidden (horizon and eclipses), and every moon's phase are plain functions of the time (`src/world/sunlight.ts`). Nothing about them is saved.
 
 ## Rules and numbers
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
@@ -50,10 +51,21 @@ Step 4 of [the build order](../milestones/01-build-order.md), 2026-12-09.
 - **Start positions** (in `../data/bodies.csv`): a new game opens at sunrise at the launch site (the Sun 4.6° above the eastern horizon) with the Moon high in the western sky; it sets about 20 minutes later. Both start at their closest point (periapsis).
 - **The Moon in Earth's sky** (and Earth in the Moon's): in 2D the Moon is far off screen whenever the camera is near the ground, so it is drawn on a sky backdrop, like the stars: in its real direction from the camera (straight up at the top of the screen, the horizons at the sides) and at its real apparent size scaled to the screen (`SKY_SCALE`), hidden once it sets. Seen from the Moon's near side, Earth hangs overhead. As the camera zooms out the backdrop fades and the bodies are drawn as discs at their real places (`src/render/bodies.ts`). Phases and lighting come in step 7; the Sun is a plain pale disc until then.
 
+Step 7, 2026-12-09: sunlight.
+
+- **The Sun from any point:** `src/world/sunlight.ts` (browser-free). `SkyProbe` places every body once for a moment; `sun(x, y)` gives the direction to the Sun, its height above the horizontal, its apparent size, and the fraction of its disc that can be seen. The game is flat, so everything hiding the Sun is a circle on the same line of sky: the share hidden is the overlapping area of two circles (`discCover`). The ground under the point counts as one huge circle whose edge is the horizon, so sunrise and sunset dim the light over the time the disc takes to cross the horizon (about 40 s on Earth).
+- **Phases:** worked out from the angle Sun – moon – viewer. Seen from above (the map, or from space) every body is half lit, the lit half facing the Sun; seen from the ground the Moon on the sky backdrop shows its real phase.
+- **Eclipses:** because everything orbits in one plane, every new Moon puts the Moon's shadow somewhere on Earth, and every full Moon passes through Earth's shadow. The Sun and the Moon are the same size in the sky, so near the Moon's closest point the eclipse is total: day turns to night, the stars come out and the Sun's corona shows round the Moon. In Earth's shadow the Moon turns a dull red.
+- **The light** (`src/world/light.ts`): sunlight (orange near the horizon) on what faces it, skylight from the air, and the dim blue night light with moonlight on top (earthshine on the Moon, capped). Numbers in [`../data/light.csv`](../data/light.csv).
+- **Drawing** (`src/render/light.ts`): the ground, trees, buildings, clouds, rain and smoke are drawn on a separate layer, then multiplied by the light, painted as colours by angle round the body (so from orbit one side is day and the other night, with the twilight band and the Moon's shadow in between). The rocket is shaded from the Sun's real side. Trees, bushes and clouds were painted lit from the left; they are mirrored when the Sun is on the right.
+- **Not yet:** the sky's colours by Sun angle (step 8: until then the daytime sky just fades out at night); the Moon's disc doesn't show its real maria; the launch site's buildings are only tinted, not shaded by side.
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 
 ## Edge cases and failure modes
+- **Two bodies in front of the Sun at once** (the Moon passing in front of it right at the horizon): their shares are multiplied rather than worked out exactly. The error only shows in that rare overlap.
+- **Eclipses every orbit:** in a flat game the Moon lines up with the Sun twice per orbit, every time, so solar and lunar eclipses are much more common than on the real Earth. Accepted: they are a sight, not a hazard (but solar panels will notice, step 11).
 
 ## Open questions
 <!-- Also add blocking ones to ../open-questions.md. -->

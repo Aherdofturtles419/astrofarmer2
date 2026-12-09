@@ -39,7 +39,8 @@ export function mipmap(canvas: HTMLCanvasElement): HTMLCanvasElement[] {
 
 /**
  * Draw a sprite standing at world point (wx, wy), its "up" along world angle upAngle,
- * `size` times its natural size.
+ * `size` times its natural size. `flip` mirrors it left to right: the pictures are painted
+ * lit from the left, so they are flipped when the Sun is on the right.
  */
 export function drawSprite(
   ctx: Ctx,
@@ -49,6 +50,7 @@ export function drawSprite(
   wy: number,
   upAngle: number,
   size: number,
+  flip = false,
 ): void {
   // Screen pixels covered by one full-size sprite pixel; pick the level that is at most 2× too big.
   let texel = (cam.zoom * cam.dpr * size) / sprite.res;
@@ -59,6 +61,7 @@ export function drawSprite(
   }
   const f = 2 ** level;
   cam.applyLocal(ctx, wx, wy, upAngle, (size * f) / sprite.res, true);
+  if (flip) ctx.scale(-1, 1);
   ctx.drawImage(sprite.levels[level], -sprite.ax / f, -sprite.ay / f);
 }
 

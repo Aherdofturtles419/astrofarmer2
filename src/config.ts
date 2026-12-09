@@ -206,3 +206,21 @@ export const MOON_TERRAIN = {
   colorMaria: '#6b6b69',
   colorBedrock: '#4a4a48',
 } as const;
+
+// ---- Light (milestone 1 step 7; design/data/light.csv) ----
+// Light is a colour multiplier: [1, 1, 1] is noon on Earth, the colours the concept art paints.
+export const LIGHT = {
+  /** Share of noon light that comes straight from the Sun; the rest is light from the blue sky. */
+  directShare: 0.75,
+  skyShare: 0.25,
+  /** Above this Sun angle (rad, about 14°) flat ground gets the full direct light. */
+  fullDayAngle: 0.25,
+  /** The dim blue night light everywhere, so night stays playable. */
+  night: [0.16, 0.19, 0.34] as const,
+  /** Added by a full Moon overhead as seen from Earth (scaled by how much is lit, and how big it looks). */
+  moonlight: [0.11, 0.13, 0.17] as const,
+  /** The Moon's apparent half-width from Earth's surface (rad): the size the moonlight above is for. */
+  moonAngularRadius: 0.0427,
+  /** Earth seen from the Moon looks ~11× bigger in area than the Moon from Earth; its light is capped at this many full Moons. */
+  moonlightMax: 2.5,
+} as const;

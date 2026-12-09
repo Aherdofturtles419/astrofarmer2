@@ -72,6 +72,8 @@ export class WeatherView {
   private job: { cloud: Cloud; steps: Generator<void, CloudImage, void> } | null = null;
   private readonly veil: HTMLCanvasElement;
   private readonly planet: Planet;
+  /** True when the Sun is to the east (screen right): cloud pictures, lit from the left, are mirrored. */
+  sunOnRight = false;
 
   constructor(field: CloudField, seed: number, planet: Planet) {
     this.field = field;
@@ -197,10 +199,10 @@ export class WeatherView {
       const y = (R + lift + sp.top) * Math.cos(phi);
       const up = upAngleAt(c.s);
       ctx.globalAlpha = fade;
-      drawSprite(ctx, cam, sp.fair, x, y, up, 1);
+      drawSprite(ctx, cam, sp.fair, x, y, up, 1, this.sunOnRight);
       if (c.wet > 0.01) {
         ctx.globalAlpha = fade * c.wet;
-        drawSprite(ctx, cam, sp.rain, x, y, up, 1);
+        drawSprite(ctx, cam, sp.rain, x, y, up, 1, this.sunOnRight);
       }
     }
     ctx.globalAlpha = 1;

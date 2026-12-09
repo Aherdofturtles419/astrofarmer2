@@ -381,6 +381,7 @@ export class Game {
     const r = this.rocket;
     this.renderer.draw({
       time: this.time,
+      system: this.home.system,
       body: this.body,
       others: this.placed,
       rocket: this.view,
@@ -663,6 +664,15 @@ export class Game {
       this.launched = true;
       this.liftoffTime = this.time - 30;
       this.controls.throttle = 0;
+    },
+    /**
+     * Set universe time to t (s) and put the rocket back on the pad, for screenshots of a time
+     * of day: about 0 is sunrise at the launch site, 1,000 noon, 1,990 sunset, 3,000 midnight.
+     */
+    at: (t: number): void => {
+      this.clock.time = t;
+      this.reset();
+      this.snapCamera();
     },
     map: (on = true): void => this.setMap(on),
     /** Centre the map on a body ('sun', 'earth', 'moon'), or on the rocket (null). */

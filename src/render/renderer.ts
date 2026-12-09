@@ -1,10 +1,10 @@
 import { ATMOSPHERE_HEIGHT, PLANET_RADIUS, WORLD_SEED } from '../config';
-import { smoothstep } from '../math/util';
+import { clamp, rgb, smoothstep } from '../math/util';
 import type { RocketView } from './rocketView';
 import type { Patch } from '../physics/trajectory';
 import type { CloudField } from '../world/clouds';
 import type { Planet } from '../world/planet';
-import type { Body } from '../world/system';
+import type { Body, StarSystem } from '../world/system';
 import type { Vegetation } from '../world/vegetation';
 import { BodyPainter, type PlacedBody } from './bodies';
 import { Camera } from './camera';
@@ -17,12 +17,15 @@ import { drawDial, drawMarkers, drawRocketMarker, drawTrajectory, makeVignette }
 import type { Particles } from './particles';
 import { drawRocket } from './rocketDraw';
 import { context2d } from './shapes';
-import { Sky } from './sky';
+import { lightCss, WorldLight } from './light';
+import { Sky, skyColour } from './sky';
 import { WeatherView } from './weather';
 
 /** Everything the renderer needs to know about the current moment. */
 export interface Frame {
   time: number;
+  /** All the bodies, for working out the light. */
+  system: StarSystem;
   /** The body the camera is on: everything is drawn in its surface frame, centred on it. */
   body: Body;
   /** The other bodies, placed in that frame. */
@@ -58,6 +61,8 @@ export class Renderer {
   /** The Moon's ground, made the first time the camera is on the Moon. */
   private moonGround: MoonGroundView | null = null;
   private vignette: HTMLCanvasElement | null = null;
+  /** The light: the world layer and its colouring by day, night and eclipses. */
+  readonly light = new WorldLight();
 
   constructor(canvas: HTMLCanvasElement, planet: Planet, vegetation: Vegetation, clouds: CloudField) {
     this.canvas = canvas;
@@ -76,6 +81,7 @@ export class Renderer {
     this.cam.height = height;
     this.cam.dpr = dpr;
     this.sky.resize(width, height, dpr);
+    this.light.resize(this.canvas.width, this.canvas.height);
     this.vignette = makeVignette(width, height, dpr);
     // Resizing a canvas resets its drawing settings.
     this.ctx.imageSmoothingEnabled = true;
@@ -98,51 +104,70 @@ export class Renderer {
   }
 
   draw(f: Frame): void {
-    const { ctx, cam } = this;
-    const [nearest, farthest] = cam.radialRange();
+    const { ctx, cam, light } = this;
+    const [nearest] = cam.radialRange();
     const onEarth = f.body.id === 'earth';
     // The map is a diagram: bodies as plain discs instead of the detailed ground.
     const diagram = f.map > 0.5;
+    light.update({ system: f.system, body: f.body, time: f.time, turn: f.turn }, cam);
+    const lights = light.discLights(cam, f.others);
+    const day = f.body.air ? light.daySky : 0;
 
-    this.sky.drawSpace(ctx, cam, !onEarth || farthest > PLANET_RADIUS + 0.55 * ATMOSPHERE_HEIGHT);
-    if (onEarth && nearest < PLANET_RADIUS + ATMOSPHERE_HEIGHT) this.sky.drawAtmosphere(ctx, cam);
-
-    // Other bodies: in the sky when close to a surface, as discs at their real places further out.
+    // Space and the stars behind everything; the stars show wherever the sky is thin or dark.
+    this.sky.drawSpace(ctx, cam, true);
     const air = f.body.air;
     const camAltitude = Math.hypot(cam.x, cam.y) - f.body.radius;
+    const camAir = air ? clamp(camAltitude / air.height, 0, 1) : 1;
+    if (onEarth && nearest < PLANET_RADIUS + ATMOSPHERE_HEIGHT) this.sky.drawAtmosphere(ctx, cam, day);
+
+    // Other bodies: in the sky when close to a surface, as discs at their real places further out.
     const skyAir = air ? air.density(camAltitude) : 0;
-    this.bodies.drawSky(ctx, cam, f.others, (1 - smoothstep(0.03, 0.01, cam.zoom)) * (1 - f.map), 1 - 0.3 * skyAir);
+    const here = light.here!;
+    // Through air the Sun's disc takes the colour of the sunlight (orange low down); white in space.
+    const sunTint = air ? lightCss(light.air.sunlight(camAir, here.sun.elevation)) : null;
+    this.bodies.drawSky(ctx, cam, f.others, lights, (1 - smoothstep(0.03, 0.01, cam.zoom)) * (1 - f.map), 1 - 0.3 * skyAir * day, {
+      behind: rgb(skyColour(camAir, onEarth ? day : 0)),
+      sunTint,
+    });
     const mapAlpha = smoothstep(0.3, 0.8, f.map);
     this.mapView.drawOrbits(ctx, cam, f.body, f.others, f.turn, mapAlpha);
-    this.bodies.drawDiscs(ctx, cam, f.others, diagram ? 3 : 1.2);
+    this.bodies.drawDiscs(ctx, cam, f.others, lights, diagram ? 3 : 1.2);
 
     if (diagram) {
-      this.bodies.drawDiscs(ctx, cam, [{ body: f.body, x: 0, y: 0 }], 3);
-    } else if (onEarth) {
-      this.ground.prepare(cam);
-      this.weather.drawRain(ctx, cam, f.time);
-      this.ground.drawCrust(ctx, cam);
-      this.ground.drawTrees(ctx, cam, true);
-      this.ground.drawWater(ctx, cam, f.time);
-      this.ground.drawTrees(ctx, cam, false);
-      this.ground.drawBushes(ctx, cam);
-      this.ground.drawGrass(ctx, cam);
-      this.site.draw(ctx, cam, f.time, f.liftoffAge);
-      this.weather.drawClouds(ctx, cam, f.time);
-    } else if (f.body.terrain instanceof MoonTerrain) {
-      this.moonGround ??= new MoonGroundView(f.body.terrain);
-      this.moonGround.prepare(cam);
-      this.moonGround.draw(ctx, cam);
+      this.bodies.drawDiscs(ctx, cam, [{ body: f.body, x: 0, y: 0 }], lights, 3);
+      f.particles.drawSmoke(ctx, cam);
     } else {
-      this.bodies.drawPlainGround(ctx, cam, f.body);
+      // The world layer: everything the Sun lights, coloured in one go by light.finish().
+      const w = light.layer;
+      light.begin(cam);
+      if (onEarth) {
+        this.ground.sunOnRight = this.weather.sunOnRight = light.sunSide > 0;
+        this.ground.prepare(cam);
+        this.weather.drawRain(w, cam, f.time);
+        this.ground.drawCrust(w, cam);
+        this.ground.drawTrees(w, cam, true);
+        this.ground.drawWater(w, cam, f.time);
+        this.ground.drawTrees(w, cam, false);
+        this.ground.drawBushes(w, cam);
+        this.ground.drawGrass(w, cam);
+        this.site.draw(w, cam, f.time, f.liftoffAge);
+        this.weather.drawClouds(w, cam, f.time);
+      } else if (f.body.terrain instanceof MoonTerrain) {
+        this.moonGround ??= new MoonGroundView(f.body.terrain);
+        this.moonGround.prepare(cam);
+        this.moonGround.draw(w, cam);
+      } else {
+        this.bodies.drawPlainGround(w, cam, f.body);
+      }
+      f.particles.drawSmoke(w, cam);
+      light.finish(ctx, cam);
     }
 
     this.mapView.drawLabels(ctx, cam, f.body, f.others, f.ghosts, mapAlpha);
 
-    // The predicted path goes behind the rocket and its smoke; its labels go on top of everything.
+    // The predicted path goes over the smoke and behind the rocket; its labels go on top of everything.
     f.paths.forEach((p, i) => drawTrajectory(ctx, cam, p, i));
-    f.particles.drawSmoke(ctx, cam);
-    if (!f.rocket.crashed) drawRocket(ctx, cam, f.rocket, f.time);
+    if (!f.rocket.crashed) drawRocket(ctx, cam, f.rocket, f.time, light.rocket(f.rocket));
     f.particles.drawFire(ctx, cam);
     f.paths.forEach((p, i) => drawMarkers(ctx, cam, p, i === 0));
     drawRocketMarker(ctx, cam, f.rocket);
