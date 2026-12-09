@@ -6,6 +6,8 @@ The order follows dependencies: the world's scale and clock first, because every
 
 **Every step ends with:** `npm run check`, `npm test` and `npm run shots` passing (screenshots looked at, no console errors); the docs it touches updated (a system doc's status is set to `built` and its **Code** line filled in only when the whole system is done); and its box ticked here.
 
+**Every phase ends with a handoff:** a short note for the next phase in [`handoffs/`](handoffs/) (`phase-X.md`, named after the phase it is for): what is built and where, what the next phase starts from, decisions made along the way, loose ends, and the files to read first. A fresh session should be able to start the next phase from it plus the docs.
+
 **Simulation code stays browser-free** (decision 0007): physics, orbits, the clock, catch-up, parts and the astronaut's movement must run in Node, so they can be tested and later run on a server. The prototype already keeps `src/physics/`, `src/world/` and `src/math/` free of the browser; new simulation code goes alongside them, never in `src/render/` or `src/ui/`.
 
 ---
@@ -39,6 +41,8 @@ The order follows dependencies: the world's scale and clock first, because every
   Craters of every size, flat dark maria, light highlands and mountains, the grey crust, from a fixed seed. No air, plants or weather.
   *Try it:* land the prototype rocket in a mare.
 
+- [x] **Handoff:** [`handoffs/phase-c.md`](handoffs/phase-c.md) for Phase C.
+
 ## Phase C: light
 
 - [ ] **7. Sunlight.**
@@ -48,6 +52,8 @@ The order follows dependencies: the world's scale and clock first, because every
 - [ ] **8. Sky colours and deterministic weather.**
   *Spike first* (`spikes/`): can a precomputed scattering colour table run at 60 fps on the S23? Then: the sky, the Sun's disc and the air coloured from the table; clouds coloured at draw time; clouds and rain worked out from the seed and universe time (removing `Math.random()` from `src/world/clouds.ts`).
   *Try it:* a red sunset with golden clouds; skip an hour and the clouds are where they should be.
+
+- [ ] **Handoff:** write `handoffs/phase-d.md` for Phase D.
 
 ## Phase D: vessels made of parts
 
@@ -67,6 +73,8 @@ The order follows dependencies: the world's scale and clock first, because every
   Parts breaking one at a time at their own crash speeds, pieces becoming vessels. Landing legs. Parachutes that tear if opened too fast. Landing in water.
   *Try it:* snap a leg on a hard Moon landing; parachute into a lake.
 
+- [ ] **Handoff:** write `handoffs/phase-e.md` for Phase E.
+
 ## Phase E: saving and time away
 
 - [ ] **13. Saving.**
@@ -77,6 +85,8 @@ The order follows dependencies: the world's scale and clock first, because every
   The catch-up step from `foundations/time-and-simulation.md`: the event queue, `advance(from, to)`, background flight results as events (with the 10-minute limit), solar charging while away. Time skip runs the same catch-up.
   *Spike or test:* a week of catch-up in under 2 s on the S23.
   *Try it:* close the game with a rocket burning; reopen to find where it ended up.
+
+- [ ] **Handoff:** write `handoffs/phase-f.md` for Phase F.
 
 ## Phase F: building and the astronaut
 
@@ -92,6 +102,8 @@ The order follows dependencies: the world's scale and clock first, because every
   Tap the path to place a node, prograde and radial handles, Δv, burn time and countdown, several nodes in a row, the point-at-node SAS mode.
   *Try it:* plan the Moon transfer with a node instead of by eye.
 
+- [ ] **Handoff:** write `handoffs/phase-g.md` for Phase G.
+
 ## Phase G: finishing
 
 - [ ] **18. Screens, menu and camera polish.**
@@ -99,6 +111,8 @@ The order follows dependencies: the world's scale and clock first, because every
 
 - [ ] **19. The S23 pass and tuning.**
   Check the budgets in `data/performance.csv` on the real phone (60 fps, catch-up time). Play-test and tune the placeholder numbers (parts, engines, walking). Then set milestone 1 to `built`.
+
+- [ ] **Handoff:** write `handoffs/milestone-2.md`: what milestone 1 left in place for milestone 2.
 
 ---
 
