@@ -15,7 +15,7 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Electricity | A vessel resource made by batteries, solar panels and engine alternators, and used by reaction wheels and probe cores. | `systems/orbits-and-flight.md` |
 | Encounter | The point where a predicted path enters another body's sphere of influence. | `systems/orbits-and-flight.md` |
 | Epoch | Universe time 0: the moment a save's new game was created. | `foundations/time-and-simulation.md` |
-| EVA | Extra-vehicular activity: the astronaut outside a vessel, on a surface or in space. | `systems/astronaut.md` |
+| EVA | Extra-vehicular activity: the astronaut outside a vessel. In milestone 1 only on a surface, after leaving a landed vessel; EVA in space comes later. | `systems/astronaut.md` |
 | Flying | Vessel state: engines on, in the air, or moving while touching the ground. Moved by step-by-step physics, only inside the physics bubble. | `foundations/time-and-simulation.md` |
 | Ghost | A faint drawing of a body where it will be at a future moment on the predicted path (an encounter, or the closest pass to its orbital path). | `systems/orbits-and-flight.md` |
 | Interstellar space | Outside every star's system edge. Nothing pulls on a ship there, so a coasting ship moves in a straight line. | `foundations/time-and-simulation.md` |

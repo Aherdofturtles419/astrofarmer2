@@ -158,8 +158,10 @@ Each item is a question that must be answered before this milestone can be built
   → **Answered 2026-12-09:** placeholder walk 3 m/s, run 6 m/s, ~1 m jump, 40° slopes. The astronaut walks in front of buildings (a layer above them) and enters by button; deep water blocks.
 - [x] **Low gravity:** walking and jumping on the Moon.
   → **Answered 2026-12-09:** from physics: the same jump push everywhere (~6 m hops on the Moon) and grip proportional to gravity.
-- [ ] **Getting in and out of vessels:** walk up to the capsule, enter, exit. Climbing a ladder or using the tower's swing arm, or simply teleporting in?
-- [ ] **EVA in space:** can they leave a vessel in orbit? If yes, a jetpack and its limits.
+- [x] **Getting in and out of vessels:** walk up to the capsule, enter, exit. Climbing a ladder or using the tower's swing arm, or simply teleporting in?
+  → **Answered 2026-12-09:** only while landed; the astronaut appears at, and disappears into, the base of the vessel.
+- [x] **EVA in space:** can they leave a vessel in orbit? If yes, a jetpack and its limits.
+  → **Answered 2026-12-09:** out of milestone 1.
 - [ ] **Danger:** can the astronaut die (falling, explosions, drifting away)? In creative mode, do they just respawn?
 - [ ] **Look:** how the astronaut is drawn, in the art style of the rocket and launch site.
 
@@ -180,7 +182,7 @@ Each item is a question that must be answered before this milestone can be built
 
 ## Out of this milestone
 
-Re-entry heating and heat shields, resources and deposits, production, logistics, construction (beyond the fixed launch site), the economy, the ecosystem, the autopilot, notifications, other planets and stars, galaxy generation, research and unlocks, docking (unless section 8 adds it), and multiplayer.
+Re-entry heating and heat shields, EVA in space (the astronaut leaves vessels only when landed), resources and deposits, production, logistics, construction (beyond the fixed launch site), the economy, the ecosystem, the autopilot, notifications, other planets and stars, galaxy generation, research and unlocks, docking (unless section 8 adds it), and multiplayer.
 
 Their docs stay at **idea**. Each answer above should still leave room for them, for example by giving parts a cost field that creative mode ignores.
 

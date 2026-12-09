@@ -35,6 +35,12 @@ Numbers are placeholders in [`../data/astronaut.csv`](../data/astronaut.csv); he
 - **Buildings don't block the astronaut:** the astronaut is drawn on a layer in front of buildings and walks past them. Entering a building (such as the VAB) is a button shown while standing in front of it.
 - **Deep water does block:** the astronaut stops at the shore. Swimming may come later.
 
+### Getting in and out (decided 2026-12-09)
+- **Only while the vessel is landed** on a body. No getting out in flight or in space.
+- **Getting out:** the astronaut appears on the ground at the base of the vessel.
+- **Getting in:** standing near the base of a landed crewed vessel shows a board button; the astronaut disappears into it. No ladders, tower arms or climbing animation in milestone 1.
+- **EVA in space** (floating outside a vessel, jetpack) is not in milestone 1.
+
 ### Low gravity (decided 2026-12-09)
 Movement comes from physics, not per-body rules, so it works on any body:
 - Jumps use the same push everywhere, so a ~1 m hop on Earth is a ~6 m hop on the Moon and lasts about six times longer.
