@@ -352,8 +352,10 @@ button {
   display: none;
 }
 
-/* ---- Vessel list ---- */
-#vessels {
+
+/* ---- Vessel list, and the save-picker (same look) ---- */
+#vessels,
+#saves {
   position: absolute;
   top: calc(env(safe-area-inset-top, 0px) + 130px);
   left: 8px;
@@ -367,11 +369,13 @@ button {
   font-size: 12px;
 }
 
-#vessels.hidden {
+#vessels.hidden,
+#saves.hidden {
   display: none;
 }
 
-#vessels h3 {
+#vessels h3,
+#saves h3 {
   margin: 2px 2px 6px;
   font-size: 10px;
   letter-spacing: 0.1em;
@@ -379,7 +383,8 @@ button {
   font-weight: 700;
 }
 
-#vessels .vessel {
+#vessels .vessel,
+#saves .slot {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -387,29 +392,35 @@ button {
   border-top: 1px solid rgba(143, 176, 214, 0.15);
 }
 
-#vessels .vessel.active .name {
+#vessels .vessel.active .name,
+#saves .slot.active .name {
   color: #7dffb0;
 }
 
-#vessels .info {
+#vessels .info,
+#saves .info {
   flex: 1;
   min-width: 0;
 }
 
-#vessels .name {
+#vessels .name,
+#saves .name {
   font-weight: 650;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-#vessels .where {
+#vessels .where,
+#saves .where {
   font-size: 10px;
   color: #8fb0d6;
 }
 
 #vessels button,
-#vessels .row button {
+#saves button,
+#vessels .row button,
+#saves .row button {
   height: 26px;
   padding: 0 7px;
   border-radius: 7px;
@@ -419,15 +430,40 @@ button {
   background: rgba(60, 90, 140, 0.55);
 }
 
-#vessels button:disabled {
+#vessels button:disabled,
+#saves button:disabled {
   opacity: 0.35;
 }
 
-#vessels .row {
+#vessels .row,
+#saves .row {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
   margin-top: 8px;
+}
+
+#saves .slot {
+  flex-wrap: wrap;
+}
+
+#saves .slot .info {
+  flex-basis: 100%;
+}
+
+#saves .tools {
+  display: flex;
+  gap: 4px;
+}
+
+#saves .note {
+  margin: 0 2px 6px;
+  font-size: 10px;
+  color: #8fb0d6;
+}
+
+#top-buttons #b-menu {
+  font-size: 16px;
 }
 
 /* ---- Throttle ---- */

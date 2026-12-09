@@ -51,6 +51,8 @@
 *Built (step 10, `src/ui/vesselList.ts`):* VESSELS under RESET (V on the keyboard) opens a panel listing every vessel: name, what it's doing (landed, coasting, flying, finishing its flight) and where (the body, or the distance from the vessel being flown), with SWITCH and RECOVER; then DELETE ALL DEBRIS, and until the editor exists a ROLL OUT button per built-in design. The astronaut joins the list in step 20.
 | **☰ Menu** | Save slots, Export / Import, settings, creative settings (infinite fuel and power, auto-delete debris). | Save slots |
 
+*Built (step 13, `src/ui/savePicker.ts`):* the ☰ button under VESSELS (Esc on the keyboard) opens the save-picker straight away (the rest of the menu comes in step 18): each slot with its name, universe time and when it was saved, and PLAY, RENAME, EXPORT, DELETE (tap twice); then NEW GAME, IMPORT and CLOSE. Details in `../foundations/persistence.md`, "Mobile UI". The game opens straight into the slot played last.
+
 ### Controls per screen (decided 2026-12-09)
 **Surface (walking):** ◀ ▶ held to walk, double-tap and hold to run; a Jump button on the right; a context button above it (Enter VAB, Board).
 

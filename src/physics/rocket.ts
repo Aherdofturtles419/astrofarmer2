@@ -27,6 +27,15 @@ import { PROTOTYPE, type RocketDesign } from '../vessel/design';
 import { orbitFromState, propagate, type StateVec } from './orbit';
 import { changeFrame, nextSoiChange, soiChangeNow } from './soi';
 
+/** See `Rocket.memory`. Plain numbers (null for "none"), so it goes straight into a save. */
+export interface VesselMemory {
+  airTime: number;
+  contactImpact: number;
+  sasTarget: number | null;
+  solar: number;
+  solarAt: number | null;
+}
+
 export type RocketEvent =
   | { type: 'liftoff' }
   | { type: 'touchdown'; speed: number }
@@ -186,6 +195,38 @@ export class Rocket implements StateVec {
       this.parts = Assembly.fromDesign(design);
       this.name = name ?? design.name;
     }
+  }
+
+  /**
+   * The small bits of step-to-step memory a save keeps so a flight carries on exactly as it would
+   * have (persistence.md): how long since it touched the ground, the hardest hit since it came
+   * down, the direction SAS holds, and the last solar reading. Rails are not in here: they restart
+   * from the position and velocity (`restoreRails`).
+   */
+  get memory(): VesselMemory {
+    return {
+      airTime: this.airTime,
+      contactImpact: this.contactImpact,
+      sasTarget: this.sasTarget,
+      solar: this.solar,
+      solarAt: Number.isFinite(this.solarAt) ? this.solarAt : null,
+    };
+  }
+
+  set memory(m: VesselMemory) {
+    this.airTime = m.airTime;
+    this.contactImpact = m.contactImpact;
+    this.sasTarget = m.sasTarget;
+    this.solar = m.solar;
+    this.solarAt = m.solarAt ?? -Infinity;
+  }
+
+  /**
+   * After loading: if the vessel was coasting on rails, start its rails again from where it is
+   * now (the same orbit, so it carries on as before, to rounding).
+   */
+  restoreRails(): void {
+    if (this.onRails) this.startRails();
   }
 
   /** Replace the vessel's parts with a fresh build of a design (full tanks). */

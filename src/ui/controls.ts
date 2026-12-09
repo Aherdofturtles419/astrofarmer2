@@ -20,6 +20,8 @@ export interface ControlActions {
   stage(): void;
   /** Open or close the vessel list. */
   toggleVessels(): void;
+  /** Open or close the ☰ menu (the save-picker). */
+  toggleMenu(): void;
   /** Next SAS mode (off, hold, prograde, retrograde). */
   cycleSas(): void;
   /** Open the parachutes. */
@@ -39,7 +41,7 @@ function byId<T extends HTMLElement>(id: string): T {
  *
  * Touch / mouse: drag the throttle bar, hold the rotate buttons, pinch or scroll to zoom.
  * Keyboard: W/S or ↑/↓ or Shift throttle up/down, Z full, X cut, A/D or ←/→ rotate,
- * M map, R reset, +/− zoom, Space stage, V vessel list, T SAS mode; creative time tools: P pause, comma / full stop warp slower /
+ * M map, R reset, +/− zoom, Space stage, V vessel list, Esc the ☰ menu (save slots), T SAS mode; creative time tools: P pause, comma / full stop warp slower /
  * faster (as in KSP), slash back to normal speed. (Ctrl is avoided on purpose: Ctrl+W would
  * close the window.)
  */
@@ -75,6 +77,7 @@ export class Controls {
     byId('b-map').addEventListener('click', () => actions.toggleMap());
     byId('b-reset').addEventListener('click', () => actions.reset());
     byId('b-vessels').addEventListener('click', () => actions.toggleVessels());
+    byId('b-menu').addEventListener('click', () => actions.toggleMenu());
     byId('b-sas').addEventListener('click', () => actions.cycleSas());
     byId('b-chute').addEventListener('click', () => actions.openChutes());
     byId('b-pause').addEventListener('click', () => actions.togglePause());
@@ -266,6 +269,9 @@ export class Controls {
           break;
         case 'KeyV':
           this.actions.toggleVessels();
+          break;
+        case 'Escape':
+          this.actions.toggleMenu();
           break;
         case 'KeyT':
           this.actions.cycleSas();

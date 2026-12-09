@@ -286,6 +286,19 @@ await shot('map-night', () => {
   window.__game.debug.advance(2);
 }, 1960);
 
+// Step 14: a day away. The Moon rocket's upper stage is climbing with its engine on and the
+// dropped first stage falling when the game "closes"; on return the stage is gone and the upper
+// stage's flight has ended (in orbit, or back on the ground).
+await shot('away-day', () => {
+  const d = window.__game.debug;
+  (0, eval)(`(${window.__shots.climbAndStage})`)();
+  d.advance(1);
+  d.away(86400);
+  d.vessels(true);
+  d.advance(0.5);
+  console.log(`after a day away: ${JSON.stringify(d.rows())}`);
+});
+
 // Real input, with the game running in real time: keyboard first, then touch.
 const problems = [];
 const state = () => page.evaluate(() => window.__game.debug.state());
@@ -295,7 +308,10 @@ const extra = () =>
     return { throttle: g.controls.throttle, angle: g.rocket.angle, map: document.getElementById('b-map').classList.contains('active') };
   });
 if (!only.length || only.includes('controls')) {
-  await page.evaluate(() => window.__game.game.reset());
+  await page.evaluate(() => {
+    window.__game.game.reset();
+    window.__game.debug.vessels(false);
+  });
   const start = await extra();
   const onPad = (await state()).altitude;
   await page.keyboard.press('KeyZ');
@@ -304,7 +320,8 @@ if (!only.length || only.includes('controls')) {
   // Thrust is about 1.4 times the weight, so the rocket climbs at about 3 m/s²: some 9 m in the first 2.5 s.
   if (climbing.altitude < onPad + 4) problems.push(`Z (full throttle) did not lift off: altitude ${onPad.toFixed(1)} -> ${climbing.altitude.toFixed(1)}`);
   await page.keyboard.down('KeyD');
-  await page.waitForTimeout(700);
+  // Long enough to turn well past the threshold even when the headless browser draws slowly.
+  await page.waitForTimeout(1000);
   await page.keyboard.up('KeyD');
   const turned = await extra();
   if (!(turned.angle < start.angle - 0.2)) problems.push(`D did not turn right: angle ${start.angle} -> ${turned.angle}`);
@@ -373,6 +390,44 @@ if (!only.length || only.includes('controls')) {
   if (skipped < 3600 || skipped > 3602) problems.push(`skipping 1 h moved universe time by ${skipped} s`);
   console.log(problems.length ? `controls: ${problems.length} problem(s)` : 'controls: keyboard, touch and buttons all work');
   for (const p of problems) console.log(`  ${p}`);
+}
+
+// Step 13: saving. Save a staged Moon rocket, reload the page and find the same vessels; then the
+// save-picker: a second slot, and back to the first, caught up.
+if (!only.length || only.includes('saves')) {
+  const already = problems.length;
+  const rows = () => page.evaluate(() => window.__game.debug.rows().map((r) => r.split(' · ')[0]));
+  await page.evaluate(async () => {
+    const d = window.__game.debug;
+    d.at(400);
+    (0, eval)(`(${window.__shots.climbAndStage})`)();
+    d.advance(2);
+    await window.__game.slots.save();
+  });
+  const before = await rows();
+  await page.reload();
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60000 });
+  const after = await rows();
+  console.log(`saved ${JSON.stringify(before)}, reloaded ${JSON.stringify(after)}`);
+  if (JSON.stringify(before) !== JSON.stringify(after)) problems.push(`reloading the page changed the vessels: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  if ((await page.locator('#saves .slot').count()) !== 1) problems.push('Esc did not open the save-picker with one slot');
+  await page.locator('#saves button', { hasText: 'NEW GAME' }).tap();
+  await page.waitForTimeout(500);
+  const fresh = await state();
+  if (fresh.vessels !== 1 || fresh.time > 5 || !fresh.landed) problems.push(`NEW GAME did not start at the epoch on the pad: ${JSON.stringify(fresh)}`);
+  await page.locator('#b-menu').tap();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: join(OUT, 'saves.png') });
+  if ((await page.locator('#saves .slot').count()) !== 2) problems.push('the save-picker does not list two slots');
+  await page.locator('#saves .slot', { hasText: 'Game 1' }).locator('button', { hasText: 'PLAY' }).tap();
+  await page.waitForTimeout(500);
+  const back = await rows();
+  if (JSON.stringify(back) !== JSON.stringify(before)) problems.push(`back in Game 1, the vessels are ${JSON.stringify(back)}`);
+  const found = problems.length - already;
+  console.log(found ? `saves: ${found} problem(s)` : 'saves: reload, new game and switching slots all work');
+  for (const p of problems.slice(already)) console.log(`  ${p}`);
 }
 
 // Rough speed check: time 120 frames of update + draw.

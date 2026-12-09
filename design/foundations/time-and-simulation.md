@@ -4,7 +4,7 @@
 
 **Status:** draft  <!-- idea | draft | agreed | built -->
 **Code:** <!-- where it lives in src/ once built -->
-**Last reviewed:** 2026-12-08
+**Last reviewed:** 2026-12-09
 
 ## Purpose
 <!-- What the player does and feels. Why this system exists in the game. -->
@@ -111,7 +111,7 @@ A flying vessel the player stops watching (it leaves the physics bubble, the pla
 - If the game is closed before that finishes, the catch-up on next open does it. The inputs are known, so the result is the same.
 - The same rule covers every vessel, crewed, probe or debris.
 - The result is known as soon as the vessel leaves the player's view, so the predicted timeline sent to the server ([0007](../decisions/0007-server-stores-saves-phone-simulates.md)) can include it ("Your rocket will crash in 3 m").
-- *Built (milestone 1 step 11):* electricity in a jump (warp, skip, time away): nothing is used, and solar panels charge at the average sunlight of evenly spread moments of the jump (`orbits-and-flight.md`, step 11). "Battery full" as a scheduled event comes with the event queue in step 14.
+- *Built (milestone 1 step 11):* electricity in a jump (warp, skip, time away): nothing is used, and solar panels charge at the average sunlight of evenly spread moments of the jump (`orbits-and-flight.md`, step 11). *Step 14:* "battery full" is not a scheduled event: the charge simply stops at the batteries' capacity, and nothing else in milestone 1 depends on the moment it fills. It becomes an event when something does (a notification, or survival's probe drain).
 - *Built (milestone 1 step 10, `src/sim/fleet.ts`):* the background flight runs with the vessel's throttle and turn input as they were; its engines shut down after `background_flight_limit` (600 s) and it gives up after `background_flight_max` (7,200 s), whichever state it is in (both in `../data/simulation.csv`). Until universe time reaches the result, the vessel is *finishing its flight* (not drawn, can't be switched to). A vessel whose result is a crash is then removed. The scheduled event and the catch-up come in step 14. *Step 12:* parts that break off during it become vessels at the moment they broke, and finish their own flights the same way; everything is deterministic, so the catch-up gets the same pieces.
 
 ### What the prototype already does
@@ -125,10 +125,10 @@ Built in milestone 0 (the one-planet prototype). Tuning values are in `src/confi
 Phase A of [the build order](../milestones/01-build-order.md) (steps 2 and 3), 2026-12-09.
 
 - **The clock:** `src/sim/clock.ts` (`UniverseClock`, browser-free). A new game starts at universe time 0. While the game is open, universe time moves on with each frame by the frame's real time × the warp speed, so the offset from real time only changes through warp, skip and pause (`offsetFrom(now())` gives it, for saving in step 13). `now()` is the one function that reads the device clock.
-- **Until catch-up exists (step 14):** time the game can't simulate (a hidden browser tab, a phone too slow for 64 physics steps in a frame) is given back to the clock, so the world runs a little behind rather than jumping. Step 14 replaces this with catch-up.
+- **Until catch-up exists (step 14):** time the game can't simulate (a hidden browser tab, a phone too slow for 64 physics steps in a frame) is given back to the clock, so the world runs a little behind rather than jumping. *Step 14:* time away now runs catch-up (below); only a slow frame (more than 64 physics steps due) still gives its leftover time back.
 - **On-rails warp** jumps the vessel straight to the new time (`Rocket.jump`). If the path dips into the air, the jump stops just above the air, the warp drops to 1× and the physics takes over. Turning the engine on also drops rails warp to 1×.
 - **Physics warp** runs 2–4 physics steps per real step; allowed anywhere, as in KSP.
-- **Time skip** uses the same jump, with the same stop at the edge of the air ("stopped at the edge of the air"). In step 14 it becomes the full catch-up.
+- **Time skip** uses the same jump, with the same stop at the edge of the air ("stopped at the edge of the air"). *Step 14:* it is now the full catch-up (below); it is still only allowed while the active vessel could warp on rails.
 - **The time bar:** pause, warp « », the speed (amber for physics warp), SKIP with the presets, and the universe time ("T+ 1:02:03"). Keys: P pause, comma / full stop slower / faster, slash back to 1×.
 - **The spinning ground:** see `systems/orbits-and-flight.md`, "Built in milestone 1 so far".
 
@@ -140,14 +140,26 @@ Phase B, step 4 (2026-12-09):
 - **Drawing relative to the camera:** the camera works in the surface frame of the body the rocket is in. Other bodies are placed relative to it each frame (`Body.relativeTo`), and the camera's position is subtracted before the canvas sees any number.
 - **Patched conics:** the rocket switches sphere of influence when it crosses one (`src/physics/soi.ts`), whether stepped, warped or skipped. Warp and skip follow the path from sphere to sphere (`nextSoiChange`), so a time skip through a Moon flyby lands exactly where stepping does (checked by a test). Leaving Earth's sphere puts the rocket on an orbit round the Sun.
 
+Phase E, step 14 (2026-12-09):
+
+- **The event queue** (`src/sim/events.ts`, `Fleet.queue`): future moments sorted by universe time, events at the same time in the order they were added. In milestone 1 it holds one kind of event, a background flight's result (`flightEnds`): a vessel finishing its flight is *pending* exactly while it has one. Saved with the game (`persistence.md`).
+- **Catch-up** (`Fleet.catchUp(to)`, `src/sim/fleet.ts`): the active vessel first, treated like any vessel nobody is watching (it jumps while it can; where it can't, its flight runs step by step with its controls as they were, engines off after `background_flight_limit`), but followed only up to `to`, where the player takes over. Then the event queue in time order, and every other vessel: jumped if landed or on rails, its flight finished if flying (a result after `to` waits on the queue). A jump that stops at the edge of the air turns into a flight, and a flight that lands or reaches orbit before `to` turns back into a jump, until each vessel gets there. Nothing needs `advance(from, to)` in milestone 1: everything between events is worked out from universe time.
+- **Used for:** opening a slot (from its last save to now), time away while open (a gap of more than `away_gap`, 2 s, between frames: a hidden tab, the screen off, the computer asleep), and time skip. The rotate buttons count as let go; the throttle stays where it was. A message says how long and how many vessels were destroyed ("AWAY 3 h 12 m · 2 vessels destroyed").
+- **Speed** (the build order's spike, measured in a test): a week of catch-up with 9 vessels (three in orbit, one on a Moon transfer, two landed, two falling stages and one burning) takes about 0.3 s in Node on the development machine. Everything that can be on rails is; flights are at most `background_flight_max` of steps each. To confirm on the S23 in step 19.
+- **Deterministic:** catching up in one go or in pieces (time away, then a skip) gives the same world, to rounding (checked by a test).
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
+- After a catch-up, a message: "AWAY 1 d" or "SKIPPED 6 h", with "2 vessels destroyed" when any were. The catch-up runs before the first frame is drawn, so there is no loading bar.
 
 ## Edge cases and failure modes
 - **A flying vessel that never ends** (with creative mode's infinite fuel, a rocket hovering at full throttle): after 10 minutes of background flight its engines shut down as if out of fuel, and it carries on from there (`background_flight_limit` in [`../data/simulation.csv`](../data/simulation.csv)).
 - **The phone stops the game for the player** (a call, a dead battery, the OS closing the app): treated like any other close. Flying vessels carry on as set. Accepted as foreseeable under pillar 6, since the predicted path was on screen.
 - **The phone's clock jumps backwards** (changed by hand, time zone bugs): universe time never runs backwards. The world holds still until real time catches up.
 - **The phone's clock jumps forwards** (changed by hand): in milestone 1 this works like a time skip. The server's clock fixes this later.
+- **Closed with the engine burning:** the flight carries on from the last save as a background flight, and the player finds the result (in orbit, on the ground, wrecked, or still flying if they came back within minutes). If the flight ended out of fuel and coasting, the throttle still reads where it was left.
+- **Closed while warping:** the save holds universe time, not the warp; the world carries on at 1× while closed and reopens at 1×.
+- **Time skip into the air:** the skip no longer stops at the edge of the air; the vessel carries on into it as a flight, as it would after time away.
 
 ## Open questions
 <!-- Also add blocking ones to ../open-questions.md. -->

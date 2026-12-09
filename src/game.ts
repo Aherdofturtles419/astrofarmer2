@@ -1,10 +1,11 @@
-import { CIRCUMFERENCE, INFINITE_FUEL_AND_POWER, MAX_PATCHES, PAD_RANGE, PAD_S, PHYSICS_DT, RESET_DELAY, WORLD_SEED } from './config';
+import { AUTOSAVE_INTERVAL, AWAY_GAP, CIRCUMFERENCE, INFINITE_FUEL_AND_POWER, MAX_PATCHES, PAD_RANGE, PAD_S, PHYSICS_DT, RESET_DELAY, WORLD_SEED } from './config';
 import { clamp, mix, smoothstep, wrapAngle, wrapDelta } from './math/util';
 import { orbitFromState, type StateVec } from './physics/orbit';
 import { Rocket, SAS_MODES } from './physics/rocket';
 import { moonTransfer } from './physics/transfer';
-import { formatDuration, formatUniverseTime, UniverseClock } from './sim/clock';
-import { Fleet } from './sim/fleet';
+import type { World } from './save/format';
+import { formatDuration, formatUniverseTime, now, UniverseClock } from './sim/clock';
+import { Fleet, type CatchUpSummary } from './sim/fleet';
 import { findGhosts } from './physics/ghosts';
 import { placePatch, predictPath, type Patch } from './physics/trajectory';
 import type { PlacedBody } from './render/bodies';
@@ -22,6 +23,7 @@ import { buildHomeSystem, type HomeSystem } from './world/home';
 import type { Planet } from './world/planet';
 import type { Body } from './world/system';
 import { Vegetation } from './world/vegetation';
+import { Assembly } from './vessel/assembly';
 import { BUILT_IN_DESIGNS, PROTOTYPE, type RocketDesign } from './vessel/design';
 /**
  * On the pad the view slides this fraction of the screen width (negative: towards the VAB, to
@@ -51,6 +53,12 @@ function brokeName(names: string[]): string {
   return say.length > 2 ? `${say.length} PARTS` : say.join(' AND ');
 }
 
+/** "\n2 vessels destroyed", for the skip and time-away messages (nothing if none were). */
+function lostLine(s: CatchUpSummary): string {
+  const n = s.destroyed.length;
+  return n ? `\n${n} ${n > 1 ? 'vessels' : 'vessel'} destroyed` : '';
+}
+
 export class Game {
   /** The Sun, Earth and the Moon on their rails. */
   readonly home: HomeSystem;
@@ -58,8 +66,8 @@ export class Game {
   readonly planet: Planet;
   readonly vegetation: Vegetation;
   readonly clouds: CloudField;
-  /** Every vessel in the world; the one the player flies is `fleet.active`. */
-  readonly fleet: Fleet;
+  /** Every vessel in the world; the one the player flies is `fleet.active`. Replaced when a save slot loads. */
+  fleet: Fleet;
   /** Each visible vessel in the surface frame, which turns with the ground (drawing and camera). */
   private readonly views = new Map<Rocket, RocketView>();
   /** A number per vessel for the vessel list's buttons (a Python dict keyed by object would do the same). */
@@ -78,8 +86,19 @@ export class Game {
   readonly controls: Controls;
   readonly hud: Hud;
   readonly viewport: Viewport;
-  /** Universe time, warp, pause and skip. */
-  readonly clock = new UniverseClock();
+  /** Universe time, warp, pause and skip. Replaced when a save slot loads. */
+  clock = new UniverseClock();
+  /**
+   * Set by the save slots (src/slots.ts): open or close the ☰ menu, and save the slot now. Until
+   * then (while loading) they do nothing.
+   */
+  readonly hooks = { toggleMenu: (): void => undefined, save: (): void => undefined };
+  /** Real seconds until the next autosave (persistence.md, "When it saves"). */
+  private autosaveTimer = AUTOSAVE_INTERVAL;
+  /** A key moment happened (liftoff, staging, touchdown, a vessel lost): save at the end of the frame. */
+  private saveSoon = false;
+  /** Real time (now()) at the last frame, to notice time away; 0 = don't check at the next frame. */
+  private lastReal = 0;
   /** Physics time not yet stepped (less than one physics step, except while catching up). */
   private accumulator = 0;
   private mapMode = false;
@@ -132,6 +151,7 @@ export class Game {
       skip: (seconds) => this.skip(seconds),
       stage: () => this.stage(),
       toggleVessels: () => this.vessels.setOpen(!this.vessels.open),
+      toggleMenu: () => this.hooks.toggleMenu(),
       cycleSas: () => this.cycleSas(),
       openChutes: () => this.openChutes(),
     });
@@ -156,6 +176,18 @@ export class Game {
     this.syncView();
     this.snapCamera();
     this.hud.setStamp(`build ${__BUILD_HASH__} · ${new Date(__BUILD_TIME__).toLocaleString()}`);
+    // A debug helper can keep the browser busy for seconds (the screenshot script calls them):
+    // that isn't time away, so the next frame doesn't check for it.
+    const debug = this.debug as unknown as Record<string, (...args: unknown[]) => unknown>;
+    for (const [name, f] of Object.entries(debug)) {
+      debug[name] = (...args: unknown[]): unknown => {
+        try {
+          return f(...args);
+        } finally {
+          this.lastReal = 0;
+        }
+      };
+    }
 
     if (this.viewport.fill) {
       // On a phone, the first touch switches to full screen (hides the browser's address bar).
@@ -179,9 +211,9 @@ export class Game {
   }
 
   /**
-   * Creative-mode time skip: jump ahead. Allowed when the rocket is coasting on rails or
-   * landed (the same rule as on-rails warp). A path that dips into the air stops the skip there.
-   * In milestone 1 step 14 this becomes the same catch-up that runs after time away.
+   * Creative-mode time skip: jump ahead. Allowed when the rocket is coasting on rails or landed
+   * (the same rule as on-rails warp). It runs the same catch-up as coming back after time away
+   * (time-and-simulation.md), so a path that dips into the air carries on as a flight.
    */
   skip(seconds: number): void {
     const r = this.rocket;
@@ -190,20 +222,118 @@ export class Game {
       this.hud.showMessage('CAN\'T SKIP NOW\ncoast in space or land first', 'bad', 2.5);
       return;
     }
-    const done = r.jump(seconds, this.time);
-    this.clock.skip(done);
-    r.time = this.time;
-    // Every other vessel catches up too (a flying one finishes its flight).
-    this.fleet.update(this.time);
-    this.handleEvents();
-    this.clouds.update(this.time);
+    const s = this.catchUpBy(seconds);
+    if (!this.rocket.crashed) this.hud.showMessage(`SKIPPED ${formatDuration(s.seconds)}${lostLine(s)}`, 'good', 2.5);
+  }
+
+  /**
+   * Catch-up (time-and-simulation.md, "The catch-up step"): run the whole world `seconds` ahead
+   * at once, for time skip and for time away. The active vessel carries on with its controls as
+   * they are (its throttle; the rotate buttons count as let go).
+   */
+  private catchUpBy(seconds: number): CatchUpSummary {
+    const clock = this.clock;
+    clock.stopWarp();
     this.accumulator = 0;
-    this.syncView();
-    if (done < seconds - 1e-6) {
-      this.hud.showMessage(`SKIPPED ${formatDuration(done)}\nstopped ${this.body.air ? 'at the edge of the air' : 'near the ground'}`, 'good', 3);
-    } else {
-      this.hud.showMessage(`SKIPPED ${formatDuration(done)}`, 'good', 2);
+    const r = this.rocket;
+    if (!r.crashed && r.commandable) r.throttle = this.controls.throttle;
+    r.turn = 0;
+    const from = clock.time;
+    const s = this.fleet.catchUp(from + seconds);
+    clock.skip(seconds);
+    // The engines may have been shut down on the way (background_flight_limit).
+    this.controls.throttle = r.throttle;
+    // A liftoff during the catch-up happened out of sight: no LIFTOFF message for it.
+    const k = r.events.findIndex((e) => e.type === 'liftoff');
+    if (k >= 0) {
+      r.events.splice(k, 1);
+      if (!this.launched) this.liftoffTime = from;
+      this.launched = true;
     }
+    this.particles.clear();
+    this.handleEvents();
+    this.orbitAnnounced = true;
+    this.patches = [];
+    this.viewPaths = [];
+    this.clouds.update(this.time);
+    this.syncView();
+    this.saveSoon = true;
+    return s;
+  }
+
+  /** Back after `seconds` of real time away (a hidden tab, a sleeping computer, a closed game). */
+  private returnAfter(seconds: number): void {
+    if (this.clock.paused || seconds <= 0) return;
+    const s = this.catchUpBy(seconds);
+    if (!this.rocket.crashed) this.hud.showMessage(`AWAY ${formatDuration(s.seconds)}${lostLine(s)}`, 'good', 4);
+  }
+
+  /** The simulation's side of the game, for saving (src/save/format.ts). */
+  get world(): World {
+    return {
+      seed: WORLD_SEED,
+      clock: this.clock,
+      fleet: this.fleet,
+      infiniteFuel: this.infiniteFuel,
+      game: { design: this.design.name, launched: this.launched, liftoffTime: this.liftoffTime, zoom: this.userZoom },
+    };
+  }
+
+  /**
+   * Play a world loaded from a save slot, then catch it up by `awaySeconds` (the real time since
+   * it was saved). Returns what the catch-up did, if it ran.
+   */
+  loadWorld(w: World, awaySeconds: number): CatchUpSummary | null {
+    this.clock = w.clock;
+    this.fleet = w.fleet;
+    this.infiniteFuel = w.infiniteFuel;
+    this.design = BUILT_IN_DESIGNS.find((d) => d.name === w.game.design) ?? PROTOTYPE;
+    const pad = Assembly.fromDesign(this.design);
+    this.padVessel = { height: pad.height, radius: pad.stackRadius };
+    this.views.clear();
+    this.ids.clear();
+    this.particles.clear();
+    this.vessels.setOpen(false);
+    this.setMap(false);
+    this.hud.showSkipMenu(false);
+    this.hud.clearMessage(true);
+    this.userZoom = clamp(w.game.zoom, 0.25, 8);
+    this.launched = w.game.launched;
+    this.liftoffTime = w.game.liftoffTime;
+    this.accumulator = 0;
+    this.controls.throttle = this.rocket.throttle;
+    this.orbitAnnounced = true;
+    this.patches = [];
+    this.viewPaths = [];
+    // Saved in the moments after a crash: carry on to the reset.
+    this.resetTimer = this.rocket.crashed ? RESET_DELAY : -1;
+    let s: CatchUpSummary | null = null;
+    if (awaySeconds > 0 && !this.clock.paused) {
+      s = this.catchUpBy(awaySeconds);
+      if (!this.rocket.crashed) this.hud.showMessage(`AWAY ${formatDuration(s.seconds)}${lostLine(s)}`, 'good', 4);
+    }
+    this.clouds.update(this.time);
+    this.syncView();
+    this.snapCamera();
+    this.autosaveTimer = AUTOSAVE_INTERVAL;
+    this.lastReal = 0;
+    return s;
+  }
+
+  /** A new game: universe time 0 (the epoch), a fresh prototype on the pad, nothing else. */
+  newWorld(): void {
+    this.clock = new UniverseClock(0);
+    this.fleet = new Fleet(new Rocket(this.home.earth, PROTOTYPE));
+    this.infiniteFuel = INFINITE_FUEL_AND_POWER;
+    this.views.clear();
+    this.ids.clear();
+    this.vessels.setOpen(false);
+    this.reset(PROTOTYPE);
+    this.userZoom = 1;
+    this.clouds.update(this.time);
+    this.snapCamera();
+    this.autosaveTimer = AUTOSAVE_INTERVAL;
+    this.lastReal = 0;
   }
 
   /** Paint the clouds near the launch site before the first frame, so the opening view is complete. */
@@ -405,6 +535,11 @@ export class Game {
 
   /** Advance the game by dt seconds and draw it. */
   frame(dt: number): void {
+    // Time away that the frame loop never saw (the tab was hidden, the computer slept): the
+    // world carried on, so catch it up.
+    const real = now();
+    if (this.lastReal > 0 && real - this.lastReal > AWAY_GAP) this.returnAfter(real - this.lastReal - dt);
+    this.lastReal = real;
     this.update(dt);
     this.draw();
   }
@@ -495,6 +630,13 @@ export class Game {
       this.vesselsTimer = 0.5;
       this.vessels.update(this.vesselRows(), BUILT_IN_DESIGNS.map((d) => d.name));
     }
+    // Autosave every AUTOSAVE_INTERVAL real seconds, and at key moments.
+    this.autosaveTimer -= dt;
+    if (this.autosaveTimer <= 0 || this.saveSoon) {
+      this.autosaveTimer = AUTOSAVE_INTERVAL;
+      this.saveSoon = false;
+      this.hooks.save();
+    }
   }
 
   /** Next SAS mode for the active vessel (off, hold, prograde, retrograde). */
@@ -516,6 +658,7 @@ export class Game {
     const r = this.rocket;
     if (!r.commandable || r.crashed) return;
     if (this.fleet.stage()) {
+      this.saveSoon = true;
       this.hud.showMessage(r.stagesLeft > 0 ? `STAGE ${r.nextStage - 1}` : 'LAST STAGE', 'good', 1.2);
       this.syncView();
     }
@@ -615,6 +758,7 @@ export class Game {
   private handleEvents(): void {
     const r = this.rocket;
     for (const e of r.events) {
+      if (e.type === 'liftoff' || e.type === 'touchdown' || e.type === 'broke' || e.type === 'crash') this.saveSoon = true;
       if (e.type === 'liftoff') {
         if (!this.launched) {
           this.liftoffTime = this.time;
@@ -656,6 +800,7 @@ export class Game {
     for (const v of this.fleet.vessels) v.events.length = 0;
     for (const e of this.fleet.events) {
       if (e.type !== 'destroyed') continue;
+      this.saveSoon = true;
       const v = e.vessel;
       if (v.body === this.body) {
         // A view just for the explosion (the vessel is already gone from the fleet).
@@ -1026,6 +1171,10 @@ export class Game {
     },
     /** Paint every cloud picture now instead of a few per frame. */
     paintAllClouds: (): void => this.renderer.weather.pump(60000, arcOf(this.renderer.cam.x, this.renderer.cam.y), this.time),
+    /** Pretend the game was closed for this many seconds: the catch-up that runs on return (step 14). */
+    away: (seconds: number): void => this.returnAfter(seconds),
+    /** The vessel list's rows as text: "name · what · where". */
+    rows: (): string[] => this.vesselRows().map((r) => `${r.name} · ${r.where}`),
     /** Run the simulation for this many seconds without drawing, then draw once. */
     advance: (seconds: number): void => {
       const n = Math.round(seconds * 60);

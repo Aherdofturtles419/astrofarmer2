@@ -8,6 +8,7 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Astronaut | A named crew member the player controls: walks on surfaces, gets into and out of vessels. There will be several, like KSP; in milestone 1 only one exists at a time, and a new one appears at the VAB when one dies. | `systems/astronaut.md` |
 | Background flight | How a flying vessel nobody is watching moves: worked out at once, step by step, with its controls as they were, until it is on rails, landed or destroyed. Until universe time reaches that moment the vessel is *finishing its flight*: not drawn, and it can't be switched to. | `foundations/time-and-simulation.md` |
 | Body | Any natural object with gravity that things can orbit or land on: a star, planet or moon. Has a sphere of influence. | `systems/star-systems.md` |
+| Catch-up | Running the world from one universe time to a later one in one go: everything on rails is worked out from the time, flights are finished step by step, and the event queue is applied in time order. Runs when a save slot is opened (last save → now), after time away while open, and for time skip. | `foundations/time-and-simulation.md` |
 | Crash speed | How fast a part can hit the ground and survive (`crash_speed_ms` in `data/parts.csv`). Hit faster, it breaks off; water gives, so parts survive hitting it at twice this. | `systems/orbits-and-flight.md` |
 | Creative mode | The game mode of milestone 1: every part unlocked and free, plus time warp, time skip and pause for testing. Stored in the save. | `systems/progression.md` |
 | Debris | A vessel with no crew and no probe core, such as a dropped stage. Creative mode can delete it. | `systems/orbits-and-flight.md` |
@@ -20,6 +21,7 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Epoch | Universe time 0: the moment a save's new game was created. | `foundations/time-and-simulation.md` |
 | EVA | Extra-vehicular activity: the astronaut outside a vessel. In milestone 1 only on a surface, after leaving a landed vessel; EVA in space comes later. | `systems/astronaut.md` |
 | Flying | Vessel state: engines on, in the air, or moving while touching the ground. Moved by step-by-step physics, only inside the physics bubble. | `foundations/time-and-simulation.md` |
+| Event queue | The list of future moments sorted by universe time that systems schedule things in. In milestone 1: when each vessel finishing its flight gets there. Saved with the game. | `foundations/time-and-simulation.md` |
 | Fuel group | Parts of a vessel joined without a decoupler between them. An engine burns fuel only from tanks in its own fuel group, so each stage burns its own tanks. | `systems/rocket-parts.md` |
 | Ghost | A faint drawing of a body where it will be at a future moment on the predicted path (an encounter, or the closest pass to its orbital path). | `systems/orbits-and-flight.md` |
 | Highlands | The light grey, heavily cratered, hilly and mountainous ground of a moon, between its maria. | `systems/planets-and-terrain.md` |
@@ -43,6 +45,7 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Regolith | The layer of fine grey dust on top of an airless body's ground (5 m on the Moon). | `systems/planets-and-terrain.md` |
 | Rocket design | A saved plan of parts and stages, built in the editor. Launching it makes a new vessel. | `systems/vehicle-assembly.md` |
 | SAS | Holds the vessel pointing in one direction (hold, prograde or retrograde), using whatever turning force it has. Built into capsules and probe cores; needs electricity. | `systems/orbits-and-flight.md` |
+| Save slot | One saved universe, with its own name, seed and epoch. Several can exist; one is played at a time, and the others keep running in real time (catch-up runs when one is opened). Picked in the save-picker (☰). | `foundations/persistence.md` |
 | Sector | One square of the grid the galaxy is split into. Its stars are generated from the galaxy seed when first needed. | `systems/galaxy-generation.md` |
 | Sphere of influence (SOI) | The region around a body where only its gravity is used (patched conics). Radius = orbit distance × (body's μ ÷ parent's μ)^0.4. | `foundations/scale-and-units.md` |
 | Stage list | A vessel's ordered list of stages. The Stage button fires the next one. | `systems/orbits-and-flight.md` |

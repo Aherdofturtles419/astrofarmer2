@@ -1,10 +1,11 @@
 import './style.css';
 import { Game } from './game';
+import { Slots } from './slots';
 
 declare global {
   interface Window {
     /** Exposed for the screenshot script and for poking at the game from the browser console. */
-    __game?: { game: Game; ready: boolean; debug: Game['debug'] };
+    __game?: { game: Game; ready: boolean; debug: Game['debug']; slots: Slots };
   }
 }
 
@@ -27,14 +28,16 @@ async function start(): Promise<void> {
     await nextFrame();
   }
   game.endWarmUp();
+  // Into the slot played last, caught up to now (or a new game the first time).
+  const slots = await Slots.start(game);
   game.draw();
   game.hud.hideLoading();
-  window.__game = { game, ready: true, debug: game.debug };
+  window.__game = { game, ready: true, debug: game.debug, slots };
 
   let last = performance.now();
   const loop = (now: number): void => {
     requestAnimationFrame(loop);
-    // If the tab was in the background, don't try to catch up on the missed time.
+    // Time away (a hidden tab) is caught up by the game itself (Game.frame), not by one long frame.
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
     game.frame(dt);

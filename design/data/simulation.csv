@@ -2,7 +2,7 @@ id,value,unit,notes
 physics_step,0.008333,s,"Fixed physics step: 1/120 s (from the prototype)."
 physics_bubble,2500,m,"Vessels within this distance of the active vessel that are in the flying state also get step-by-step physics (KSP style)."
 background_flight_limit,600,s,"Universe time a vessel may fly in the background before its engines shut down as if out of fuel (for creative mode infinite fuel). Then it continues to rails, landed or destroyed."
-autosave_interval,30,s,"Autosave timer while playing. The game also saves on leaving and on key moments (persistence.md)."
+autosave_interval,30,s,"Autosave timer while playing. The game also saves on leaving and on key moments (persistence.md). AUTOSAVE_INTERVAL in src/config.ts (milestone 1 step 13)."
 stage_hold_time,0.5,s,"Hold the STAGE button this long to fire the next stage, so a thumb brush can't stage by accident."
 airless_rails_clearance,150,m,"On a body with no air (the Moon), a coasting vessel goes on rails this far above the tallest ground: clear of the rocket's own height (milestone 1 step 4). RAILS_CLEARANCE in src/config.ts."
 background_flight_max,7200,s,"An unwatched flight is followed step by step for at most this long; one that still hasn't ended (landed, on rails or destroyed) stops where it got to. BACKGROUND_FLIGHT_MAX in src/config.ts (milestone 1 step 10)."
@@ -18,3 +18,4 @@ water_crash_factor,2,,"Parts survive hitting water this many times faster than t
 water_friction,0.3,,"Friction of a lake's surface on a vessel sliding across it (ground: 0.9). WATER_FRICTION (step 12)."
 chute_open_time,2,s,"A parachute opens fully over this long; it tears if the airspeed is above its tear speed while it opens. CHUTE_OPEN_TIME (step 12)."
 chute_max_spin_accel,3,rad/s²,"Open parachutes swing the vessel to hang below them, turning it at most this fast. CHUTE_MAX_SPIN_ACCEL (step 12)."
+away_gap,2,s,"A gap this long between two frames counts as time away (hidden tab, screen off, computer asleep) and runs catch-up for it; shorter hiccups are just slow frames. AWAY_GAP in src/config.ts (milestone 1 step 14)."

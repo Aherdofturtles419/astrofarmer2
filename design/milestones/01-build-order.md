@@ -77,16 +77,16 @@ The order follows dependencies: the world's scale and clock first, because every
 
 ## Phase E: saving and time away
 
-- [ ] **13. Saving.**
+- [x] **13. Saving.** *Done 2026-12-09 (`src/save/format.ts`, `src/platform/saveStore.ts`, `src/slots.ts`, `src/ui/savePicker.ts`): each vessel saved as its own parts and state; a test saves a vessel in every state and checks the copy flies on the same. The game opens straight into the last slot; ☰ opens the save-picker.*
   Save format version 1 (`foundations/persistence.md`) in IndexedDB; autosave every 30 s, on leaving and at key moments; version upgrades; named save slots and the save-picker; Export / Import.
   *Try it:* close the game mid-orbit and reopen it; two slots running side by side.
 
-- [ ] **14. The event queue and catch-up.**
+- [x] **14. The event queue and catch-up.** *Done 2026-12-09 (`src/sim/events.ts`, `Fleet.catchUp` in `src/sim/fleet.ts`): a week away with 9 vessels catches up in about 0.3 s here (to confirm on the S23 in step 19). Time away is noticed as a gap of more than 2 s between frames; time skip is the same catch-up. "Battery full" isn't an event yet (nothing needs its moment).*
   The catch-up step from `foundations/time-and-simulation.md`: the event queue, `advance(from, to)`, background flight results as events (with the 10-minute limit), solar charging while away. Time skip runs the same catch-up.
   *Spike or test:* a week of catch-up in under 2 s on the S23.
   *Try it:* close the game with a rocket burning; reopen to find where it ended up.
 
-- [ ] **Handoff:** write `handoffs/phase-f.md` for Phase F.
+- [x] **Handoff:** [`handoffs/phase-f.md`](handoffs/phase-f.md) for Phase F.
 
 ## Phase F: building and the astronaut
 

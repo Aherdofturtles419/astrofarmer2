@@ -179,6 +179,13 @@ export const PAD_RANGE = 40;
 export const BACKGROUND_FLIGHT_LIMIT = 600;
 /** An unwatched flight is followed for at most this long (s); a flight that still hasn't ended stops there. */
 export const BACKGROUND_FLIGHT_MAX = 7200;
+/** Autosave this often while playing (s; autosave_interval in design/data/simulation.csv). */
+export const AUTOSAVE_INTERVAL = 30;
+/**
+ * A gap this long between two frames (s) is time away (a hidden tab, a phone screen off, a
+ * computer asleep): catch-up runs for it (away_gap in design/data/simulation.csv).
+ */
+export const AWAY_GAP = 2;
 
 /** Fixed physics step: the simulation runs at 120 steps per second whatever the frame rate. */
 export const PHYSICS_DT = 1 / 120;
