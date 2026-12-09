@@ -11,6 +11,8 @@ import { Camera } from './camera';
 import { MapView, type PlacedGhost } from './mapView';
 import { GroundView } from './ground';
 import { LaunchSiteView } from './launchSite';
+import { MoonTerrain } from '../world/moonTerrain';
+import { MoonGroundView } from './moonGround';
 import { drawDial, drawMarkers, drawRocketMarker, drawTrajectory, makeVignette } from './overlay';
 import type { Particles } from './particles';
 import { drawRocket } from './rocketDraw';
@@ -53,6 +55,8 @@ export class Renderer {
   private readonly site: LaunchSiteView;
   private readonly bodies = new BodyPainter();
   private readonly mapView = new MapView();
+  /** The Moon's ground, made the first time the camera is on the Moon. */
+  private moonGround: MoonGroundView | null = null;
   private vignette: HTMLCanvasElement | null = null;
 
   constructor(canvas: HTMLCanvasElement, planet: Planet, vegetation: Vegetation, clouds: CloudField) {
@@ -125,6 +129,10 @@ export class Renderer {
       this.ground.drawGrass(ctx, cam);
       this.site.draw(ctx, cam, f.time, f.liftoffAge);
       this.weather.drawClouds(ctx, cam, f.time);
+    } else if (f.body.terrain instanceof MoonTerrain) {
+      this.moonGround ??= new MoonGroundView(f.body.terrain);
+      this.moonGround.prepare(cam);
+      this.moonGround.draw(ctx, cam);
     } else {
       this.bodies.drawPlainGround(ctx, cam, f.body);
     }

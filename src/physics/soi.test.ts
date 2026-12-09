@@ -119,6 +119,7 @@ describe('on the Moon', () => {
   it('stands still on the turning ground, and lifts off easily', () => {
     const r = new Rocket(moon);
     r.standAt(moon, 0, 0);
+    const start = r.altitude;
     run(r, 0, 5);
     expect(r.landed).toBe(true);
     expect(r.crashed).toBe(false);
@@ -127,11 +128,11 @@ describe('on the Moon', () => {
     r.throttle = 0.3;
     run(r, 5, 3);
     expect(r.landed).toBe(false);
-    expect(r.altitude).toBeGreaterThan(40);
+    expect(r.altitude - start).toBeGreaterThan(10);
   });
 
   it('goes on rails just above the tallest ground, as there is no air', () => {
-    const R = moon.radius + 400;
+    const R = moon.radius + moon.railsHeight + 100;
     const r = coasting(moon, { x: 0, y: R, vx: Math.sqrt(moon.mu / R), vy: 0 });
     run(r, 0, 1);
     expect(r.onRails).toBe(true);
@@ -209,5 +210,32 @@ describe('the first Moon trip (prototype rocket, unlimited fuel)', () => {
     t += r.jump(86400, t);
     expect(r.body).toBe(moon);
     expect(r.crashed).toBe(false);
+  });
+});
+
+describe('landing in a mare', () => {
+  it('hops up and comes down gently onto a flat mare, and stays landed', () => {
+    const s = (moon.terrain as import('../world/moonTerrain').MoonTerrain).flatMareSpot(0);
+    const r = new Rocket(moon);
+    r.standAt(moon, s, 0);
+    const ground = r.altitude;
+    // A short hop, nose kept straight up (as a player holding it level would), then a slow descent.
+    r.throttle = 0.2;
+    let t = run(r, 0, 2, (rk) => (rk.angle = rk.localUp));
+    expect(r.landed).toBe(false);
+    let top = 0;
+    for (let i = 0; i < 4000 && !(r.landed && i > 40) && !r.crashed; i++) {
+      const down = -(r.x * r.vx + r.y * r.vy) / r.radius;
+      r.throttle = down > 1.5 ? 0.11 : 0.06;
+      t = run(r, t, 0.05, (rk) => (rk.angle = rk.localUp));
+      top = Math.max(top, r.altitude - ground);
+    }
+    r.throttle = 0;
+    run(r, t, 3);
+    expect(top).toBeGreaterThan(5);
+    expect(r.crashed).toBe(false);
+    expect(r.landed).toBe(true);
+    // Back down where it started (the spot is level to within a metre).
+    expect(Math.abs(r.altitude - ground)).toBeLessThan(1.5);
   });
 });

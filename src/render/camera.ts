@@ -1,5 +1,5 @@
-import { CIRCUMFERENCE, PLANET_RADIUS } from '../config';
-import { clamp, wrapAngle } from '../math/util';
+import { PLANET_RADIUS } from '../config';
+import { clamp, TAU, wrapAngle } from '../math/util';
 import { FULL_ARC, type Arc } from '../world/arc';
 
 /**
@@ -100,10 +100,14 @@ export class Camera {
     return [Math.hypot(qx - sx, qy - sy) / this.zoom, far];
   }
 
-  /** The stretch of the planet's surface whose direction from the centre is on screen, widened by margin metres. */
-  visibleArc(margin: number): Arc {
+  /**
+   * The stretch of the surface whose direction from the centre is on screen, widened by margin
+   * metres, as arc positions on a body of base radius `radius` (Earth's unless given).
+   */
+  visibleArc(margin: number, radius = PLANET_RADIUS): Arc {
+    const whole: Arc = radius === PLANET_RADIUS ? FULL_ARC : { s0: 0, s1: TAU * radius, full: true };
     const [sx, sy] = this.toScreen(0, 0);
-    if (sx >= 0 && sx <= this.width && sy >= 0 && sy <= this.height) return FULL_ARC;
+    if (sx >= 0 && sx <= this.width && sy >= 0 && sy <= this.height) return whole;
     const base = Math.atan2(this.x, this.y);
     let lo = Infinity;
     let hi = -Infinity;
@@ -113,9 +117,9 @@ export class Camera {
       lo = Math.min(lo, d);
       hi = Math.max(hi, d);
     }
-    const s0 = (base + lo) * PLANET_RADIUS - margin;
-    const s1 = (base + hi) * PLANET_RADIUS + margin;
-    if (s1 - s0 >= CIRCUMFERENCE) return FULL_ARC;
+    const s0 = (base + lo) * radius - margin;
+    const s1 = (base + hi) * radius + margin;
+    if (s1 - s0 >= TAU * radius) return whole;
     return { s0, s1, full: false };
   }
 

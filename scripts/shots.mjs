@@ -144,6 +144,14 @@ await shot('moon', () => {
   window.__game.debug.landOnMoon();
   window.__game.debug.advance(1);
 });
+await shot('moon-edge', () => {
+  // Where the near-side mare meets the highlands: dark flat plain, light cratered hills.
+  const g = window.__game.game;
+  const sea = g.home.moonTerrain.maria[0];
+  window.__game.debug.landOnMoon(sea.s + sea.width / 2 + 200);
+  window.__game.debug.zoom(0.25);
+  window.__game.debug.advance(1.5);
+});
 await shot('moon-orbit', () => {
   window.__game.debug.orbit(undefined, 'moon');
   window.__game.debug.advance(1);

@@ -18,10 +18,12 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | EVA | Extra-vehicular activity: the astronaut outside a vessel. In milestone 1 only on a surface, after leaving a landed vessel; EVA in space comes later. | `systems/astronaut.md` |
 | Flying | Vessel state: engines on, in the air, or moving while touching the ground. Moved by step-by-step physics, only inside the physics bubble. | `foundations/time-and-simulation.md` |
 | Ghost | A faint drawing of a body where it will be at a future moment on the predicted path (an encounter, or the closest pass to its orbital path). | `systems/orbits-and-flight.md` |
+| Highlands | The light grey, heavily cratered, hilly and mountainous ground of a moon, between its maria. | `systems/planets-and-terrain.md` |
 | Interstellar space | Outside every star's system edge. Nothing pulls on a ship there, so a coasting ship moves in a straight line. | `foundations/time-and-simulation.md` |
 | Landed | Vessel state: resting on the ground or floating on water. Stored as angle + height on the surface, turning with the body. | `foundations/time-and-simulation.md` |
 | Launch site | The fixed, hand-made area on Earth with the launch pad and the VAB, where rockets are rolled out and launched. | `systems/vehicle-assembly.md` |
 | Maneuver node | A planned burn placed on the predicted path, with prograde and radial handles, showing the Δv, burn time and countdown. | `systems/orbits-and-flight.md` |
+| Mare (plural maria) | A large flat dark plain on a moon: old lava that flooded a basin, with only small craters on it. The natural place to land. On the Moon, altitudes are measured from the maria. | `systems/planets-and-terrain.md` |
 | Moon | Any body that orbits a planet. "The Moon" (capitalised) is Earth's moon. | `systems/star-systems.md` |
 | On rails | Vessel state: above the air with engines off. Its position is worked out from universe time (a Kepler orbit, or a straight line between stars). | `foundations/time-and-simulation.md` |
 | Part | One building block of a vessel (capsule, fuel tank, engine, decoupler…), with its own numbers in `data/parts.csv`. | `systems/rocket-parts.md` |
@@ -32,6 +34,7 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Probe core | A part that lets a vessel be controlled without crew. Needs electricity. | `systems/rocket-parts.md` |
 | Reaction wheel | Turns a vessel using electricity, in air or in space. Built into capsules and probe cores, and a separate, stronger part. | `systems/orbits-and-flight.md` |
 | Recover | Remove a vessel from the game on purpose. In creative mode, any vessel anywhere. | `systems/vehicle-assembly.md` |
+| Regolith | The layer of fine grey dust on top of an airless body's ground (5 m on the Moon). | `systems/planets-and-terrain.md` |
 | Rocket design | A saved plan of parts and stages, built in the editor. Launching it makes a new vessel. | `systems/vehicle-assembly.md` |
 | SAS | Holds the vessel pointing in one direction, using whatever turning force it has. Built into capsules and probe cores. | `systems/orbits-and-flight.md` |
 | Sector | One square of the grid the galaxy is split into. Its stars are generated from the galaxy seed when first needed. | `systems/galaxy-generation.md` |

@@ -35,7 +35,7 @@ The order follows dependencies: the world's scale and clock first, because every
   The diagram view: bodies as discs, fixed orientation, pinch zoom out to the whole system, tap to focus. The predicted path with up to 3 patches, encounter and impact markers, and ghosts.
   *Try it:* **the first Moon trip**, with the prototype rocket (no fuel limit yet): aim using the ghost, enter the Moon's sphere of influence, crash or orbit.
 
-- [ ] **6. The Moon's surface.**
+- [x] **6. The Moon's surface.** *Done 2026-12-09 (`src/world/moonTerrain.ts`, `src/render/moonGround.ts`): seed 1969, maria over 30% (one big one on the near side), highlands and mountains up to 600 m, power-law craters from 5 m to 2 km; a test hops and lands on a flat mare.*
   Craters of every size, flat dark maria, light highlands and mountains, the grey crust, from a fixed seed. No air, plants or weather.
   *Try it:* land the prototype rocket in a mare.
 

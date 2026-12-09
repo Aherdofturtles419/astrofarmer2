@@ -168,3 +168,41 @@ export const PAD_MOUNT_TOP = 10;
 export const PAD_MOUNT_HALF = 22;
 export const PAD_SLAB_TOP = 3.2;
 export const PAD_SLAB_HALF = 64;
+
+// ---- The Moon's surface (milestone 1 step 6; design/data/terrain.csv) ----
+export const MOON_TERRAIN = {
+  /** Share of the circumference under flat dark maria. */
+  mariaShare: 0.3,
+  /**
+   * The maria lie at the base radius, so altitudes on the Moon read from the mare plains (its
+   * "sea level"); the highlands rise this far above them on average (m).
+   */
+  highlandLevel: 120,
+  /** Width of the soft edge where a mare meets the highlands (m). */
+  mariaEdge: 900,
+  /** The tallest ground anywhere (m): mountains and rims are squeezed softly to stay under it. */
+  mountainHeightMax: 600,
+  /** Highland rolling ground (m) and the mountain ranges on top of it (m). */
+  highlandRelief: 110,
+  mountainRelief: 650,
+  craterDiameterMin: 5,
+  craterDiameterMax: 2000,
+  /** Craters at or above this size are shallow, with flat floors (and central peaks from 800 m). */
+  craterLargeFrom: 500,
+  craterDepthRatioSmall: 0.2,
+  craterDepthRatioLarge: 0.1,
+  /**
+   * How crowded the craters are: each doubling of size covers this share of the circumference
+   * in the highlands (so there are twice as many of each size as of the one twice as big, along
+   * a line: the power law), and this share in the maria, where only small ones are.
+   */
+  craterCoverHighlands: 0.5,
+  craterCoverMaria: 0.14,
+  /** The maria are younger: only craters up to this size (m), plus a few big young ones. */
+  mariaCraterMax: 150,
+  /** Depth of the dust layer (m), and the colours from terrain.csv. */
+  regolithDepth: 5,
+  colorHighlands: '#a3a29e',
+  colorMaria: '#6b6b69',
+  colorBedrock: '#4a4a48',
+} as const;

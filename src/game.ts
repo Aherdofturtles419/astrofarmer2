@@ -633,9 +633,10 @@ export class Game {
       });
     },
     /** Stand the rocket on the Moon's near side (arc position s), as at the start of a Moon visit. */
-    landOnMoon: (s = 0): void => {
+    landOnMoon: (s?: number): void => {
       this.reset();
-      this.rocket.standAt(this.home.moon, s, this.time);
+      // By default, the flat mare nearest the middle of the near side (facing Earth).
+      this.rocket.standAt(this.home.moon, s ?? this.home.moonTerrain.flatMareSpot(0), this.time);
       this.launched = true;
       this.syncView();
       this.snapCamera();
