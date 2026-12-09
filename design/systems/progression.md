@@ -35,6 +35,7 @@ Gathered from decisions made across milestone 1:
 - **Rocket editor from anywhere**, as well as in the VAB.
 - **The astronaut can die** in a crash; a new astronaut appears at the VAB (`astronaut.md`).
 - **The mode is stored in the save**, so later modes (survival) share the same code and check the mode where they differ.
+- **A save slot can change mode** (☰ Menu), for development and testing. This will probably be revisited once survival exists, since switching would let survival progress be skipped.
 - Creative mode deliberately skips pillar 4 ("Do it by hand first, then automate it"); that pillar applies to the later survival mode.
 
 

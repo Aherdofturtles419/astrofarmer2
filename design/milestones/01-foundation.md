@@ -1,6 +1,6 @@
 # Milestone 1: Foundation (creative mode)
 
-**Status:** specifying
+**Status:** specified
 
 ## What the player can do
 
@@ -180,7 +180,8 @@ Each item is a question that must be answered before this milestone can be built
 
 ## 13. Creative mode → `systems/progression.md`
 
-- [ ] **What creative mode means exactly:** every part unlocked, no costs, fuel as settled in section 8, the astronaut can't die or respawns at once.
+- [x] **What creative mode means exactly:** every part unlocked, no costs, fuel as settled in section 8, the astronaut can't die or respawns at once.
+  → **Answered 2026-12-09:** as gathered in `systems/progression.md`. A save slot can change mode, for development (likely revisited later).
 - [x] **Is the mode stored in the save,** so later modes (survival) can share the same code?
   → **Answered 2026-12-08:** yes (`foundations/persistence.md`).
 - [x] Note in the doc: creative mode deliberately skips pillar 4 ("Do it by hand first"); that pillar applies to the later survival mode.
@@ -194,10 +195,17 @@ Re-entry heating and heat shields, EVA in space (the astronaut leaves vessels on
 
 Their docs stay at **idea**. Each answer above should still leave room for them, for example by giving parts a cost field that creative mode ignores.
 
-## Decision records this milestone will probably need
+## Decision records this milestone produced
 
-- Earth spins, or doesn't.
-- The home system is hand-made, or generated.
-- Vessels are single rigid bodies.
-- Parts attach top to bottom only, or also on the sides.
-- Whether the server is part of milestone 1.
+- [0001](../decisions/0001-no-time-warp.md): no time warp, except creative-mode testing tools.
+- [0008](../decisions/0008-earth-spins-once-an-hour.md): Earth spins once an hour.
+- [0009](../decisions/0009-pillar-6-foreseeable-consequences.md): pillar 6 becomes "Nothing bad happens that you couldn't have seen coming".
+- [0010](../decisions/0010-no-server-in-milestone-1.md): no server in milestone 1.
+- [0011](../decisions/0011-real-neighbourhood-procedural-beyond.md): the Solar System is hand-made, nearby stars are real, the rest is generated.
+- [0012](../decisions/0012-vessels-are-rigid.md): vessels are single rigid bodies.
+- [0013](../decisions/0013-parts-stack-and-side-attach.md): parts attach in stacks and on the sides, with mirror symmetry.
+
+## Before building
+
+- Write the behaviour already answered by the prototype into the docs (see the top of this file).
+- Fill in the Consumes / Produces tables of the systems this milestone touches, and update `../systems-map.md` to match.
