@@ -332,6 +332,26 @@ button {
   display: none;
 }
 
+/* ---- Parachutes (tap to open), above SAS ---- */
+#b-chute {
+  position: absolute;
+  left: 14px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 186px);
+  width: 142px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(5, 9, 22, 0.55);
+  box-shadow: inset 0 0 0 2px rgba(232, 120, 40, 0.6);
+  color: #ffb27a;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+#b-chute.hidden {
+  display: none;
+}
+
 /* ---- Vessel list ---- */
 #vessels {
   position: absolute;

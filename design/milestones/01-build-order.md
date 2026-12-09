@@ -69,7 +69,7 @@ The order follows dependencies: the world's scale and clock first, because every
   Reaction wheels, fins and gimbaled engines; off-centre thrust spinning the vessel. Electricity: built-in and part batteries, solar panels (sunlight only), engine alternators; probes losing control when empty. SAS modes (hold, prograde, retrograde; node comes in step 17).
   *Try it:* a probe running flat on the night side.
 
-- [ ] **12. Breaking, legs and parachutes.**
+- [x] **12. Breaking, legs and parachutes.**
   Parts breaking one at a time at their own crash speeds, pieces becoming vessels. Landing legs. Parachutes that tear if opened too fast. Landing in water.
   *Try it:* snap a leg on a hard Moon landing; parachute into a lake.
 

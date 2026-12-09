@@ -23,7 +23,7 @@ nose_medium,"Nose cone, medium",structure,medium,3,3.6,300,300,bottom,8,,drag=lo
 nose_large,"Nose cone, large",structure,large,5,6,800,800,bottom,8,,drag=low,Cuts air drag.
 fins,Fins,side,side,,2,100,100,side,8,,lift=yes; fin_area_m2=2; reach_m=1.6,Turn the vessel in air; better at speed: turning force = air pressure from speed × fin area × distance from the centre of mass.
 legs,Landing legs,side,side,,3,200,200,side,12,,reach_m=1.4,Absorb hard landings.
-parachute,Parachute,side,side,,1,200,200,"side,top",8,,tear_speed_ms=250; reach_m=0.5,Opens when its stage fires or by button; tears if opened faster than tear_speed.
+parachute,Parachute,side,side,,1,200,200,"side,top",8,,tear_speed_ms=250; chute_area_m2=40; reach_m=0.5,Opens when its stage fires or by button; tears if opened faster than tear_speed. Open area slows the vessel like drag area.
 reaction_wheel,Reaction wheel,side,side,,1,200,200,side,8,,wheel_torque_knm=300; wheel_ec_per_s=1; reach_m=0.5,Uses electricity while turning.
 battery,Battery,side,side,,0.5,100,100,side,8,,battery_ec=200; reach_m=0.35,
 solar_panel,Solar panel,side,side,,2,50,50,side,4,,solar_ec_per_s=2; reach_m=1.8,Fixed. Charges only in sunlight; rate given at Earth's distance from the Sun.

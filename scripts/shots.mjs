@@ -247,6 +247,31 @@ await shot('probe-day', () => {
   d.zoom(60);
   d.advance(4);
 }, 900);
+// Step 12: a hard Moon landing snaps a leg, and a capsule comes down under parachutes into a lake.
+await shot('leg-snap', () => {
+  const d = window.__game.debug;
+  d.drop('Lander', 'moon', 2, 15);
+  d.zoom(40);
+  d.advance(1.5);
+}, 900);
+await shot('chutes', () => {
+  const d = window.__game.debug;
+  d.drop('Moon rocket', 'earth', 1500, 100);
+  d.stage();
+  d.stage();
+  d.zoom(40);
+  d.advance(10);
+}, 900);
+await shot('splashdown', () => {
+  const d = window.__game.debug;
+  const g = window.__game.game;
+  d.drop('Moon rocket', 'earth', 1500, 100);
+  d.stage();
+  d.stage();
+  d.zoom(40);
+  for (let i = 0; i < 60 * 300 && !g.rocket.landed; i++) g.update(1 / 60);
+  d.advance(1);
+}, 900);
 await shot('eclipse', () => window.__game.debug.advance(1), 82610);
 await shot('blood-moon', () => window.__game.debug.advance(1), 88630);
 await shot('terminator', () => {

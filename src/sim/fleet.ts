@@ -88,7 +88,22 @@ export class Fleet {
     for (const v of this.stepped()) {
       v.step(dt, time);
       v.time = time;
+      this.adopt(v);
     }
+  }
+
+  /**
+   * Add the pieces that broke off a vessel (parts snapped, leaving parts no longer joined to it)
+   * as vessels of their own, at the vessel's time. Returns them.
+   */
+  private adopt(v: Rocket): Rocket[] {
+    const out = v.spawned.splice(0);
+    for (const piece of out) {
+      piece.time = v.time;
+      this.add(piece);
+      this.events.push({ type: 'separated', vessel: piece, from: v });
+    }
+    return out;
   }
 
   /**
@@ -168,15 +183,22 @@ export class Fleet {
     const limit = start + BACKGROUND_FLIGHT_LIMIT;
     const end = start + BACKGROUND_FLIGHT_MAX;
     // The flight's events (touchdown, liftoff) are of no interest to anyone watching.
+    const pieces: Rocket[] = [];
     while (t < end) {
       if (t >= limit) v.throttle = 0;
       t += PHYSICS_DT;
       v.step(PHYSICS_DT, t);
+      if (v.spawned.length) {
+        v.time = t;
+        pieces.push(...this.adopt(v));
+      }
       if (v.crashed || v.onRails || (v.landed && !v.thrusting)) break;
     }
     v.events.length = 0;
     v.time = t;
     if (t > time) this.pending.add(v);
+    // Pieces that broke off on the way finish their own flights (from the moment they broke off).
+    for (const piece of pieces) if (!piece.crashed) this.finishFlight(piece, time);
   }
 
   /** The vessels a body's ground or sky could show: everything on that body that isn't pending. */

@@ -136,19 +136,40 @@ export const PROTOTYPE: RocketDesign = {
  * A two-stage Moon rocket (milestone 1 step 10): the prototype's first stage, shortened, under a
  * capsule on a short tank and a medium vacuum engine. Stage 1 drops the first stage and lights
  * the vacuum engine; the upper stage has enough left after orbit to land on the Moon and come back.
+ * Stage 2 (step 12) drops the tank and engine from the capsule and opens its parachutes.
  */
 export const MOON_ROCKET: RocketDesign = {
   name: 'Moon rocket',
   parts: [
     { part: 'capsule' },
+    // Stage 2: the capsule leaves its tank and engine behind and comes home under parachutes (step 12).
+    { part: 'decoupler_medium', parent: 0, at: 'below', stage: 2 },
+    { part: 'tank_medium_short', parent: 1, at: 'below' },
+    { part: 'engine_vacuum_medium', parent: 2, at: 'below', stage: 1 },
+    { part: 'decoupler_medium', parent: 3, at: 'below', stage: 1 },
+    { part: 'tank_medium_long', parent: 4, at: 'below' },
+    { part: 'tank_medium_short', parent: 5, at: 'below' },
+    { part: 'engine_launch_medium', parent: 6, at: 'below', stage: 0 },
+    { part: 'fins', parent: 6, at: 'left', along: -0.1 },
+    { part: 'fins', parent: 6, at: 'right', along: -0.1 },
+    { part: 'parachute', parent: 0, at: 'left', along: 0.3, stage: 2 },
+    { part: 'parachute', parent: 0, at: 'right', along: 0.3, stage: 2 },
+  ],
+};
+
+/**
+ * A Moon lander (milestone 1 step 12): a capsule on a short tank and a vacuum engine, standing on
+ * two landing legs whose feet reach below the engine bell. Starts in space (the debug helpers put
+ * it there); it can't lift off from Earth.
+ */
+export const LANDER: RocketDesign = {
+  name: 'Lander',
+  parts: [
+    { part: 'capsule' },
     { part: 'tank_medium_short', parent: 0, at: 'below' },
-    { part: 'engine_vacuum_medium', parent: 1, at: 'below', stage: 1 },
-    { part: 'decoupler_medium', parent: 2, at: 'below', stage: 1 },
-    { part: 'tank_medium_long', parent: 3, at: 'below' },
-    { part: 'tank_medium_short', parent: 4, at: 'below' },
-    { part: 'engine_launch_medium', parent: 5, at: 'below', stage: 0 },
-    { part: 'fins', parent: 5, at: 'left', along: -0.1 },
-    { part: 'fins', parent: 5, at: 'right', along: -0.1 },
+    { part: 'engine_vacuum_medium', parent: 1, at: 'below', stage: 0 },
+    { part: 'legs', parent: 1, at: 'left', along: -0.75 },
+    { part: 'legs', parent: 1, at: 'right', along: -0.75 },
   ],
 };
 
@@ -172,4 +193,4 @@ export const PROBE: RocketDesign = {
 };
 
 /** The designs the game can roll out until the editor exists (step 15). */
-export const BUILT_IN_DESIGNS: readonly RocketDesign[] = [PROTOTYPE, MOON_ROCKET, PROBE];
+export const BUILT_IN_DESIGNS: readonly RocketDesign[] = [PROTOTYPE, MOON_ROCKET, PROBE, LANDER];

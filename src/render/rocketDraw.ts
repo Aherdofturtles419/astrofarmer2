@@ -242,6 +242,55 @@ function drawFlame(ctx: Ctx, throttle: number, vacuum: number, time: number, exi
   ctx.fill();
 }
 
+/**
+ * Open (or opening) parachutes: a canopy streaming out behind the vessel, away from its motion
+ * through the air, on lines tied to the parachute part. Its size grows as it opens. Landed or
+ * barely moving, the canopies lie collapsed and aren't drawn. Torn ones are gone.
+ */
+function drawCanopies(ctx: Ctx, sh: Shade, rocket: RocketView): void {
+  if (rocket.landed) return;
+  // Air motion in the vessel's own frame (a to the right, b along the nose).
+  const sa = Math.sin(rocket.angle);
+  const ca = Math.cos(rocket.angle);
+  const ua = rocket.vx * sa - rocket.vy * ca;
+  const ub = rocket.vx * ca + rocket.vy * sa;
+  const speed = Math.hypot(ua, ub);
+  if (speed < 0.5) return;
+  // The canopies trail behind: opposite the motion.
+  const da = -ua / speed;
+  const db = -ub / speed;
+  for (const p of rocket.parts.parts) {
+    if (p.chute <= 0) continue;
+    const r = Math.max(0.3, Math.sqrt((p.def.chuteArea * p.chute) / Math.PI));
+    const ta = p.side < 0 ? p.a0 : p.a1;
+    const tb = p.b1;
+    const dist = 1.5 + 2.2 * r;
+    const ca2 = ta + da * dist;
+    const cb2 = tb + db * dist;
+    // Across the canopy.
+    const ea = -db;
+    const eb = da;
+    const pts: number[] = [];
+    for (let i = 0; i <= 12; i++) {
+      const t = (i / 12) * Math.PI;
+      pts.push(ca2 + ea * r * Math.cos(t) + da * r * 0.55 * Math.sin(t), cb2 + eb * r * Math.cos(t) + db * r * 0.55 * Math.sin(t));
+    }
+    const lw = Math.max(0.04, r * 0.015);
+    line(ctx, [ta, tb, ca2 + ea * r, cb2 + eb * r], 'rgba(230,230,225,0.8)', lw);
+    line(ctx, [ta, tb, ca2 - ea * r, cb2 - eb * r], 'rgba(230,230,225,0.8)', lw);
+    line(ctx, [ta, tb, ca2, cb2], 'rgba(230,230,225,0.6)', lw);
+    poly(ctx, pts, sh(ORANGE));
+    // A white band round the middle of the canopy.
+    const band: number[] = [];
+    for (let i = 4; i <= 8; i++) {
+      const t = (i / 12) * Math.PI;
+      band.push(ca2 + ea * r * Math.cos(t) + da * r * 0.55 * Math.sin(t), cb2 + eb * r * Math.cos(t) + db * r * 0.55 * Math.sin(t));
+    }
+    band.push(ca2 - ea * r * 0.5 * 0.9, cb2 - eb * r * 0.5 * 0.9, ca2 + ea * r * 0.5 * 0.9, cb2 + eb * r * 0.5 * 0.9);
+    poly(ctx, band, sh(WHITE));
+  }
+}
+
 /** The vessel, lit from the Sun's real direction (the flames make their own light). */
 export function drawRocket(ctx: Ctx, cam: Camera, rocket: RocketView, time: number, light: RocketLight): void {
   const [x, y] = rocket.pointAt(0, 0);
@@ -256,5 +305,7 @@ export function drawRocket(ctx: Ctx, cam: Camera, rocket: RocketView, time: numb
       ctx.restore();
     }
   }
-  drawParts(ctx, shader(light), parts);
+  const sh = shader(light);
+  drawCanopies(ctx, sh, rocket);
+  drawParts(ctx, sh, parts);
 }

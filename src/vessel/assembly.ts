@@ -21,6 +21,8 @@ export interface LivePart extends PlacedPart {
   charge: number;
   /** Engines: thrust in the last burn step (N). */
   output: number;
+  /** Parachutes: 0 packed, opening up to 1 (fully open), −1 torn. */
+  chute: number;
 }
 
 /** A point on the vessel's outline that can touch the ground. */
@@ -69,7 +71,15 @@ export class Assembly {
   /** A new vessel's parts from a design: tanks full, the first stage's engines lit. */
   static fromDesign(design: RocketDesign): Assembly {
     return new Assembly(
-      layout(design).map((p) => ({ ...p, fuel: p.def.fuel, lit: p.def.kind === 'engine' && p.stage === 0, group: 0, charge: p.def.batteryEc, output: 0 })),
+      layout(design).map((p) => ({
+        ...p,
+        fuel: p.def.fuel,
+        lit: p.def.kind === 'engine' && p.stage === 0,
+        group: 0,
+        charge: p.def.batteryEc,
+        output: 0,
+        chute: 0,
+      })),
     );
   }
 
@@ -393,6 +403,57 @@ export class Assembly {
   /** Solar panels: each one's full-sunlight output (EC/s) and which way it faces (−1 left, +1 right, in vessel coordinates). */
   get panels(): { rate: number; side: number }[] {
     return this.parts.filter((p) => p.def.solarEc > 0).map((p) => ({ rate: p.def.solarEc, side: p.side === 0 ? 1 : p.side }));
+  }
+
+  // ---- Parachutes ----
+
+  /** Parachutes still packed. */
+  get packedChutes(): LivePart[] {
+    return this.parts.filter((p) => p.def.kind === 'parachute' && p.chute === 0);
+  }
+
+  /** Parachutes open or opening. */
+  get openChutes(): LivePart[] {
+    return this.parts.filter((p) => p.def.kind === 'parachute' && p.chute > 0);
+  }
+
+  /** Area of the open canopies (m²), counting each one by how far it has opened. */
+  get chuteArea(): number {
+    let a = 0;
+    for (const p of this.parts) if (p.chute > 0) a += p.def.chuteArea * p.chute;
+    return a;
+  }
+
+  /**
+   * The parts still joined together, as groups of positions in `parts`: parts hang off each
+   * other through their parents, so losing one in the middle leaves two groups.
+   */
+  pieces(): number[][] {
+    const byIndex = new Map(this.parts.map((p, i) => [p.index, i]));
+    const links: number[][] = this.parts.map(() => []);
+    this.parts.forEach((p, i) => {
+      const j = byIndex.get(p.parent);
+      if (j === undefined) return;
+      links[i].push(j);
+      links[j].push(i);
+    });
+    const seen = new Array<boolean>(this.parts.length).fill(false);
+    const out: number[][] = [];
+    for (let i = 0; i < this.parts.length; i++) {
+      if (seen[i]) continue;
+      const group = [i];
+      seen[i] = true;
+      for (let n = 0; n < group.length; n++) {
+        for (const m of links[group[n]]) {
+          if (!seen[m]) {
+            seen[m] = true;
+            group.push(m);
+          }
+        }
+      }
+      out.push(group);
+    }
+    return out;
   }
 
   // ---- Turning (all torques in N·m, anticlockwise positive) ----

@@ -161,6 +161,11 @@ export class Planet implements Terrain {
     return slopeNormal((x) => this.height(x), PLANET_RADIUS, s);
   }
 
+  /** Height of the water surface at s (a lake's level), or null on dry land. */
+  waterLevel(s: number): number | null {
+    return this.lakeAt(s)?.level ?? null;
+  }
+
   /** The lake covering arc position s, if any. */
   lakeAt(s: number): Lake | undefined {
     for (const lake of this.lakes) {

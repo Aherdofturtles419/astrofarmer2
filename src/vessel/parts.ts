@@ -57,8 +57,9 @@ export interface PartDef {
   readonly controlEc: number;
   readonly seats: number;
   readonly sas: boolean;
-  /** Parachutes: opening faster than this tears them (m/s). */
+  /** Parachutes: opening faster than this tears them (m/s), and the area of the open canopy (m²). */
   readonly tearSpeed: number;
+  readonly chuteArea: number;
   /** Nose cones (and capsules) are pointed: less air drag when on top. */
   readonly lowDrag: boolean;
   /** Fins steer in air. */
@@ -127,6 +128,7 @@ function toDef(row: Readonly<Record<string, string>>): PartDef {
     seats: num('seats'),
     sas: stats.sas === 'yes',
     tearSpeed: num('tear_speed_ms'),
+    chuteArea: num('chute_area_m2'),
     lowDrag: stats.drag === 'low' || kind === 'capsule',
     lift: stats.lift === 'yes',
     finArea: num('fin_area_m2'),

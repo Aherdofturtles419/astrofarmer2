@@ -8,10 +8,11 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Astronaut | A named crew member the player controls: walks on surfaces, gets into and out of vessels. There will be several, like KSP; in milestone 1 only one exists at a time, and a new one appears at the VAB when one dies. | `systems/astronaut.md` |
 | Background flight | How a flying vessel nobody is watching moves: worked out at once, step by step, with its controls as they were, until it is on rails, landed or destroyed. Until universe time reaches that moment the vessel is *finishing its flight*: not drawn, and it can't be switched to. | `foundations/time-and-simulation.md` |
 | Body | Any natural object with gravity that things can orbit or land on: a star, planet or moon. Has a sphere of influence. | `systems/star-systems.md` |
+| Crash speed | How fast a part can hit the ground and survive (`crash_speed_ms` in `data/parts.csv`). Hit faster, it breaks off; water gives, so parts survive hitting it at twice this. | `systems/orbits-and-flight.md` |
 | Creative mode | The game mode of milestone 1: every part unlocked and free, plus time warp, time skip and pause for testing. Stored in the save. | `systems/progression.md` |
 | Debris | A vessel with no crew and no probe core, such as a dropped stage. Creative mode can delete it. | `systems/orbits-and-flight.md` |
 | Decoupler | A part that, when its stage fires, splits the vessel in two at that point. | `systems/orbits-and-flight.md` |
-| Destroyed | Vessel state: crashed or deleted, and removed from the save. | `foundations/time-and-simulation.md` |
+| Destroyed | Vessel state: crashed or deleted, and removed from the save. A vessel crashes when the last of its parts breaks, or the last capsule or probe core of one that had one; until then only the parts hit too hard break off. | `foundations/time-and-simulation.md` |
 | EC | Electric charge: the unit electricity is counted in. | `systems/rocket-parts.md` |
 | Electricity | A vessel resource made by batteries, solar panels and engine alternators, and used by reaction wheels and probe cores. | `systems/orbits-and-flight.md` |
 | Eclipse | A body passing in front of the Sun, dimming the light by the fraction of the Sun's disc it covers. Solar: the Moon hides the Sun from part of Earth. Lunar: the Moon passes through Earth's shadow and turns dull red. | `systems/star-systems.md` |

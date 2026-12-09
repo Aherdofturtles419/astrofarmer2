@@ -110,6 +110,7 @@ export class Hud {
   };
   private lastPower = -1;
   private readonly sasButton = byId('b-sas');
+  private readonly chuteButton = byId('b-chute');
   private readonly time = {
     label: byId('time-label'),
     warp: byId('warp-label'),
@@ -172,6 +173,14 @@ export class Hud {
     this.set(el, v.works ? `SAS · ${v.mode}` : 'SAS · NO POWER');
     el.classList.toggle('on', v.works && v.mode !== 'OFF');
     el.classList.toggle('dead', !v.works);
+  }
+
+  /** The CHUTES button: shown while there are packed parachutes (`packed`) to open. */
+  setChutes(packed: number): void {
+    const el = this.chuteButton;
+    const hide = packed <= 0;
+    if (el.classList.contains('hidden') !== hide) el.classList.toggle('hidden', hide);
+    this.set(el, packed > 1 ? `CHUTES · ${packed}` : 'CHUTE');
   }
 
   /** The STAGE button: how many stages are left (hidden at 0), and how far the hold has got (0..1). */

@@ -139,6 +139,17 @@ export const KEY_THROTTLE_RATE = 0.8;
 // ---- Ground contact ----
 export const GROUND_FRICTION = 0.9;
 export const GROUND_BOUNCE = 0.05;
+/**
+ * Water (milestone 1 step 12): a lake's surface holds a vessel up like ground (floating counts as
+ * landed), but gives: parts survive hitting it this many times faster than their crash speed.
+ */
+export const WATER_CRASH_FACTOR = 2;
+/** Water drags much less than ground on a vessel sliding across it. */
+export const WATER_FRICTION = 0.3;
+/** A parachute takes this long to open fully (s); it tears if opened faster than its tear speed. */
+export const CHUTE_OPEN_TIME = 2;
+/** Open parachutes swing the vessel to hang below them, turning it at most this fast (rad/s²). */
+export const CHUTE_MAX_SPIN_ACCEL = 3;
 /** Seconds after an explosion before the rocket is back on the pad. */
 export const RESET_DELAY = 3;
 

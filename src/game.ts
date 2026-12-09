@@ -44,6 +44,13 @@ const MAX_STEPS = 64;
 type StatusKind = '' | 'good' | 'warn' | 'bad';
 
 /** The whole prototype: world, rocket, camera, controls and the per-frame loop. */
+/** "LANDING LEGS", "ENGINE AND FUEL TANK": what broke, for the message. */
+function brokeName(names: string[]): string {
+  const unique = [...new Set(names)];
+  const say = unique.map((n) => (names.filter((m) => m === n).length > 1 ? `${n}s` : n).toUpperCase());
+  return say.length > 2 ? `${say.length} PARTS` : say.join(' AND ');
+}
+
 export class Game {
   /** The Sun, Earth and the Moon on their rails. */
   readonly home: HomeSystem;
@@ -126,6 +133,7 @@ export class Game {
       stage: () => this.stage(),
       toggleVessels: () => this.vessels.setOpen(!this.vessels.open),
       cycleSas: () => this.cycleSas(),
+      openChutes: () => this.openChutes(),
     });
     this.vessels = new VesselList({
       switchTo: (id) => this.switchTo(id),
@@ -496,6 +504,13 @@ export class Game {
     r.setSas(SAS_MODES[(SAS_MODES.indexOf(r.sas) + 1) % SAS_MODES.length]);
   }
 
+  /** Open the active vessel's packed parachutes (anyone aboard, or a powered probe core, can). */
+  private openChutes(): void {
+    const r = this.rocket;
+    if (!r.commandable || r.crashed) return;
+    r.openChutes();
+  }
+
   /** Fire the active vessel's next stage; what drops away becomes vessels of its own. */
   stage(): void {
     const r = this.rocket;
@@ -619,6 +634,16 @@ export class Game {
         this.hud.showMessage(`${e.to.name.toUpperCase()}\n${into}`, 'good', 3);
       } else if (e.type === 'powerOut') {
         this.hud.showMessage(r.parts.crewed ? 'OUT OF POWER\nno SAS or reaction wheels' : 'OUT OF POWER\nno control until the panels charge it', 'bad', 3);
+      } else if (e.type === 'broke') {
+        for (const [x, y] of e.points) {
+          const [sx, sy] = toSurface(x, y, this.turn);
+          this.particles.burst(sx, sy, this.view.vx, this.view.vy);
+        }
+        this.hud.showMessage(`${brokeName(e.parts)} BROKE\nhit at ${e.speed.toFixed(0)} m/s`, 'bad', 2.5);
+      } else if (e.type === 'chuteOpen') {
+        this.hud.showMessage(e.count > 1 ? 'PARACHUTES OPEN' : 'PARACHUTE OPEN', 'good', 1.6);
+      } else if (e.type === 'chuteTorn') {
+        this.hud.showMessage(`PARACHUTE TORN\nopened at ${e.speed.toFixed(0)} m/s`, 'bad', 2.5);
       } else {
         this.particles.explode(this.view);
         this.controls.throttle = 0;
@@ -694,6 +719,7 @@ export class Game {
     const store = parts.chargeCapacity;
     this.hud.setPower({ share: store > 0 ? parts.charge / store : null, left: r.powerLeft, infinite: r.infiniteFuel });
     this.hud.setSas({ mode: r.sas.toUpperCase(), shown: parts.hasSas && !r.crashed, works: r.sasWorks });
+    this.hud.setChutes(r.commandable && !r.crashed ? parts.packedChutes.length : 0);
     const clock = this.clock;
     this.hud.setTime({
       clock: formatUniverseTime(clock.time),
@@ -875,6 +901,40 @@ export class Game {
       this.syncView();
       this.snapCamera();
     },
+    /**
+     * Roll out a built-in design and drop it upright, `height` m up and falling at `speed` m/s,
+     * over arc position s of a body: by default Earth's lake nearest the launch site, or the
+     * Moon's flat mare nearest the middle of its near side (step 12's try-its).
+     */
+    drop: (name: string, bodyId = 'earth', height = 300, speed = 20, s?: number): void => {
+      const design = BUILT_IN_DESIGNS.find((d) => d.name === name);
+      if (!design) throw new Error(`No design called ${name}`);
+      const body = this.home.system.get(bodyId);
+      this.reset(design);
+      this.fleet.clear();
+      this.vessels.setOpen(false);
+      const near = (lake: { s: number }): number => Math.abs(wrapDelta(lake.s, PAD_S, CIRCUMFERENCE));
+      const lake = [...this.planet.lakes].sort((p, q) => near(p) - near(q))[0];
+      const at = s ?? (body === this.home.earth ? lake.s : this.home.moonTerrain.flatMareSpot(0));
+      const r = this.rocket;
+      r.standAt(body, at, this.time);
+      const up = r.radius;
+      const ux = r.x / up;
+      const uy = r.y / up;
+      r.x += ux * height;
+      r.y += uy * height;
+      r.vx -= ux * speed;
+      r.vy -= uy * speed;
+      r.touching = false;
+      r.landed = false;
+      this.launched = true;
+      this.liftoffTime = this.time - 30;
+      this.controls.throttle = 0;
+      this.syncView();
+      this.snapCamera();
+    },
+    /** Open the active vessel's parachutes. */
+    chutes: (): void => this.openChutes(),
     /** Drop the rocket onto the grass from 120 m. */
     crash: (): void => {
       this.reset();

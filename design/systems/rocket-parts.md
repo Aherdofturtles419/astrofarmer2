@@ -61,6 +61,10 @@ Parts keep the real sizes in `parts.csv` (the developer chose this at the start 
 - **Engine alternators** make their `alternator_ec_per_s` at full thrust, in proportion to the thrust.
 - **Solar panels** give `solar_ec_per_s` × the share of the Sun's disc that can be seen × the cosine of the angle between the panel's face and the Sun. A panel faces out from the side it is on, so with one on each side, one faces the Sun at a time. The Sun's distance doesn't count yet (only one star system, at Earth's distance).
 
+### Breaking and parachute numbers (decided 2026-12-09, step 12)
+- **Parachutes:** `chute_area_m2` (40 each) is the open canopy's drag area. Two bring a crew capsule down at about 7 m/s at sea level, half its crash speed. `tear_speed_ms` (250) is the airspeed above which one tears while it opens.
+- **Crash speeds** are unchanged, but now each one is the speed at which that part alone breaks off; crumpling takes up that much of the blow (`orbits-and-flight.md`, step 12).
+
 ### Built in milestone 1 so far
 Step 9 (2026-12-09):
 

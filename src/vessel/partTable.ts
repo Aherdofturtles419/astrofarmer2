@@ -374,8 +374,8 @@ export const PART_ROWS: readonly Readonly<Record<string, string>>[] = [
     "attach": "side,top",
     "crash_speed_ms": "8",
     "cost": "",
-    "stats": "tear_speed_ms=250; reach_m=0.5",
-    "notes": "Opens when its stage fires or by button; tears if opened faster than tear_speed."
+    "stats": "tear_speed_ms=250; chute_area_m2=40; reach_m=0.5",
+    "notes": "Opens when its stage fires or by button; tears if opened faster than tear_speed. Open area slows the vessel like drag area."
   },
   {
     "id": "reaction_wheel",

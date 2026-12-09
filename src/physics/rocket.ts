@@ -4,6 +4,8 @@ import {
   GROUND_BOUNCE,
   GROUND_FRICTION,
   AIRLESS_SURFACE_SPEEDS,
+  CHUTE_MAX_SPIN_ACCEL,
+  CHUTE_OPEN_TIME,
   CONTROL_TAU,
   INFINITE_FUEL_AND_POWER,
   MAX_TURN_RATE,
@@ -13,12 +15,14 @@ import {
   SAS_GAIN,
   SEA_LEVEL_DENSITY,
   SUN_CHECK_INTERVAL,
+  WATER_CRASH_FACTOR,
+  WATER_FRICTION,
 } from '../config';
 import { clamp, wrapAngle } from '../math/util';
 import { fromSurface, groundVelocity, toSurface } from '../world/arc';
 import { SkyProbe } from '../world/sunlight';
 import type { Body, StarSystem } from '../world/system';
-import { Assembly } from '../vessel/assembly';
+import { Assembly, type Contact } from '../vessel/assembly';
 import { PROTOTYPE, type RocketDesign } from '../vessel/design';
 import { orbitFromState, propagate, type StateVec } from './orbit';
 import { changeFrame, nextSoiChange, soiChangeNow } from './soi';
@@ -31,6 +35,15 @@ export type RocketEvent =
   | { type: 'flameout' }
   /** The batteries have run flat. */
   | { type: 'powerOut' }
+  /**
+   * Parts hit harder than their crash speed broke off and are gone (names, how hard, and where
+   * they were in the space frame). Pieces no longer joined to the rest are in `spawned`.
+   */
+  | { type: 'broke'; parts: string[]; speed: number; points: [number, number][] }
+  /** Parachutes started to open. */
+  | { type: 'chuteOpen'; count: number }
+  /** A parachute opened faster than its tear speed and tore. */
+  | { type: 'chuteTorn'; speed: number }
   /** Crossed into another body's sphere of influence; the position is now relative to `to`. */
   | { type: 'soi'; from: Body; to: Body };
 
@@ -54,6 +67,9 @@ export function rocketPoint(
   const bb = b - comB;
   return [x + aa * sa + bb * ca, y - aa * ca + bb * sa];
 }
+
+/** Scratch space for Rocket.probe (one contact point at a time; reused so the physics step makes no garbage). */
+const hit = { ox: 0, oy: 0, px: 0, py: 0, pr: 1, pen: 0, nx: 0, ny: 1, gx: 0, gy: 0, vn: 0, water: false };
 
 /** What SAS steers to: nothing, the direction it was left pointing, along the motion, or against it. */
 export type SasMode = 'off' | 'hold' | 'prograde' | 'retrograde';
@@ -144,13 +160,14 @@ export class Rocket implements StateVec {
   onRails = false;
   /** Things that happened since the game last read them. */
   readonly events: RocketEvent[] = [];
+  /** New vessels made when parts broke off and left pieces no longer joined to this one (the fleet takes them). */
+  readonly spawned: Rocket[] = [];
 
   private railStart: StateVec = { x: 0, y: 0, vx: 0, vy: 0 };
   private railTime = 0;
   private railChi: number | undefined;
   private readonly railOut: StateVec = { x: 0, y: 0, vx: 0, vy: 0 };
   private airTime = 0;
-  private tippedTime = 0;
   private contactImpact = 0;
   /** The angle SAS "hold" keeps (null until it next takes over). */
   private sasTarget: number | null = null;
@@ -225,6 +242,9 @@ export class Rocket implements StateVec {
     if (this.crashed || n > this.parts.lastStage) return [];
     this.nextStage++;
     for (const p of this.parts.parts) if (p.stage === n && p.def.kind === 'engine') p.lit = true;
+    // Parachutes in this stage open.
+    const chutes = this.parts.parts.filter((p) => p.stage === n && p.def.kind === 'parachute' && p.chute === 0);
+    if (chutes.length) this.openChutes(chutes);
     const pieces: Rocket[] = [];
     for (;;) {
       const parts = this.parts.parts;
@@ -243,8 +263,75 @@ export class Rocket implements StateVec {
     return pieces;
   }
 
-  /** Split off the parts at these positions as a new vessel. The one that can be flown keeps this name. */
-  private separate(take: number[]): Rocket {
+  /**
+   * Open parachutes (all the packed ones if none are given). Each takes CHUTE_OPEN_TIME to open;
+   * outside the air it waits, packed in its canopy, until there is air to open in. Returns how
+   * many started opening.
+   */
+  openChutes(which = this.parts.packedChutes): number {
+    let n = 0;
+    for (const p of which) {
+      if (p.chute !== 0) continue;
+      p.chute = 1e-3;
+      n++;
+    }
+    if (n) this.events.push({ type: 'chuteOpen', count: n });
+    return n;
+  }
+
+  /** Speed through the air (m/s): the air turns with the ground. */
+  get airspeed(): number {
+    const [wx, wy] = groundVelocity(this.x, this.y, this.body.turnRate);
+    return Math.hypot(this.vx - wx, this.vy - wy);
+  }
+
+  /** Open the opening parachutes a little more, tearing any opening faster than its tear speed. */
+  private updateChutes(dt: number, rho: number): void {
+    if (rho <= 0) return;
+    let speed = -1;
+    for (const p of this.parts.parts) {
+      if (p.chute <= 0 || p.chute >= 1) continue;
+      if (speed < 0) speed = this.airspeed;
+      if (speed > p.def.tearSpeed) {
+        p.chute = -1;
+        this.events.push({ type: 'chuteTorn', speed });
+      } else {
+        p.chute = Math.min(1, p.chute + dt / CHUTE_OPEN_TIME);
+      }
+    }
+  }
+
+  /**
+   * Torque from open parachutes: each canopy pulls back against the air at the point it is tied
+   * to, so the vessel swings until it hangs below them. Measured with the air speed at that point,
+   * which includes the vessel's own turning, so the swing dies down.
+   */
+  private chuteTorque(rho: number): number {
+    const air = this.body.air;
+    if (!air || rho <= 0) return 0;
+    const p = this.parts;
+    const [wx, wy] = groundVelocity(this.x, this.y, this.body.turnRate);
+    const sa = Math.sin(this.angle);
+    const ca = Math.cos(this.angle);
+    let torque = 0;
+    for (const c of p.parts) {
+      if (c.chute <= 0) continue;
+      const a = (c.a0 + c.a1) / 2 - p.comA;
+      const b = c.b1 - p.comB;
+      const ox = a * sa + b * ca;
+      const oy = -a * ca + b * sa;
+      const ux = this.vx - wx - this.spin * oy;
+      const uy = this.vy - wy + this.spin * ox;
+      const k = ((air.seaLevelDrag * c.def.chuteArea * c.chute) / DRAG_REF_AREA_PER_KG) * rho * Math.hypot(ux, uy);
+      torque += ox * (-k * uy) - oy * (-k * ux);
+    }
+    // Keep the swing from outrunning the fixed time step (a stiff spring at high speed).
+    const I = p.inertia * p.mass;
+    return clamp(torque, -CHUTE_MAX_SPIN_ACCEL * I, CHUTE_MAX_SPIN_ACCEL * I);
+  }
+
+  /** Split off the parts at these positions as a new vessel, pushed apart at `push` (m/s). The one that can be flown keeps this name. */
+  private separate(take: number[], push = DECOUPLE_SPEED): Rocket {
     const before = { x: this.x, y: this.y, a: this.parts.comA, b: this.parts.comB };
     const gone = this.parts.split(take);
     // This vessel keeps its parts where they are; its centre of mass moves among them.
@@ -272,8 +359,8 @@ export class Rocket implements StateVec {
     ny /= len;
     const m1 = this.parts.mass;
     const m2 = gone.mass;
-    const k1 = (DECOUPLE_SPEED * m2) / (m1 + m2);
-    const k2 = (DECOUPLE_SPEED * m1) / (m1 + m2);
+    const k1 = (push * m2) / (m1 + m2);
+    const k2 = (push * m1) / (m1 + m2);
     this.vx = vx - nx * k1;
     this.vy = vy - ny * k1;
     piece.vx += nx * k2;
@@ -352,7 +439,6 @@ export class Rocket implements StateVec {
     this.crashed = false;
     this.onRails = false;
     this.airTime = 0;
-    this.tippedTime = 0;
     this.contactImpact = 0;
     this.events.length = 0;
   }
@@ -404,6 +490,7 @@ export class Rocket implements StateVec {
     const coasting = !this.thrusting && !this.touching && r > this.railsFloor;
     // The engines first: steering with their bells and the electricity they make depend on their thrust.
     this.burn(rho, dt);
+    this.updateChutes(dt, rho);
     this.updateSpin(dt, rho);
     this.updatePower(dt, time, true);
     if (coasting) {
@@ -548,7 +635,7 @@ export class Rocket implements StateVec {
     }
     const p = this.parts;
     const I = p.inertia * p.mass;
-    const external = p.thrustTorque;
+    const external = p.thrustTorque + this.chuteTorque(rho);
     let free = 0;
     let wheels = 0;
     if (this.commandable) {
@@ -693,7 +780,8 @@ export class Rocket implements StateVec {
       const ux = this.vx - wx;
       const uy = this.vy - wy;
       // Lighter vessels with more area are slowed more (prototype design full = the body's terminal speed).
-      const shape = parts.dragArea / parts.mass / DRAG_REF_AREA_PER_KG;
+      // Open parachutes add their canopies' area.
+      const shape = (parts.dragArea + parts.chuteArea) / parts.mass / DRAG_REF_AREA_PER_KG;
       const k = air.seaLevelDrag * shape * rho * Math.hypot(ux, uy);
       ax -= k * ux;
       ay -= k * uy;
@@ -734,83 +822,138 @@ export class Rocket implements StateVec {
   }
 
   /**
-   * Push the rocket out of the ground, apply bounce and friction, and decide landed / crashed.
-   * The ground has turned clockwise by `turn` and moves at the body's turn rate, so contact
-   * speeds are measured against the moving ground.
+   * Where a contact point is, and how fast it moves into the surface under it: the ground, or a
+   * lake's water where there is one. Fills `hit` and returns true if the point is in the surface.
+   * The ground has turned clockwise by `turn` and moves at the body's turn rate, so speeds are
+   * measured against the moving ground.
    */
-  private collide(dt: number, turn: number): void {
+  private probe(c: Contact, turn: number): boolean {
     const R = this.body.radius;
     const ground = this.body.terrain;
-    const w = this.body.turnRate;
+    const parts = this.parts;
     const sa = Math.sin(this.angle);
     const ca = Math.cos(this.angle);
+    const a = c.a - parts.comA;
+    const b = c.b - parts.comB;
+    const ox = a * sa + b * ca;
+    const oy = -a * ca + b * sa;
+    const px = this.x + ox;
+    const py = this.y + oy;
+    const pr = Math.hypot(px, py);
+    if (pr > R + ground.maxHeight + 1) return false;
+    const [qx, qy] = toSurface(px, py, turn);
+    const s = Math.atan2(qx, qy) * R;
+    const land = ground.groundHeight(s);
+    const level = ground.waterLevel?.(s) ?? null;
+    const water = level !== null && level > land;
+    const pen = R + (water ? (level as number) : land) - pr;
+    if (pen <= 0) return false;
+    let nx: number;
+    let ny: number;
+    if (water) {
+      // Still water is level: its surface faces straight up.
+      nx = px / pr;
+      ny = py / pr;
+    } else {
+      const [snx, sny] = ground.normal(s);
+      [nx, ny] = fromSurface(snx, sny, turn);
+    }
+    // Velocity of the point relative to the ground under it (which moves at w × r).
+    const w = this.body.turnRate;
+    const gx = w * py;
+    const gy = -w * px;
+    hit.ox = ox;
+    hit.oy = oy;
+    hit.px = px;
+    hit.py = py;
+    hit.pr = pr;
+    hit.pen = pen;
+    hit.nx = nx;
+    hit.ny = ny;
+    hit.gx = gx;
+    hit.gy = gy;
+    hit.vn = (this.vx - this.spin * oy - gx) * nx + (this.vy + this.spin * ox - gy) * ny;
+    hit.water = water;
+    return true;
+  }
+
+  /**
+   * Touching the ground or water (orbits-and-flight.md, "Breaking"). First, any part hitting the
+   * surface faster than its crash speed (twice that on water) breaks off, the hardest-hit first,
+   * one at a time: crumpling takes up its crash speed's worth of the blow, so what is left lands
+   * softer, and a leg can snap while the rest survives. Then the points still in the surface are
+   * pushed out, with a little bounce and friction, and the vessel counts as landed once it stands
+   * still on both sides of its centre of mass. Floating on a lake counts as landed.
+   */
+  private collide(dt: number, turn: number): void {
+    const w = this.body.turnRate;
+    const parts = this.parts;
+
+    // Breaking: deterministic, no randomness (the pieces are world content).
+    for (let pass = 0; pass < 32; pass++) {
+      let worst = 1;
+      let pick = -1;
+      let limit = 0;
+      parts.contacts.forEach((c, k) => {
+        if (!this.probe(c, turn) || hit.vn >= 0) return;
+        const crash = parts.parts[c.part].def.crashSpeed * (hit.water ? WATER_CRASH_FACTOR : 1);
+        if (-hit.vn / crash > worst) {
+          worst = -hit.vn / crash;
+          pick = k;
+          limit = crash;
+        }
+      });
+      if (pick < 0) break;
+      const c = parts.contacts[pick];
+      this.probe(c, turn);
+      const speed = -hit.vn;
+      // The part crumples and breaks off, slowing the whole vessel's approach by its crash speed
+      // (through the centre of mass: a leg snapping on its own doesn't flip the lander).
+      this.vx += limit * hit.nx;
+      this.vy += limit * hit.ny;
+      if (!this.breakParts([c.part], speed)) return;
+    }
+
     let touching = false;
     let left = false;
     let right = false;
-    const parts = this.parts;
-    const I = parts.inertia;
-    const ca0 = parts.comA;
-    const cb0 = parts.comB;
-    // How far past its crash speed the hardest-hit part was hit (> 1 breaks it).
-    let worst = 0;
-    let worstSpeed = 0;
     let impact = 0;
     let deepest = 0;
     let pushX = 0;
     let pushY = 0;
-
+    const I = parts.inertia;
     for (let iter = 0; iter < 4; iter++) {
       for (const c of parts.contacts) {
-        const a = c.a - ca0;
-        const b = c.b - cb0;
-        const ox = a * sa + b * ca;
-        const oy = -a * ca + b * sa;
-        const px = this.x + ox;
-        const py = this.y + oy;
-        const pr = Math.hypot(px, py);
-        if (pr > R + ground.maxHeight + 1) continue;
-        const [qx, qy] = toSurface(px, py, turn);
-        const s = Math.atan2(qx, qy) * R;
-        const pen = R + ground.groundHeight(s) - pr;
-        if (pen <= 0) continue;
+        if (!this.probe(c, turn)) continue;
+        const { ox, oy, nx, ny, gx, gy } = hit;
         if (iter === 0) {
           touching = true;
-          // Standing needs points down on both sides of the centre of mass.
-          if (a < -0.2) left = true;
-          else if (a > 0.2) right = true;
-          if (pen > deepest) {
-            deepest = pen;
-            pushX = px / pr;
-            pushY = py / pr;
+          // Standing needs points down on both sides of the centre of mass, measured along the surface.
+          const along = -ox * ny + oy * nx;
+          if (along < -0.2) left = true;
+          else if (along > 0.2) right = true;
+          if (hit.pen > deepest) {
+            deepest = hit.pen;
+            pushX = hit.px / hit.pr;
+            pushY = hit.py / hit.pr;
           }
         }
-        const [snx, sny] = ground.normal(s);
-        const [nx, ny] = fromSurface(snx, sny, turn);
-        // Velocity of the contact point relative to the ground under it (which moves at w × r).
-        const gx = w * py;
-        const gy = -w * px;
-        const vn = (this.vx - this.spin * oy - gx) * nx + (this.vy + this.spin * ox - gy) * ny;
+        const vn = hit.vn;
         if (vn >= 0) continue;
-        if (iter === 0) {
-          impact = Math.max(impact, -vn);
-          const over = -vn / parts.parts[c.part].def.crashSpeed;
-          if (over > worst) {
-            worst = over;
-            worstSpeed = -vn;
-          }
-        }
-        // Normal impulse: stop the point moving into the ground (with a tiny bounce).
+        if (iter === 0) impact = Math.max(impact, -vn);
+        // Normal impulse: stop the point moving into the surface (with a tiny bounce).
         const rn = ox * ny - oy * nx;
         const jn = (-(1 + GROUND_BOUNCE) * vn) / (1 + (rn * rn) / I);
         this.vx += jn * nx;
         this.vy += jn * ny;
         this.spin += (jn * rn) / I;
-        // Friction impulse along the ground, limited by how hard the point is pressed down.
+        // Friction impulse along the surface, limited by how hard the point is pressed down.
+        const mu = hit.water ? WATER_FRICTION : GROUND_FRICTION;
         const tx = -ny;
         const ty = nx;
         const vt = (this.vx - this.spin * oy - gx) * tx + (this.vy + this.spin * ox - gy) * ty;
         const rt = ox * ty - oy * tx;
-        const jt = clamp(-vt / (1 + (rt * rt) / I), -GROUND_FRICTION * jn, GROUND_FRICTION * jn);
+        const jt = clamp(-vt / (1 + (rt * rt) / I), -mu * jn, mu * jn);
         this.vx += jt * tx;
         this.vy += jt * ty;
         this.spin += (jt * rt) / I;
@@ -821,25 +964,9 @@ export class Rocket implements StateVec {
       this.y += pushY * deepest;
     }
 
-    if (worst > 1) {
-      this.crash(worstSpeed);
-      return;
-    }
-
-    // Lying on its side for a moment counts as a crash too.
-    const tilt = Math.abs(wrapAngle(this.angle - this.localUp));
-    if (touching && tilt > 1.3) {
-      this.tippedTime += dt;
-      if (this.tippedTime > 0.6) {
-        this.crash(Math.hypot(this.vx, this.vy));
-        return;
-      }
-    } else {
-      this.tippedTime = 0;
-    }
-
     this.airTime = touching ? 0 : this.airTime + dt;
-    this.contactImpact = touching ? Math.max(this.contactImpact, impact) : 0;
+    // The hardest hit since it came down, kept through short bounces, for the touchdown message.
+    this.contactImpact = touching ? Math.max(this.contactImpact, impact) : this.airTime > 1 ? 0 : this.contactImpact;
 
     // Settled = standing on both sides, still compared with the ground, without enough thrust to rise.
     const [gx, gy] = groundVelocity(this.x, this.y, w);
@@ -863,6 +990,62 @@ export class Rocket implements StateVec {
       this.events.push({ type: 'liftoff' });
     }
     this.touching = touching;
+  }
+
+  /**
+   * Break off the parts at these positions, hit at `speed`. If that would take the last part, or
+   * the last capsule or probe core of a vessel that had one, the whole vessel is destroyed
+   * instead (returns false). Otherwise the parts are gone, and any pieces no longer joined to the
+   * part that flies it (or else to the heaviest piece) drift off as new vessels in `spawned`.
+   */
+  private breakParts(which: number[], speed: number): boolean {
+    const p = this.parts;
+    const gone = new Set(which);
+    const kept = p.parts.filter((_, k) => !gone.has(k));
+    const flies = (q: { def: { kind: string } }): boolean => q.def.kind === 'capsule' || q.def.kind === 'probe';
+    if (!kept.length || (p.controllable && !kept.some(flies))) {
+      this.crash(speed);
+      return false;
+    }
+    const names = which.map((k) => p.parts[k].def.name);
+    const points = which.map((k) => {
+      const q = p.parts[k];
+      return this.pointAt((q.a0 + q.a1) / 2, (q.b0 + q.b1) / 2);
+    });
+    const a0 = p.comA;
+    const b0 = p.comB;
+    p.split(which);
+    const da = p.comA - a0;
+    const db = p.comB - b0;
+    const sa = Math.sin(this.angle);
+    const ca = Math.cos(this.angle);
+    this.x += da * sa + db * ca;
+    this.y += -da * ca + db * sa;
+    // Keep the piece with the crew, else a probe core, else the heaviest; the rest drift off.
+    const score = (group: number[]): number => {
+      let s = 0;
+      for (const k of group) {
+        const q = p.parts[k];
+        s += q.def.massEmpty + q.fuel;
+        if (q.def.kind === 'capsule') s += 2e9;
+        else if (q.def.kind === 'probe') s += 1e9;
+      }
+      return s;
+    };
+    for (;;) {
+      const groups = p.pieces();
+      if (groups.length < 2) break;
+      let best = 0;
+      groups.forEach((g, i) => {
+        if (score(g) > score(groups[best])) best = i;
+      });
+      const other = groups[best === 0 ? 1 : 0];
+      const piece = this.separate(other, 0);
+      piece.events.length = 0;
+      this.spawned.push(piece);
+    }
+    this.events.push({ type: 'broke', parts: names, speed, points });
+    return true;
   }
 
   private crash(speed: number): void {

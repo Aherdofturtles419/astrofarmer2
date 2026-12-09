@@ -181,6 +181,41 @@ export class Particles {
     }
   }
 
+  /**
+   * A small burst where a part broke off (surface frame, moving at vx, vy): a puff of fire and
+   * smoke and a few flying bits. Looks only: Math.random is fine here.
+   */
+  burst(x: number, y: number, vx: number, vy: number): void {
+    this.shake = Math.max(this.shake, 4);
+    const rnd = (): [number, number] => {
+      const a = Math.random() * TAU;
+      return [Math.cos(a), Math.sin(a)];
+    };
+    for (let i = 0; i < 10; i++) {
+      const [dx, dy] = rnd();
+      const sp = 3 + 8 * Math.random();
+      this.add({ kind: i < 4 ? 'fire' : 'dark', x, y, vx: vx * 0.2 + dx * sp, vy: vy * 0.2 + dy * sp, life: 0.6 + 1.4 * Math.random(), size0: 1.5, size1: 5 + 4 * Math.random(), alpha: 0.7 });
+    }
+    for (let i = 0; i < 8; i++) {
+      const [dx, dy] = rnd();
+      const sp = 4 + 10 * Math.random();
+      this.add({
+        kind: 'debris',
+        x,
+        y,
+        vx: vx * 0.4 + dx * sp,
+        vy: vy * 0.4 + dy * sp,
+        life: 3 + 2 * Math.random(),
+        rot: Math.random() * TAU,
+        spin: (Math.random() - 0.5) * 12,
+        w: 0.4 + 0.8 * Math.random(),
+        h: 0.2 + 0.4 * Math.random(),
+        color: DEBRIS_COLORS[Math.floor(Math.random() * DEBRIS_COLORS.length)],
+        alpha: 1,
+      });
+    }
+  }
+
   /** Move the particles; `body` is the one the camera is on (they live in its surface frame). */
   update(dt: number, body: Body): void {
     const R = body.radius;

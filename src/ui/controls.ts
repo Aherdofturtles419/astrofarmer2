@@ -22,6 +22,8 @@ export interface ControlActions {
   toggleVessels(): void;
   /** Next SAS mode (off, hold, prograde, retrograde). */
   cycleSas(): void;
+  /** Open the parachutes. */
+  openChutes(): void;
   /** A quick tap on the game, at this point (CSS pixels from the top left of the game). */
   tap(x: number, y: number): void;
 }
@@ -74,6 +76,7 @@ export class Controls {
     byId('b-reset').addEventListener('click', () => actions.reset());
     byId('b-vessels').addEventListener('click', () => actions.toggleVessels());
     byId('b-sas').addEventListener('click', () => actions.cycleSas());
+    byId('b-chute').addEventListener('click', () => actions.openChutes());
     byId('b-pause').addEventListener('click', () => actions.togglePause());
     byId('b-faster').addEventListener('click', () => actions.warpFaster());
     byId('b-slower').addEventListener('click', () => actions.warpSlower());
@@ -266,6 +269,9 @@ export class Controls {
           break;
         case 'KeyT':
           this.actions.cycleSas();
+          break;
+        case 'KeyC':
+          this.actions.openChutes();
           break;
         case 'KeyM':
           this.actions.toggleMap();

@@ -15,6 +15,8 @@ export interface Terrain {
   groundHeight(s: number): number;
   /** Outward-facing unit normal of the ground at s, in the surface frame. */
   normal(s: number): [number, number];
+  /** Height of the water surface above the base radius at s, if there is water there (a lake). */
+  waterLevel?(s: number): number | null;
 }
 
 /**

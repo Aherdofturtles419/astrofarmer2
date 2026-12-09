@@ -97,12 +97,24 @@ describe('rocket on the ground', () => {
     expect(r.events.map((e) => e.type)).toContain('touchdown');
   });
 
-  it('tips over and explodes when it lands on its side', () => {
+  it('breaks up when it falls over onto its side, part by part, down to the capsule', () => {
     const r = new Rocket(earth);
     r.placeOnPad(earth);
     lift(r, 60);
     r.angle += 1.2;
     run(r, 20);
+    // Each part that breaks takes up its crash speed's worth of the blow (step 12).
+    const broke = r.events.flatMap((e) => (e.type === 'broke' ? e.parts : []));
+    expect(broke.length).toBeGreaterThan(2);
+    expect(r.parts.parts.map((p) => p.def.id)).toEqual(['capsule']);
+  });
+
+  it('explodes when it hits the ground far too fast', () => {
+    const r = new Rocket(earth);
+    r.placeOnPad(earth);
+    lift(r, 600);
+    r.angle += 1.2;
+    run(r, 40);
     expect(r.crashed).toBe(true);
   });
 });

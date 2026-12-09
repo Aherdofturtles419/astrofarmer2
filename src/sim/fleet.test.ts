@@ -28,10 +28,11 @@ function run(fleet: Fleet, t: number, seconds: number, each?: (t: number) => voi
 }
 
 describe('the Moon rocket design', () => {
-  it('has two stages, and enough Δv for orbit and a Moon landing', () => {
+  it('has two engine stages, enough Δv for orbit and a Moon landing, and a parachute stage', () => {
     const a = Assembly.fromDesign(MOON_ROCKET);
     const dv = a.stageDeltaV(0, 1);
-    expect(dv).toHaveLength(2);
+    expect(dv).toHaveLength(3);
+    expect(dv[2]).toBe(0);
     const total = dv[0] + dv[1];
     console.log(`Moon rocket: ${(a.mass / 1000).toFixed(1)} t, TWR ${(a.maxThrust / (a.mass * 7)).toFixed(2)}, Δv ${dv.map((d) => d.toFixed(0)).join(' + ')} = ${total.toFixed(0)} m/s`);
     expect(a.maxThrust / (a.mass * 7)).toBeGreaterThan(1.3);
