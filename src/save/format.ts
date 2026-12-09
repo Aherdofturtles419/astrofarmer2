@@ -16,6 +16,7 @@ import { Astronaut, astronautName, type Crew } from '../sim/astronaut';
 import { UniverseClock } from '../sim/clock';
 import { Fleet } from '../sim/fleet';
 import { Rocket, SAS_MODES, type SasMode, type VesselMemory } from '../physics/rocket';
+import type { StateVec } from '../physics/orbit';
 import { Assembly, type LivePart } from '../vessel/assembly';
 import { ASTRONAUT, VAB_S } from '../config';
 import { BUILT_IN_DESIGNS, DEFAULT_PAINT, PROTOTYPE, type AttachAt, type Paint, type RocketDesign } from '../vessel/design';
@@ -25,9 +26,9 @@ import type { StarSystem } from '../world/system';
 /**
  * The save format this version of the game writes. Bump it with an upgrade in UPGRADES.
  * 1: milestone 1 step 13. 2: step 15, each vessel's paint and the whole design RESET rolls out.
- * 3: step 16, the astronaut.
+ * 3: step 16, the astronaut. 4: step 17, each vessel's maneuver nodes.
  */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 /** One part of a vessel: where it sits (its placement) and what is left of it (its live state). */
 export interface SavedPart {
@@ -47,6 +48,15 @@ export interface SavedPart {
   charge: number;
   output: number;
   chute: number;
+}
+
+/** A maneuver node (version 4): src/physics/nodes.ts. */
+export interface SavedNode {
+  time: number;
+  prograde: number;
+  radial: number;
+  body: string;
+  target: StateVec;
 }
 
 /** One vessel: its parts, where it is and how it moves, and its controls. */
@@ -76,6 +86,8 @@ export interface SavedVessel {
   memory: VesselMemory;
   /** The colours of the design it was built from (version 2). */
   paint: Paint;
+  /** Its maneuver nodes, soonest first (version 4). */
+  nodes: SavedNode[];
   parts: SavedPart[];
 }
 
@@ -217,6 +229,7 @@ export function writeVessel(v: Rocket): SavedVessel {
     onRails: v.onRails,
     memory: v.memory,
     paint: { ...v.parts.paint },
+    nodes: v.nodes.map((n) => ({ time: n.time, prograde: n.prograde, radial: n.radial, body: n.body.id, target: { ...n.target } })),
     parts: v.parts.parts.map(writePart),
   };
 }
@@ -241,6 +254,7 @@ export function readVessel(s: SavedVessel, system: StarSystem): Rocket {
   v.crashSpeed = s.crashSpeed;
   v.onRails = s.onRails;
   v.memory = s.memory;
+  v.nodes = s.nodes.map((n) => ({ time: n.time, prograde: n.prograde, radial: n.radial, body: system.get(n.body), target: { ...n.target } }));
   v.restoreRails();
   return v;
 }
@@ -346,6 +360,8 @@ export const UPGRADES: Record<number, (old: Record<string, unknown>) => Record<s
     };
     return { ...old, astronaut };
   },
+  // 3 → 4 (step 17): maneuver nodes. Older vessels have none.
+  3: (old) => ({ ...old, vessels: (old.vessels as Record<string, unknown>[]).map((v) => ({ ...v, nodes: [] })) }),
 };
 
 /** Bring a save of any known version up to SAVE_VERSION. Throws on something that isn't a save, or one from a newer game. */

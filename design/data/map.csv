@@ -1,3 +1,6 @@
 id,value,unit,notes
 max_patches,3,count,"How many sphere-of-influence patches the predicted path shows ahead (KSP style)."
 ghost_near_orbit,2,x sphere of influence radius,"A moon's ghost appears when a patch of the predicted path passes within this distance of the moon's orbital path without entering its sphere (an encounter always shows one). GHOST_NEAR_ORBIT in src/config.ts. Starting value, to tune."
+node_done,0.5,m/s,"A maneuver node's burn counts as done when less than this is left to burn. NODE_DONE in src/config.ts."
+node_dv_rate,4,m/s per second,"How fast a node's Δv changes while its handle is pulled 40 px out; grows with the square of the pull, up to 9×. NODE_DV_RATE in src/config.ts. Starting value, to tune on the S23."
+node_handle,46,px,"How far a selected node's handles sit from it on screen. NODE_HANDLE_PX in src/render/overlay.ts."

@@ -24,6 +24,7 @@ import { SkyProbe } from '../world/sunlight';
 import type { Body, StarSystem } from '../world/system';
 import { Assembly, type Contact } from '../vessel/assembly';
 import { PROTOTYPE, type RocketDesign } from '../vessel/design';
+import type { ManeuverNode } from './nodes';
 import { orbitFromState, propagate, type StateVec } from './orbit';
 import { changeFrame, nextSoiChange, soiChangeNow } from './soi';
 
@@ -80,9 +81,12 @@ export function rocketPoint(
 /** Scratch space for Rocket.probe (one contact point at a time; reused so the physics step makes no garbage). */
 const hit = { ox: 0, oy: 0, px: 0, py: 0, pr: 1, pen: 0, nx: 0, ny: 1, gx: 0, gy: 0, vn: 0, water: false };
 
-/** What SAS steers to: nothing, the direction it was left pointing, along the motion, or against it. */
-export type SasMode = 'off' | 'hold' | 'prograde' | 'retrograde';
-export const SAS_MODES: readonly SasMode[] = ['off', 'hold', 'prograde', 'retrograde'];
+/**
+ * What SAS steers to: nothing, the direction it was left pointing, along the motion, against it,
+ * or the way the next maneuver node's burn points.
+ */
+export type SasMode = 'off' | 'hold' | 'prograde' | 'retrograde' | 'node';
+export const SAS_MODES: readonly SasMode[] = ['off', 'hold', 'prograde', 'retrograde', 'node'];
 
 /**
  * The spin rate (rad/s) SAS asks for when the nose is `err` radians from its target: as fast as
@@ -157,6 +161,13 @@ export class Rocket implements StateVec {
   turn = 0;
   /** What SAS steers to (it needs a capsule or probe core with power). */
   sas: SasMode = 'hold';
+  /** Planned burns, soonest first (src/physics/nodes.ts). Saved with the vessel. */
+  nodes: ManeuverNode[] = [];
+  /**
+   * Which way the next node's burn points (space frame, rad), set by the game while it can work it
+   * out; null otherwise. SAS "node" steers to it (and holds while it is null).
+   */
+  nodeAngle: number | null = null;
   /** Electricity flowing in (positive) or out in the last physics step (EC/s). */
   powerFlow = 0;
 
@@ -707,6 +718,10 @@ export class Rocket implements StateVec {
 
   /** The angle SAS steers to. `alpha` is the turning acceleration available (rad/s²). */
   private sasAngle(alpha: number): number {
+    if (this.sas === 'node' && this.nodeAngle !== null) {
+      this.sasTarget = null;
+      return this.nodeAngle;
+    }
     if (this.sas === 'prograde' || this.sas === 'retrograde') {
       // Along the motion as the readouts measure it: through the air low down, round the orbit higher up.
       const air = this.body.air;

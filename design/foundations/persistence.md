@@ -89,6 +89,10 @@ Step 16 (2026-12-09):
 
 - **Format version 3:** the astronaut (`SavedAstronaut`): name and serial, the vessel they are inside (its place in the list) or the body, arc position and height where they stand, whether the player is walking them, and the stripe colour. Speeds aren't saved: on loading, an astronaut on foot stands on the ground where they were. The upgrade from version 2 puts the first astronaut aboard the active vessel (someone was flying it). Tests: the astronaut comes back aboard the same vessel, or on foot on the Moon mid-jump (standing, walking, same place), and a version-2 save upgrades.
 
+Step 17 (2026-12-09):
+
+- **Format version 4:** each vessel saves its maneuver nodes (time, prograde and radial Δv, the body's id and the planned state just after the burn), so a plan comes back exactly as it was. The upgrade from version 3 gives every vessel an empty list. Tests: nodes come back on the same vessel, and a version-3 save upgrades.
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 - **Opening the game** goes straight into the slot played last (no screen in between). After time away, a message says how long ("AWAY 3 h 12 m") and how many vessels were destroyed meanwhile.

@@ -31,6 +31,7 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Interstellar space | Outside every star's system edge. Nothing pulls on a ship there, so a coasting ship moves in a straight line. | `foundations/time-and-simulation.md` |
 | Landed | Vessel state: resting on the ground or floating on water. Stored as angle + height on the surface, turning with the body. | `foundations/time-and-simulation.md` |
 | Launch site | The fixed, hand-made area on Earth with the launch pad and the VAB, where rockets are rolled out and launched. | `systems/vehicle-assembly.md` |
+| Leg | One stretch of a planned path: the predicted path up to the first maneuver node, then the path after each node, up to the next. Legs after a node are drawn dashed. | `systems/orbits-and-flight.md` |
 | Maneuver node | A planned burn placed on the predicted path, with prograde and radial handles, showing the Δv, burn time and countdown. | `systems/orbits-and-flight.md` |
 | Mirror symmetry | The editor's setting that places side parts (and what hangs off them) in pairs, one on each side; the two are each other's *mirror twin* and move, change and stage together. | `systems/vehicle-assembly.md` |
 | Mare (plural maria) | A large flat dark plain on a moon: old lava that flooded a basin, with only small craters on it. The natural place to land. On the Moon, altitudes are measured from the maria. | `systems/planets-and-terrain.md` |

@@ -65,11 +65,13 @@
 - Rotate ◀ ▶ at the bottom left (from the prototype).
 - **STAGE:** hold for half a second to fire, so a thumb brush can't stage by accident (`stage_hold_time` in `../data/simulation.csv`). Shows the next stage's icon. *Built (step 10): a wide button above the rotate buttons that fills orange while held and says how many stages are left ("STAGE · 1 LEFT"); hidden when none are left or the vessel can't be flown. The icon comes with the editor's staging panel (step 15).*
 - **Parachutes:** *Built (step 12): CHUTES · 2 above SAS while there are packed parachutes; tap to open them all (C on the keyboard). Staging also opens a stage's own.*
-- **SAS:** tap to cycle Off → Hold → Prograde → Retrograde → Node. *Built (step 11, without Node until step 17): above STAGE, blue while on, red "SAS · NO POWER" when out of power, hidden on debris; T on the keyboard.*
+- **SAS:** tap to cycle Off → Hold → Prograde → Retrograde → Node. *Built (step 11, without Node until step 17): above STAGE, blue while on, red "SAS · NO POWER" when out of power, hidden on debris; T on the keyboard. Step 17: NODE is in the cycle only while the vessel has a node.*
 - **Readouts:** the prototype's (altitude, speed, vertical and horizontal speed, Ap, Pe), plus fuel and electricity in the current stage, Δv left, and battery and burn countdowns when relevant. *Built (step 11): POWER (share of the vessel's stores) with a bar and a "flat in …" countdown under ΔV in the fuel panel. Electricity is for the whole vessel, not per stage.*
 - **Get out** appears when landed.
 
 **Map:** drag to pan, pinch to zoom; tap a body, vessel or the astronaut to focus on it; tap the predicted path to place a maneuver node and drag its two handles. Flight controls stay usable on the map.
+
+*Built (step 17):* tapping within 14 px of the path (more than 2 s ahead) places a node there and selects it. A selected node shows four handles 46 px out from it: prograde and retrograde (green, along the path on screen) and radial out and in (blue). Pulling a handle out from its spot changes the Δv at a rate that grows with how far it is pulled (`NODE_DV_RATE`: 4 m/s each second at 40 px, up to 9×), like KSP's, so both small corrections and big burns work with a thumb; letting go stops it. Dragging the node itself slides it along the path. Tapping elsewhere deselects. The **node panel** under the status ("NODE 1/2 Δv 137.7 m/s · burn 14 s", then "BURN IN 4 m 42 s" or an amber "BURN NOW") shows the first node, or the selected one, with a DELETE button (Delete or Backspace on the keyboard). Nodes and their handles are drawn in flight too, at their place on the path. The plan after a node is dashed.
 
 **Desktop keyboard** (for testing): the prototype's keys, plus Space to stage, T for SAS, M for the map, J to jump. *Built so far: Space stages at once (no hold), V opens the vessel list, T cycles SAS.*
 

@@ -192,7 +192,7 @@ export function pathInSurfaceFrame(t: Trajectory, turnNow: number, turnRate: num
 }
 
 /** How a patch of the predicted path ends. */
-export type PatchEnd = 'none' | 'impact' | 'exit' | 'enter';
+export type PatchEnd = 'none' | 'impact' | 'exit' | 'enter' | 'node';
 
 /** One piece of the predicted path inside a single sphere of influence (glossary: patch). */
 export interface Patch extends Trajectory {
@@ -205,6 +205,10 @@ export interface Patch extends Trajectory {
   endTime: number;
   /** For 'exit' and 'enter': the body whose sphere comes next. */
   next: Body | null;
+  /** The ship's state at the start of the patch, in its body's space frame (to find any point on it exactly). */
+  startState: StateVec;
+  /** 0 for the path the ship is on; k for the path planned after its k-th maneuver node (src/physics/nodes.ts). */
+  leg: number;
 }
 
 /** How far out to draw an escape path round a body whose sphere has no edge (the star). */
@@ -254,6 +258,8 @@ export function predictPath(body: Body, state: StateVec, now: number, maxPatches
       end: traj.impact ? 'impact' : change ? change.kind : 'none',
       endTime: traj.impact ? traj.impact.time + offset : change ? change.time - now : Infinity,
       next: !traj.impact && change ? change.to : null,
+      startState: { x: s.x, y: s.y, vx: s.vx, vy: s.vy },
+      leg: 0,
     };
     patches.push(patch);
     if (traj.impact || !change) break;

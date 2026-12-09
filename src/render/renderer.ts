@@ -13,7 +13,7 @@ import { GroundView } from './ground';
 import { LaunchSiteView } from './launchSite';
 import { MoonTerrain } from '../world/moonTerrain';
 import { MoonGroundView } from './moonGround';
-import { drawDial, drawMarkers, drawRocketMarker, drawTrajectory, makeVignette } from './overlay';
+import { drawDial, drawMarkers, drawNodes, drawRocketMarker, drawTrajectory, makeVignette, type NodeMark } from './overlay';
 import type { Particles } from './particles';
 import { drawRocket } from './rocketDraw';
 import { drawAstronaut, drawAstronautMarker, type AstronautView } from './astronautDraw';
@@ -54,6 +54,10 @@ export interface Frame {
   /** Bottom safe-area inset in CSS pixels (phones with gesture bars). */
   safeBottom: number;
   flying: boolean;
+  /** The flown vessel's maneuver nodes, placed in the camera's frame. */
+  nodes: readonly NodeMark[];
+  /** Which way the next node's burn points (camera surface frame), for the dial; null if none. */
+  nodeAngle: number | null;
 }
 
 /** Draws one frame, back to front: space, sky, rain, ground, trees, buildings, clouds, rocket, overlays. */
@@ -207,19 +211,21 @@ export class Renderer {
     this.mapView.drawLabels(ctx, cam, f.body, f.others, f.ghosts, mapAlpha);
 
     // The predicted path goes over the smoke and behind the rocket; its labels go on top of everything.
-    f.paths.forEach((p, i) => drawTrajectory(ctx, cam, p, i));
+    // Colours count the patches of each leg (the ship's path, then each node's plan) from 0.
+    f.paths.forEach((p, i) => drawTrajectory(ctx, cam, p, i - f.paths.findIndex((q) => q.leg === p.leg)));
     for (const v of f.vessels) if (!v.crashed) drawRocket(ctx, cam, v, f.time, light.rocket(v));
     if (f.rocket && !f.rocket.crashed) drawRocket(ctx, cam, f.rocket, f.time, light.rocket(f.rocket));
     // The astronaut on a layer in front of buildings and vessels (astronaut.md, "Walking").
     const a = f.astronaut;
     if (a && !diagram) drawAstronaut(ctx, cam, a, light.object(a.x, a.y, Math.atan2(a.y, a.x)));
     f.particles.drawFire(ctx, cam);
-    f.paths.forEach((p, i) => drawMarkers(ctx, cam, p, i === 0));
+    f.paths.forEach((p, i) => drawMarkers(ctx, cam, p, i === 0 || (p.leg > 0 && f.paths[i - 1].leg !== p.leg)));
+    drawNodes(ctx, cam, f.nodes);
     if (f.rocket) drawRocketMarker(ctx, cam, f.rocket);
     if (a) drawAstronautMarker(ctx, cam, a);
 
     cam.applyScreen(ctx);
     if (this.vignette) ctx.drawImage(this.vignette, 0, 0, cam.width, cam.height);
-    if (f.rocket && !f.rocket.crashed) drawDial(ctx, cam, f.rocket, f.safeBottom, f.flying, !f.body.air);
+    if (f.rocket && !f.rocket.crashed) drawDial(ctx, cam, f.rocket, f.safeBottom, f.flying, !f.body.air, f.nodeAngle);
   }
 }

@@ -40,6 +40,8 @@ const page = await context.newPage();
 const errors = [];
 page.on('console', (msg) => {
   if (msg.type() === 'error') errors.push(msg.text());
+  // A shot can report a check with console.info; it is printed here.
+  else if (msg.type() === 'info') console.log(`  ${msg.text()}`);
 });
 page.on('pageerror', (err) => errors.push(String(err)));
 
@@ -326,6 +328,59 @@ await shot('astronaut-far', () => {
   d.advance(1);
 });
 
+// Step 17: maneuver nodes. A node on a low orbit slid round until its plan meets the Moon (the
+// step's try-it), seen on the map with its handles; then a burn done with SAS NODE.
+await shot('node-map', () => {
+  const d = window.__game.debug;
+  const g = window.__game.game;
+  d.orbit();
+  d.map(true);
+  const { earth, moon } = g.home;
+  const r = g.rocket;
+  const r1 = Math.hypot(r.x, r.y);
+  const a = (r1 + moon.def.orbit.semiMajorAxis) / 2;
+  const dv = Math.sqrt(earth.mu * (2 / r1 - 1 / a)) - Math.sqrt(earth.mu / r1);
+  const period = 2 * Math.PI * Math.sqrt(r1 ** 3 / earth.mu);
+  for (let t = 30; t < period; t += period / 90) {
+    r.nodes.length = 0;
+    d.node(t, dv);
+    g.update(1 / 60);
+    if (d.nodes().encounter) break;
+  }
+  d.advance(1);
+  console.info(`moon transfer node: ${JSON.stringify(d.nodes())}`);
+});
+await shot('node-burn', () => {
+  const d = window.__game.debug;
+  const g = window.__game.game;
+  d.orbit();
+  d.node(60, 40);
+  d.advance(0.2);
+  const plan = d.nodes().planApoapsis;
+  d.sas('node');
+  d.pointAtNode();
+  // Coast to the start of the burn, then full throttle with SAS on the node until it is done.
+  while (g.rocket.nodes.length && g.rocket.nodes[0].time - g.time > 5) g.update(1 / 60);
+  d.setThrottle(1);
+  for (let i = 0; i < 60 * 40 && g.rocket.nodes.length; i++) g.update(1 / 60);
+  d.setThrottle(0);
+  d.advance(0.5);
+  const got = d.nodes().apoapsis;
+  console.info(`node burn: planned Ap ${Math.round(plan)} m, flown Ap ${Math.round(got)} m, nodes left ${g.rocket.nodes.length}`);
+});
+await shot('node-burning', () => {
+  const d = window.__game.debug;
+  const g = window.__game.game;
+  d.orbit();
+  d.node(40, 60);
+  d.advance(0.2);
+  d.sas('node');
+  d.pointAtNode();
+  while (g.rocket.nodes[0].time - g.time > 4) g.update(1 / 60);
+  d.setThrottle(1);
+  d.advance(2);
+});
+
 // Real input, with the game running in real time: keyboard first, then touch.
 const problems = [];
 const state = () => page.evaluate(() => window.__game.debug.state());
@@ -566,6 +621,7 @@ if (!only.length || only.includes('walking')) {
     window.__game.debug.walk();
   });
   const start = await astro();
+  await page.locator('#b-walk-right').waitFor({ state: 'visible', timeout: 3000 });
   const right = await page.locator('#b-walk-right').boundingBox();
   await page.mouse.move(right.x + right.width / 2, right.y + right.height / 2);
   await page.mouse.down();
@@ -605,6 +661,51 @@ if (!only.length || only.includes('walking')) {
   await page.screenshot({ path: join(OUT, 'new-astronaut.png') });
   const found = problems.length - already;
   console.log(found ? `walking: ${found} problem(s)` : 'walking: buttons, jump, VAB, board, get out and a new astronaut all work');
+  for (const p of problems.slice(already)) console.log(`  ${p}`);
+}
+
+// Step 17: placing a node by tapping the path on the map, pulling its prograde handle, deleting it.
+if (!only.length || only.includes('nodes')) {
+  const already = problems.length;
+  const nodes = () => page.evaluate(() => window.__game.debug.nodes());
+  await page.evaluate(() => {
+    window.__game.debug.orbit();
+    window.__game.debug.map(true);
+  });
+  await page.waitForTimeout(1500);
+  // A point a third of the way round the path, on screen.
+  const at = await page.evaluate(() => {
+    const g = window.__game.game;
+    const p = g.viewPaths[0];
+    const i = Math.floor(p.times.length / 3);
+    return g.renderer.cam.toScreen(p.points[2 * i], p.points[2 * i + 1]);
+  });
+  await page.touchscreen.tap(at[0], at[1]);
+  await page.waitForTimeout(300);
+  if ((await nodes()).nodes.length !== 1) problems.push(`tapping the path did not place a node: ${JSON.stringify(await nodes())}`);
+  const handle = await page.evaluate(() => {
+    const g = window.__game.game;
+    const m = g.nodeMarks[0];
+    const [x0, y0] = g.renderer.cam.toScreen(m.x, m.y);
+    const len = Math.hypot(m.px, m.py);
+    // The prograde handle sits 46 px out along the path's direction on screen.
+    const [x1, y1] = g.renderer.cam.toScreen(m.x + m.px / g.renderer.cam.zoom, m.y + m.py / g.renderer.cam.zoom);
+    const k = Math.hypot(x1 - x0, y1 - y0) || 1;
+    return { x: x0 + ((x1 - x0) / k) * 46, y: y0 + ((y1 - y0) / k) * 46, dx: (x1 - x0) / k, dy: (y1 - y0) / k, len };
+  });
+  await page.mouse.move(handle.x, handle.y);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + handle.dx * 60, handle.y + handle.dy * 60, { steps: 5 });
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: join(OUT, 'node-handles.png') });
+  await page.mouse.up();
+  const pulled = (await nodes()).nodes[0];
+  if (!pulled || !(pulled.prograde > 3)) problems.push(`pulling the prograde handle did not add Δv: ${JSON.stringify(pulled)}`);
+  await page.locator('#b-node-delete').tap();
+  await page.waitForTimeout(200);
+  if ((await nodes()).nodes.length !== 0) problems.push('DELETE did not remove the node');
+  const found = problems.length - already;
+  console.log(found ? `nodes: ${found} problem(s)` : 'nodes: tap the path, pull a handle and delete all work');
   for (const p of problems.slice(already)) console.log(`  ${p}`);
 }
 

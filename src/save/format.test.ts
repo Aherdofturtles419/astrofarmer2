@@ -244,6 +244,28 @@ describe('the astronaut', () => {
   });
 });
 
+describe('maneuver nodes', () => {
+  it('come back with their vessel, the plan unchanged', () => {
+    const r = new Rocket(earth, PROTOTYPE);
+    const R = earth.radius + 3600;
+    Object.assign(r, { x: 0, y: R, vx: Math.sqrt(earth.mu / R), vy: 0, landed: false, touching: false });
+    const target = { x: 0, y: -R, vx: -2000, vy: 3 };
+    r.nodes = [{ time: 600, prograde: 55.5, radial: -3, body: earth, target }];
+    const back = reload(world(new Fleet(r), 0)).fleet.active;
+    expect(back.nodes).toEqual(r.nodes);
+    expect(back.nodes[0].body).toBe(earth);
+  });
+
+  it('are none for vessels from a version 3 save', () => {
+    const r = new Rocket(earth, PROTOTYPE);
+    r.placeOnPad(earth, 0);
+    const v4 = writeSave(world(new Fleet(r), 0), 0);
+    const v3 = { ...v4, version: 3, vessels: v4.vessels.map(({ nodes: _nodes, ...v }) => v) };
+    const { world: w } = readSave(JSON.parse(JSON.stringify(v3)), system, 0);
+    expect(w.fleet.active.nodes).toEqual([]);
+  });
+});
+
 describe('save versions', () => {
   it('runs every upgrade in order, like database migrations', () => {
     const upgrades = {
@@ -260,7 +282,7 @@ describe('save versions', () => {
     const v2 = writeSave(world(new Fleet(r), 0), 0) as unknown as Record<string, unknown>;
     // What step 13 wrote: no paint, the design by name.
     const { astronaut: _astronaut, ...noAstronaut } = v2;
-    const vessels = (v2.vessels as Record<string, unknown>[]).map(({ paint: _paint, ...v }) => v);
+    const vessels = (v2.vessels as Record<string, unknown>[]).map(({ paint: _paint, nodes: _nodes, ...v }) => v);
     const v1 = { ...noAstronaut, version: 1, vessels, game: { ...(v2.game as object), design: 'Moon rocket' } };
     const { world: w } = readSave(JSON.parse(JSON.stringify(v1)), system, 0);
     expect(w.game.design).toEqual(MOON_ROCKET);
@@ -271,8 +293,9 @@ describe('save versions', () => {
   it('upgrades a version 2 save: the first astronaut is aboard the active vessel', () => {
     const r = new Rocket(earth, LANDER);
     r.placeOnPad(earth, 0);
-    const { astronaut: _astronaut, ...v2 } = writeSave(world(new Fleet(r), 0), 0);
-    const { world: w } = readSave(JSON.parse(JSON.stringify({ ...v2, version: 2 })), system, 0);
+    const { astronaut: _astronaut, ...v3 } = writeSave(world(new Fleet(r), 0), 0);
+    const v2 = { ...v3, version: 2, vessels: v3.vessels.map(({ nodes: _nodes, ...v }) => v) };
+    const { world: w } = readSave(JSON.parse(JSON.stringify(v2)), system, 0);
     expect(w.crew.inside).toBe(w.fleet.active);
     expect(w.crew.walking).toBe(false);
     expect(w.crew.astronaut.serial).toBe(1);

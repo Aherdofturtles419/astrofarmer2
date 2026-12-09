@@ -32,6 +32,16 @@ export interface ControlActions {
   jump(): void;
   /** The context button: ENTER VAB, BOARD, GET OUT (E). */
   act(): void;
+  /**
+   * A finger (or the mouse) goes down on the game at this point: return true to take it as a drag
+   * (a maneuver node or one of its handles), so it is neither a tap nor part of a pinch.
+   */
+  press(x: number, y: number): boolean;
+  /** The drag taken by `press` moves to this point, or ends. */
+  drag(x: number, y: number): void;
+  release(): void;
+  /** Delete the selected maneuver node (Delete or Backspace). */
+  deleteNode(): void;
   /** A quick tap on the game, at this point (CSS pixels from the top left of the game). */
   tap(x: number, y: number): void;
 }
@@ -47,6 +57,7 @@ function byId<T extends HTMLElement>(id: string): T {
  *
  * Touch / mouse: drag the throttle bar, hold the rotate buttons, pinch or scroll to zoom.
  * Keyboard: W/S or ↑/↓ or Shift throttle up/down, Z full, X cut, A/D or ←/→ rotate,
+ * Maneuver nodes: on the map, tap the path to place one, drag it or its handles; Delete removes the selected one.
  * On foot: A/D or ←/→ walk, hold Shift to run, J or Space jump, E the context button (enter, board, get out).
  * M map, R reset, +/− zoom, Space stage, V vessel list, B the rocket editor, Esc the ☰ menu (save slots), T SAS mode; creative time tools: P pause, comma / full stop warp slower /
  * faster (as in KSP), slash back to normal speed. (Ctrl is avoided on purpose: Ctrl+W would
@@ -70,6 +81,8 @@ export class Controls {
   private pinchDistance = 0;
   /** Where and when the current touch on the game started, if it could still be a tap. */
   private tapStart: { id: number; x: number; y: number; time: number } | null = null;
+  /** The pointer dragging a maneuver node or a handle, if any. */
+  private dragId: number | null = null;
   private readonly actions: ControlActions;
   private readonly throttleEl: HTMLElement;
   private readonly leftEl: HTMLElement;
@@ -96,6 +109,7 @@ export class Controls {
       actions.jump();
     });
     byId('b-act').addEventListener('click', () => actions.act());
+    byId('b-node-delete').addEventListener('click', () => actions.deleteNode());
     this.setupCanvas(canvas);
     this.setupKeys();
     byId('b-map').addEventListener('click', () => actions.toggleMap());
@@ -254,14 +268,29 @@ export class Controls {
       const [a, b] = [...this.canvasPointers.values()];
       return Math.hypot(a.x - b.x, a.y - b.y);
     };
+    // The game's own CSS pixels (the canvas may be drawn scaled in the desktop window).
+    const local = (e: PointerEvent): [number, number] => {
+      const rect = canvas.getBoundingClientRect();
+      const k = canvas.clientWidth / (rect.width || 1);
+      return [(e.clientX - rect.left) * k, (e.clientY - rect.top) * k];
+    };
     canvas.addEventListener('pointerdown', (e) => {
       canvas.setPointerCapture(e.pointerId);
+      if (this.canvasPointers.size === 0 && this.dragId === null && this.actions.press(...local(e))) {
+        this.dragId = e.pointerId;
+        this.tapStart = null;
+        return;
+      }
       this.canvasPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.canvasPointers.size === 2) this.pinchDistance = distance();
       // A tap is one finger, put down and lifted quickly without moving far (a pinch is not).
       this.tapStart = this.canvasPointers.size === 1 ? { id: e.pointerId, x: e.clientX, y: e.clientY, time: performance.now() } : null;
     });
     canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerId === this.dragId) {
+        this.actions.drag(...local(e));
+        return;
+      }
       const p = this.canvasPointers.get(e.pointerId);
       if (!p) return;
       p.x = e.clientX;
@@ -279,17 +308,24 @@ export class Controls {
       this.pinchDistance = this.canvasPointers.size === 2 ? distance() : 0;
     };
     canvas.addEventListener('pointerup', (e) => {
+      if (e.pointerId === this.dragId) {
+        this.dragId = null;
+        this.actions.release();
+        return;
+      }
       const t = this.tapStart;
       if (t && t.id === e.pointerId && performance.now() - t.time < 400 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 12) {
-        // The canvas may be drawn scaled (the desktop window): measure in the game's CSS pixels.
-        const rect = canvas.getBoundingClientRect();
-        const k = canvas.clientWidth / (rect.width || 1);
-        this.actions.tap((e.clientX - rect.left) * k, (e.clientY - rect.top) * k);
+        this.actions.tap(...local(e));
       }
       this.tapStart = null;
       end(e);
     });
     canvas.addEventListener('pointercancel', (e) => {
+      if (e.pointerId === this.dragId) {
+        this.dragId = null;
+        this.actions.release();
+        return;
+      }
       this.tapStart = null;
       end(e);
     });
@@ -332,6 +368,10 @@ export class Controls {
           break;
         case 'KeyE':
           this.actions.act();
+          break;
+        case 'Delete':
+        case 'Backspace':
+          this.actions.deleteNode();
           break;
         case 'KeyV':
           this.actions.toggleVessels();

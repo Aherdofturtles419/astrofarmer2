@@ -100,9 +100,10 @@ The order follows dependencies: the world's scale and clock first, because every
   *Try it:* **the milestone's goal**: walk to the VAB, build a rocket, fly to the Moon, land, get out and hop around.
   *Done 2026-12-09: movement in `src/sim/astronaut.ts` (tested in Node: about 1 m jumps on Earth, over five times higher and longer on the Moon), drawing in `src/render/astronautDraw.ts`, walking mode, boarding and death in `src/game.ts`, save format 3. On foot while closed, the astronaut stands still. A new game opens on foot by the VAB, close up (the pad isn't in view: for step 18). Crew capsules still fly without the astronaut aboard.*
 
-- [ ] **17. Maneuver nodes.**
+- [x] **17. Maneuver nodes.**
   Tap the path to place a node, prograde and radial handles, Δv, burn time and countdown, several nodes in a row, the point-at-node SAS mode.
   *Try it:* plan the Moon transfer with a node instead of by eye.
+  *Done 2026-12-09: model and plan in `src/physics/nodes.ts` (tested in Node: Hohmann chains, early and late burns, a Moon encounter found by sliding a node), drawing in `src/render/overlay.ts`, input and SAS NODE in `src/game.ts`, save format 4. A node keeps the state it was planned to reach, so the plan holds still while burning. Handles are pulled (rate grows with distance) rather than dragged to a value: to try on the S23.*
 
 - [ ] **Handoff:** write `handoffs/phase-g.md` for Phase G.
 

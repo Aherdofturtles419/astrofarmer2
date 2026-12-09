@@ -205,6 +205,10 @@ export const RAILS_CHECK_STEP = 2;
 export const MAX_PATCHES = 3;
 /** A body's ghost appears when the path passes within this many of its sphere-of-influence radii of its orbital path. */
 export const GHOST_NEAR_ORBIT = 2;
+/** A maneuver node's burn is done when less than this is left to burn (m/s). */
+export const NODE_DONE = 0.5;
+/** Dragging a node's handle 40 px out changes its Δv this fast (m/s per second); the rate grows with the square of the pull, up to 9×. */
+export const NODE_DV_RATE = 4;
 
 // ---- Earth's terrain (design/data/terrain.csv, placeholders to tune) ----
 /** Broad rolling land on top of the prototype's hills: about this many metres per rise. */

@@ -1,5 +1,13 @@
 import { formatDuration } from '../sim/clock';
 
+/** "12 s", "4 m 12 s", then hours as formatDuration gives them: a countdown that ticks every second. */
+export function formatCountdown(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} m ${String(s % 60).padStart(2, '0')} s`;
+  return formatDuration(s);
+}
+
 function byId(id: string): HTMLElement {
   const el = document.getElementById(id);
   if (!el) throw new Error(`Missing element #${id}`);
@@ -192,6 +200,28 @@ export class Hud {
     const hide = label === null;
     if (el.classList.contains('hidden') !== hide) el.classList.toggle('hidden', hide);
     if (label !== null) this.set(el, label);
+  }
+
+  private readonly nodePanel = byId('node-panel');
+  private readonly nodeText = byId('node-text');
+  private lastNodeHtml = '';
+
+  /**
+   * The maneuver node panel: the node's number, Δv left, burn time and countdown, or hidden (null).
+   * `late` colours the countdown when the burn should already have started.
+   */
+  setNode(v: { index: number; count: number; deltaV: number; burn: number | null; startsIn: number } | null): void {
+    const hide = v === null;
+    if (this.nodePanel.classList.contains('hidden') !== hide) this.nodePanel.classList.toggle('hidden', hide);
+    if (!v) return;
+    const of = v.count > 1 ? ` ${v.index + 1}/${v.count}` : '';
+    const burn = v.burn === null ? 'no engine lit' : `burn ${formatCountdown(Math.max(1, v.burn))}`;
+    const when = v.startsIn > 0 ? `<span class="k">BURN IN</span> ${formatCountdown(v.startsIn)}` : `<span class="late">BURN NOW${v.startsIn < -1 ? ` · late ${formatCountdown(-v.startsIn)}` : ''}</span>`;
+    const html = `<span class="k">NODE${of}</span> Δv ${v.deltaV.toFixed(1)} m/s · ${burn}<br>${when}`;
+    if (html !== this.lastNodeHtml) {
+      this.lastNodeHtml = html;
+      this.nodeText.innerHTML = html;
+    }
   }
 
   /** On foot: the walking controls replace the flight controls. */

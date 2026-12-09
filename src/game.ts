@@ -1,4 +1,4 @@
-import { ASTRONAUT, AUTOSAVE_INTERVAL, AWAY_GAP, CIRCUMFERENCE, INFINITE_FUEL_AND_POWER, MAX_PATCHES, PAD_RANGE, PAD_S, PHYSICS_DT, RESET_DELAY, VAB_S, WALK_VIEW, WORLD_SEED } from './config';
+import { ASTRONAUT, AUTOSAVE_INTERVAL, AWAY_GAP, CIRCUMFERENCE, INFINITE_FUEL_AND_POWER, MAX_PATCHES, NODE_DONE, NODE_DV_RATE, PAD_RANGE, PAD_S, PHYSICS_DT, RESET_DELAY, VAB_S, WALK_VIEW, WORLD_SEED } from './config';
 import { clamp, mix, smoothstep, wrapAngle, wrapDelta } from './math/util';
 import { orbitFromState, type StateVec } from './physics/orbit';
 import { Rocket, SAS_MODES } from './physics/rocket';
@@ -9,7 +9,9 @@ import { Fleet, type CatchUpSummary } from './sim/fleet';
 import { Astronaut, astronautName, STAND, type Crew, type WalkInput } from './sim/astronaut';
 import type { AstronautView } from './render/astronautDraw';
 import { findGhosts } from './physics/ghosts';
-import { placePatch, predictPath, type Patch } from './physics/trajectory';
+import { placePatch, type Patch } from './physics/trajectory';
+import { burnLeft, nodeBasis, nodeDeltaV, planPath, stateOnPath, type ManeuverNode } from './physics/nodes';
+import { NODE_HANDLE_PX, nodeHandles, type NodeHandle, type NodeMark } from './render/overlay';
 import type { PlacedBody } from './render/bodies';
 import type { PlacedGhost } from './render/mapView';
 import { Particles } from './render/particles';
@@ -146,8 +148,24 @@ export class Game {
   /** True once the rocket has left the pad since the last reset. */
   private launched = false;
   private orbitAnnounced = false;
-  /** The predicted path, one patch per sphere of influence, each in its body's space frame... */
+  /**
+   * The predicted path as legs (src/physics/nodes.ts): the ship's own path up to its first
+   * maneuver node, then the path planned after each node; each leg one patch per sphere of influence.
+   */
+  private legs: Patch[][] = [];
+  /** The same patches in one list, each in its body's space frame... */
   private patches: Patch[] = [];
+  /** The maneuver node selected on the map (its handles show), if any. */
+  private selectedNode: ManeuverNode | null = null;
+  /** Nodes from this index on need their plan worked out again (placed, edited or deleted); Infinity = none. */
+  private retargetFrom = Infinity;
+  /** A node being dragged along the path (handle null), or one of its handles being pulled. */
+  private nodeDrag: { node: ManeuverNode; handle: NodeHandle | null; x: number; y: number; pull: number } | null = null;
+  /** The least Δv left seen for the first node, to notice the burn going past it. */
+  private nodeBest = Infinity;
+  /** The nodes as drawn, and which way the next burn points on the dial (camera surface frame). */
+  private nodeMarks: NodeMark[] = [];
+  private nodeDialAngle: number | null = null;
   /** ...and as drawn, in the camera body's surface frame. */
   private viewPaths: Patch[] = [];
   /** Where bodies will be when the path gets near them, placed in the camera's frame. */
@@ -190,6 +208,12 @@ export class Game {
         this.jumpQueued = true;
       },
       act: () => this.contextAction()?.run(),
+      press: (x, y) => this.pressNode(x, y),
+      drag: (x, y) => this.dragNode(x, y),
+      release: () => {
+        this.nodeDrag = null;
+      },
+      deleteNode: () => this.deleteNode(),
     });
     this.vessels = new VesselList({
       switchTo: (id) => this.switchTo(id),
@@ -647,6 +671,7 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
     }
     this.checkCrew();
     this.padVessel = { height: fresh.parts.height, radius: fresh.parts.stackRadius };
+    this.forgetNodeUi();
     this.particles.clear();
     this.controls.throttle = 0;
     this.resetTimer = -1;
@@ -764,10 +789,19 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
     const flying = !this.crew.walking && !active.landed && !active.crashed;
     const turn = this.turn;
     const now = this.physicsTime;
-    this.patches = flying ? predictPath(active.body, active, now, MAX_PATCHES) : [];
+    this.pullHandle(dt);
+    if (flying) {
+      this.legs = planPath(active.body, active, now, active.nodes, MAX_PATCHES, this.retargetFrom);
+      if (this.retargetFrom < Infinity) this.nodeBest = Infinity;
+      this.retargetFrom = Infinity;
+    } else {
+      this.legs = [];
+    }
+    this.patches = this.legs.flat();
     // Near the ground the path is drawn over the ground the rocket will fly over; on the map,
     // as the orbit is in space.
     this.viewPaths = this.patches.map((p) => placePatch(p, active.body, now, turn, this.mapBlend < 0.5));
+    this.updateNodes(flying, now, turn);
     this.placed = this.placeBodies(now, turn);
     this.ghosts = findGhosts(this.patches, now).map((g) => {
       const at = g.body.relativeTo(active.body, now + g.time);
@@ -794,7 +828,9 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
   private cycleSas(): void {
     const r = this.rocket;
     if (!r.parts.hasSas || r.crashed) return;
-    r.setSas(SAS_MODES[(SAS_MODES.indexOf(r.sas) + 1) % SAS_MODES.length]);
+    // NODE only while there is a maneuver node to point at.
+    const modes = SAS_MODES.filter((m) => m !== 'node' || r.nodes.length > 0);
+    r.setSas(modes[(modes.indexOf(r.sas) + 1) % modes.length]);
   }
 
   /** Open the active vessel's packed parachutes (anyone aboard, or a powered probe core, can). */
@@ -832,6 +868,7 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
     if (!(this.crew.walking && v === this.rocket) && !this.fleet.switchTo(v, this.physicsTime)) return;
     // The astronaut stays where they are (standing still, if on foot).
     this.crew.walking = false;
+    this.forgetNodeUi();
     this.vessels.setOpen(false);
     if (v.body !== from) this.particles.clear();
     this.controls.throttle = v.throttle;
@@ -1085,6 +1122,8 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
       liftoffAge: this.liftoffTime < 0 ? -1 : this.time - this.liftoffTime,
       safeBottom: this.viewport.safeBottom,
       flying: !this.crew.walking && !r.landed && !r.crashed,
+      nodes: this.crew.walking ? [] : this.nodeMarks,
+      nodeAngle: this.crew.walking ? null : this.nodeDialAngle,
     });
   }
 
@@ -1350,6 +1389,10 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
    */
   tap(sx: number, sy: number): void {
     if (!this.mapMode) return;
+    // A tap on the predicted path places a maneuver node there (a tap on a node or a handle was
+    // taken by pressNode); anywhere else lets go of the selected node.
+    if (this.placeNodeAt(sx, sy)) return;
+    this.selectedNode = null;
     const cam = this.renderer.cam;
     const candidates: { focus: Body | null; x: number; y: number; r: number }[] = [
       { focus: null, x: this.focusPoint()[0], y: this.focusPoint()[1], r: 0 },
@@ -1371,6 +1414,219 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
     this.focusBlend = 0;
     this.mapFocus = best.focus;
     this.mapUserZoom = 1;
+  }
+
+  /** Forget the node selection and any drag (another vessel, or a new one). */
+  private forgetNodeUi(): void {
+    this.selectedNode = null;
+    this.nodeDrag = null;
+    this.nodeBest = Infinity;
+    this.retargetFrom = Infinity;
+  }
+
+  /** Mark nodes from `node`'s place on as needing their plan worked out again. */
+  private replan(node: ManeuverNode): void {
+    const k = this.rocket.nodes.indexOf(node);
+    this.retargetFrom = Math.min(this.retargetFrom, Math.max(0, k));
+  }
+
+  /**
+   * After the path is predicted: the first node's burn (which way to point, done or not), the node
+   * panel, and where each node is drawn with its directions.
+   */
+  private updateNodes(flying: boolean, now: number, turn: number): void {
+    const r = this.rocket;
+    const nodes = r.nodes;
+    r.nodeAngle = null;
+    this.nodeMarks = [];
+    this.nodeDialAngle = null;
+    if (!flying || nodes.length === 0) {
+      this.hud.setNode(null);
+      return;
+    }
+    const first = nodes[0];
+    const left = burnLeft(first, this.legs[0], now, r, r.body);
+    if (left) {
+      r.nodeAngle = left.angle;
+      // Done when almost nothing is left, or when a burn goes on past the closest it got.
+      const editing = this.nodeDrag?.node === first;
+      if (!editing && nodeDeltaV(first) >= NODE_DONE) {
+        this.nodeBest = Math.min(this.nodeBest, left.total);
+        const overshot = r.thrust > 0 && this.nodeBest < 6 * NODE_DONE && left.total > this.nodeBest + NODE_DONE;
+        if (left.total < NODE_DONE || overshot) {
+          nodes.shift();
+          if (this.selectedNode === first) this.selectedNode = null;
+          this.nodeBest = Infinity;
+          if (nodes.length === 0 && r.sas === 'node') r.setSas('hold');
+          this.saveSoon = true;
+          this.hud.showMessage(overshot ? `BURN COMPLETE
+over by ${left.total.toFixed(1)} m/s` : 'BURN COMPLETE', 'good', 2);
+          this.hud.setNode(null);
+          return;
+        }
+      }
+      if (r.body === this.body) this.nodeDialAngle = left.angle + turn;
+    }
+
+    // The panel: the selected node, or the next one.
+    const shown = this.selectedNode && nodes.includes(this.selectedNode) ? this.selectedNode : first;
+    const k = nodes.indexOf(shown);
+    const dv = k === 0 && left ? left.total : nodeDeltaV(shown);
+    const accel = r.parts.maxThrust / r.parts.mass;
+    const burn = accel > 0 ? dv / accel : null;
+    this.hud.setNode({ index: k, count: nodes.length, deltaV: dv, burn, startsIn: shown.time - (burn ?? 0) / 2 - now });
+
+    // Each node on its plan's first point, with its prograde and radial directions turned as the path is.
+    const followGround = this.mapBlend < 0.5;
+    nodes.forEach((n, i) => {
+      const plan = this.viewPaths.find((p) => p.leg === i + 1);
+      if (!plan || plan.points.length < 2) return;
+      const dt = Math.max(0, n.time - now);
+      const before = stateOnPath(this.legs[i], dt);
+      const b = nodeBasis(before && before.body === n.body ? before.state : n.target);
+      const rot = turn + (followGround && n.body === r.body ? n.body.turnRate * dt : 0);
+      const [px, py] = toSurface(b.px, b.py, rot);
+      const [rx, ry] = toSurface(b.rx, b.ry, rot);
+      const d = this.nodeDrag;
+      this.nodeMarks.push({
+        x: plan.points[0],
+        y: plan.points[1],
+        px,
+        py,
+        rx,
+        ry,
+        selected: n === this.selectedNode,
+        pull: d && d.node === n ? d.pull : 0,
+        pulled: d && d.node === n ? d.handle : null,
+      });
+    });
+  }
+
+  /** While a node's handle is pulled, its Δv changes at a rate that grows with the pull (real time). */
+  private pullHandle(dt: number): void {
+    const d = this.nodeDrag;
+    if (!d || !d.handle || d.pull === 0) return;
+    const rate = NODE_DV_RATE * Math.sign(d.pull) * Math.min(9, (d.pull / 40) ** 2);
+    const n = d.node;
+    if (d.handle === 'prograde') n.prograde += rate * dt;
+    else if (d.handle === 'retrograde') n.prograde -= rate * dt;
+    else if (d.handle === 'radialOut') n.radial += rate * dt;
+    else n.radial -= rate * dt;
+    this.replan(n);
+    this.saveSoon = true;
+  }
+
+  /** The node marks in the same order as the vessel's nodes (null where one isn't drawn). */
+  private markOf(n: ManeuverNode): NodeMark | null {
+    const k = this.rocket.nodes.indexOf(n);
+    const drawn = this.rocket.nodes.filter((_, i) => this.viewPaths.some((p) => p.leg === i + 1));
+    const j = drawn.indexOf(n);
+    return k >= 0 && j >= 0 ? (this.nodeMarks[j] ?? null) : null;
+  }
+
+  /** A finger goes down: on a handle of the selected node, or on a node. True if it is taken as a drag. */
+  private pressNode(x: number, y: number): boolean {
+    if (this.crew.walking || this.rocket.nodes.length === 0) return false;
+    const cam = this.renderer.cam;
+    const sel = this.selectedNode ? this.markOf(this.selectedNode) : null;
+    if (sel && this.selectedNode) {
+      for (const h of nodeHandles(cam, sel)) {
+        if (Math.hypot(h.x - x, h.y - y) < 20) {
+          this.nodeDrag = { node: this.selectedNode, handle: h.kind, x, y, pull: 0 };
+          return true;
+        }
+      }
+    }
+    for (const n of this.rocket.nodes) {
+      const m = this.markOf(n);
+      if (!m) continue;
+      const [nx, ny] = cam.toScreen(m.x, m.y);
+      if (Math.hypot(nx - x, ny - y) < 18) {
+        this.selectedNode = n;
+        this.nodeDrag = { node: n, handle: null, x, y, pull: 0 };
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** The drag moves: a handle's pull, or the node slid along the path to the nearest point. */
+  private dragNode(x: number, y: number): void {
+    const d = this.nodeDrag;
+    if (!d) return;
+    d.x = x;
+    d.y = y;
+    const cam = this.renderer.cam;
+    const m = this.markOf(d.node);
+    if (d.handle) {
+      if (!m) return;
+      const [nx, ny] = cam.toScreen(m.x, m.y);
+      const h = nodeHandles(cam, { ...m, pulled: null, pull: 0 }).find((q) => q.kind === d.handle)!;
+      d.pull = Math.max(-NODE_HANDLE_PX + 8, Math.min(120, (x - nx) * h.dx + (y - ny) * h.dy - NODE_HANDLE_PX));
+      return;
+    }
+    // Along the path the node is on, worked out without it (so it can slide later as well as earlier).
+    const r = this.rocket;
+    const k = r.nodes.indexOf(d.node);
+    const now = this.physicsTime;
+    const legs = planPath(r.body, r, now, r.nodes.slice(0, k), MAX_PATCHES);
+    const hit = this.nearestOnPath(legs[legs.length - 1], x, y, 40);
+    if (!hit || hit.time < 2) return;
+    d.node.time = now + hit.time;
+    r.nodes.sort((p, q) => p.time - q.time);
+    this.retargetFrom = 0;
+    this.saveSoon = true;
+  }
+
+  /** The point of a leg nearest a screen point, within `reach` CSS pixels: its time (s from now). */
+  private nearestOnPath(leg: readonly Patch[], sx: number, sy: number, reach: number): { time: number } | null {
+    const cam = this.renderer.cam;
+    const now = this.physicsTime;
+    let best: { time: number } | null = null;
+    let bestD = reach;
+    for (const patch of leg) {
+      const p = placePatch(patch, this.rocket.body, now, this.turn, this.mapBlend < 0.5);
+      for (let i = 0; i < p.times.length; i++) {
+        const [px, py] = cam.toScreen(p.points[2 * i], p.points[2 * i + 1]);
+        const dd = Math.hypot(px - sx, py - sy);
+        if (dd < bestD) {
+          bestD = dd;
+          best = { time: p.times[i] };
+        }
+      }
+    }
+    return best;
+  }
+
+  /** A tap on the map: on the predicted path (any leg), a new node there. True if one was placed. */
+  private placeNodeAt(sx: number, sy: number): boolean {
+    const r = this.rocket;
+    if (this.crew.walking || r.landed || r.crashed || this.patches.length === 0) return false;
+    const hit = this.nearestOnPath(this.patches, sx, sy, 14);
+    // Not right on the ship (that tap goes back to following it).
+    if (!hit || hit.time < 2) return false;
+    const n: ManeuverNode = { time: this.physicsTime + hit.time, prograde: 0, radial: 0, body: r.body, target: { x: r.x, y: r.y, vx: r.vx, vy: r.vy } };
+    r.nodes.push(n);
+    r.nodes.sort((p, q) => p.time - q.time);
+    this.replan(n);
+    this.selectedNode = n;
+    this.saveSoon = true;
+    return true;
+  }
+
+  /** Delete the selected node, or else the next one. */
+  private deleteNode(): void {
+    const r = this.rocket;
+    const n = this.selectedNode && r.nodes.includes(this.selectedNode) ? this.selectedNode : r.nodes[0];
+    if (!n) return;
+    const k = r.nodes.indexOf(n);
+    r.nodes.splice(k, 1);
+    this.retargetFrom = Math.min(this.retargetFrom, k);
+    this.selectedNode = null;
+    this.nodeDrag = null;
+    this.nodeBest = Infinity;
+    if (r.nodes.length === 0 && r.sas === 'node') r.setSas('hold');
+    this.saveSoon = true;
   }
 
   /** Debug helper: put the rocket in flight round `body`, coasting, with `place` setting its position and velocity. */
@@ -1604,6 +1860,42 @@ on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
       const act = this.contextAction();
       if (act && press) act.run();
       return act ? act.label : null;
+    },
+    /**
+     * Place a maneuver node `seconds` from now with this much prograde and radial Δv (m/s), and
+     * select it (its handles show).
+     */
+    node: (seconds: number, prograde = 0, radial = 0): void => {
+      const r = this.rocket;
+      const n: ManeuverNode = { time: this.physicsTime + seconds, prograde, radial, body: r.body, target: { x: r.x, y: r.y, vx: r.vx, vy: r.vy } };
+      r.nodes.push(n);
+      r.nodes.sort((p, q) => p.time - q.time);
+      this.replan(n);
+      this.selectedNode = n;
+    },
+    /** The active vessel's nodes: time from now, Δv, and what is left to burn of the first. */
+    nodes: () => {
+      const r = this.rocket;
+      const now = this.physicsTime;
+      const left = r.nodes[0] && this.legs[0] ? burnLeft(r.nodes[0], this.legs[0], now, r, r.body) : null;
+      const plan = this.legs[r.nodes.length]?.[0]?.orbit;
+      return {
+        nodes: r.nodes.map((n) => ({ in: n.time - now, prograde: n.prograde, radial: n.radial })),
+        left: left ? left.total : null,
+        planPeriapsis: plan ? plan.periapsis - r.body.radius : null,
+        planApoapsis: plan && plan.bound ? plan.apoapsis - r.body.radius : null,
+        encounter: this.patches.some((p) => p.end === 'enter'),
+        apoapsis: this.legs[0]?.[0]?.orbit.bound ? this.legs[0][0].orbit.apoapsis - r.body.radius : null,
+        periapsis: this.legs[0]?.[0] ? this.legs[0][0].orbit.periapsis - r.body.radius : null,
+      };
+    },
+    /** Point the nose straight at the next node's burn (as SAS NODE would, at once). */
+    pointAtNode: (): void => {
+      const r = this.rocket;
+      if (r.nodeAngle !== null) {
+        r.angle = r.nodeAngle;
+        r.spin = 0;
+      }
     },
     /** Who the astronaut is and where. */
     astronaut: () => {
