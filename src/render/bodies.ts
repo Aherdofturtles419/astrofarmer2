@@ -10,7 +10,7 @@
 
 import { SKY_SCALE } from '../config';
 import { Rng } from '../math/rng';
-import { clamp, smoothstep, TAU, wrapAngle } from '../math/util';
+import { clamp, smoothstep, TAU, wrapAngle, type RGB } from '../math/util';
 import type { Body } from '../world/system';
 import type { Camera } from './camera';
 import { context2d, makeCanvas, type Ctx } from './shapes';
@@ -162,8 +162,20 @@ export class BodyPainter {
   }
 
   /** The star: a white-yellow disc with a soft glow, dimmed by an eclipse. `tint` colours it through air. */
-  private stampStar(ctx: Ctx, sx: number, sy: number, r: number, shining: number, tint: string | null): void {
+  private stampStar(ctx: Ctx, sx: number, sy: number, r: number, shining: number, tint: RGB | null): void {
     const alpha = ctx.globalAlpha;
+    if (tint && tint[2] < 0.8) {
+      // Low in the sky, the haze round the Sun glows in its colour: a wide sunset glow.
+      const warm = 1 - tint[2];
+      const wr = r * 14;
+      const w = ctx.createRadialGradient(sx, sy, r, sx, sy, wr);
+      const c = tint.map((v) => Math.round(255 * v)).join(',');
+      w.addColorStop(0, `rgba(${c},${(0.5 * warm * shining).toFixed(3)})`);
+      w.addColorStop(0.35, `rgba(${c},${(0.18 * warm * shining).toFixed(3)})`);
+      w.addColorStop(1, `rgba(${c},0)`);
+      ctx.fillStyle = w;
+      ctx.fillRect(sx - wr, sy - wr, 2 * wr, 2 * wr);
+    }
     const glowR = r * 4.5;
     const g = ctx.createRadialGradient(sx, sy, r * 0.8, sx, sy, glowR);
     g.addColorStop(0, `rgba(255,236,190,${(0.55 * (0.25 + 0.75 * shining)).toFixed(3)})`);
@@ -183,7 +195,7 @@ export class BodyPainter {
       ctx.fillRect(sx - cr, sy - cr, 2 * cr, 2 * cr);
     }
     ctx.globalAlpha = alpha * (0.35 + 0.65 * shining);
-    ctx.fillStyle = tint ?? SUN_DISC;
+    ctx.fillStyle = tint ? `rgb(${tint.map((v) => Math.round(255 * v)).join(',')})` : SUN_DISC;
     ctx.beginPath();
     ctx.arc(sx, sy, r, 0, TAU);
     ctx.fill();
@@ -272,7 +284,7 @@ export class BodyPainter {
     lights: ReadonlyMap<Body, DiscLight>,
     strength: number,
     airAlpha: number,
-    sky: { behind: string; sunTint: string | null },
+    sky: { behind: string; sunTint: RGB | null },
   ): void {
     if (strength <= 0.01) return;
     cam.applyScreen(ctx);

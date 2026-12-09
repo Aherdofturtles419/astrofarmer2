@@ -42,7 +42,7 @@ Calculable for any moment. Every body's place and spin is worked out from univer
 ### The home system (the Solar System)
 Hand-made and the same in every save, terrain included ([0011](../decisions/0011-real-neighbourhood-procedural-beyond.md)). Milestone 1 has the Sun, Earth and the Moon (`../data/bodies.csv`). The other real planets and main moons come later, at the same scale; at the real distance ratios the trips take from about 2.5 h (Mercury) to about 11 days (Neptune). It uses the same data format as generated systems.
 
-Developer's requirement (2026-12-08): on planets with an atmosphere, sunrise and sunset colours are shown accurately in the sky, the air and the clouds. The method is not decided yet (milestone 1, section 6).
+Developer's requirement (2026-12-08): on planets with an atmosphere, sunrise and sunset colours are shown accurately in the sky, the air and the clouds. Built in step 8: see `climate-and-weather.md`.
 
 ### Built in milestone 1 so far
 Step 4 of [the build order](../milestones/01-build-order.md), 2026-12-09.
@@ -58,7 +58,7 @@ Step 7, 2026-12-09: sunlight.
 - **Eclipses:** because everything orbits in one plane, every new Moon puts the Moon's shadow somewhere on Earth, and every full Moon passes through Earth's shadow. The Sun and the Moon are the same size in the sky, so near the Moon's closest point the eclipse is total: day turns to night, the stars come out and the Sun's corona shows round the Moon. In Earth's shadow the Moon turns a dull red.
 - **The light** (`src/world/light.ts`): sunlight (orange near the horizon) on what faces it, skylight from the air, and the dim blue night light with moonlight on top (earthshine on the Moon, capped). Numbers in [`../data/light.csv`](../data/light.csv).
 - **Drawing** (`src/render/light.ts`): the ground, trees, buildings, clouds, rain and smoke are drawn on a separate layer, then multiplied by the light, painted as colours by angle round the body (so from orbit one side is day and the other night, with the twilight band and the Moon's shadow in between). The rocket is shaded from the Sun's real side. Trees, bushes and clouds were painted lit from the left; they are mirrored when the Sun is on the right.
-- **Not yet:** the sky's colours by Sun angle (step 8: until then the daytime sky just fades out at night); the Moon's disc doesn't show its real maria; the launch site's buildings are only tinted, not shaded by side.
+- **Not yet:** the Moon's disc doesn't show its real maria; the launch site's buildings are only tinted, not shaded by side.
 
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->

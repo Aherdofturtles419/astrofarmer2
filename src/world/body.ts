@@ -7,6 +7,8 @@
 // Python comparison: an `interface` is like a typing.TypedDict or a frozen
 // @dataclass with no methods; it only describes the shape of a plain object.
 
+import type { ScatteringSettings } from './scattering';
+
 /** Where the body goes round its parent: an ellipse worked out from universe time. */
 export interface BodyOrbit {
   /** id of the body it goes round. */
@@ -37,6 +39,8 @@ export interface BodyShape {
 }
 
 export interface BodyAtmosphere {
+  /** How the air colours the sky and sunlight (design/data/atmospheres.csv). */
+  scattering?: ScatteringSettings;
   /** Height above the base radius where the air ends (m). */
   height: number;
   /** Height over which the air thins by a factor of e (m). */

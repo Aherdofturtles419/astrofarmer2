@@ -133,6 +133,8 @@ export class WeatherView {
   }
 
   private fade(sp: CloudSprites, time: number): number {
+    // After a jump back in time (debug only), treat the picture as long finished.
+    if (time < sp.born) sp.born = time - 10;
     return clamp((time - sp.born) / 1.2, 0, 1);
   }
 

@@ -163,8 +163,10 @@ await shot('zoomed', () => {
   window.__game.debug.advance(1.5);
 });
 
-// Light (milestone 1 step 7): times of day and eclipses at the launch site.
-await shot('sunset', () => window.__game.debug.advance(1), 1960);
+// Light and sky colours (milestone 1 steps 7 and 8): times of day and eclipses at the launch site.
+await shot('sunrise', () => window.__game.debug.advance(1), 5);
+await shot('sunset', () => window.__game.debug.advance(1), 1930);
+await shot('dusk', () => window.__game.debug.advance(1), 2060);
 await shot('night', () => window.__game.debug.advance(1), 2980);
 await shot('moonlit', () => window.__game.debug.advance(1), 19270);
 await shot('night-launch', () => {

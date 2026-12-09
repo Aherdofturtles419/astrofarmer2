@@ -87,7 +87,7 @@ After a crash the game resets to the pad 3 seconds later. Fuel is unlimited.
   - Crust bands, grass with flowers, round trees, conifers (more of them on higher ground), bushes, and lakes with reeds.
 - **The Moon and the Sun:** Earth goes round the Sun (an 8.5-hour year) and the Moon round Earth (every 2.3 hours) on fixed elliptical orbits worked out from universe time. A new game opens at sunrise with the Moon high in the western sky. The Moon (8.2 km, gravity 1.16 m/s², no air) has dark flat maria (about a third of the way round, one big one on the side facing Earth), light grey cratered highlands and mountains up to 600 m, and craters from 5 m to 2 km, the same in every game; altitudes there read from the maria. It keeps the same face towards Earth, so from its near side Earth hangs overhead. Fly far enough and the rocket enters the Moon's sphere of influence, where only the Moon's gravity counts (patched conics); leave Earth's for good and it orbits the Sun.
 - **Light:** the Sun is the only light. Days last 68 minutes (Earth turns once an hour while going round the Sun); the ground, trees, clouds and rocket are lit from the Sun's real side, orange near sunset and dim blue at night, brighter when the Moon is up. The Moon shows its phases, and since everything orbits in one plane, every new Moon is a solar eclipse somewhere on Earth (total near the Moon's closest point, with the corona showing) and every full Moon turns the Moon red in Earth's shadow.
-- **Sky:** the atmosphere gradient from the brief, stars and a Milky Way band that fade in as the air thins. Clouds drift slowly, some one way and some the other. Now and then a cloud turns grey and rains for a while, then clears up again.
+- **Sky:** coloured by real light scattering (worked out once when the game loads): blue by day, orange and red at sunrise and sunset, deep blue at dusk, with stars and a Milky Way band that fade in as the air thins or night falls. Clouds drift slowly, some one way and some the other, and now and then one turns grey and rains for a while. Clouds and rain are worked out from universe time, so skipping ahead puts them where they would have been.
 - **Launch site:** the pad with its red tower, swing arms that pull back at liftoff, floodlights and tanks, plus the VAB and the road between them.
 - **Physics:**
   - Inverse-square gravity, thrust (twice the rocket's weight) and air drag, simulated in fixed steps of 1/120 s.
@@ -100,9 +100,9 @@ After a crash the game resets to the pad 3 seconds later. Fuel is unlimited.
 
 | Command | What it does |
 |---|---|
-| `npm test` | Unit tests: sunlight (sunrise, day length, Moon phases, solar and lunar eclipses) and the light it gives, orbit math, rocket physics (lift-off, landing, crashing, reaching orbit, east vs west), warp and skip, the clock, the predicted path and its ghosts, terrain (Earth and the Moon: maria, craters, no cliffs), the bodies on their rails (periods, start positions, the Moon's locked face) and spheres of influence (falling into the Moon's, a flyby by warp vs. by stepping, escaping to the Sun), and the first Moon trip (burn until the encounter shows, coast, capture into Moon orbit). |
+| `npm test` | Unit tests: sunlight (sunrise, day length, Moon phases, solar and lunar eclipses) and the light it gives, the sky colour table (noon blue, red sunsets), clouds and rain (the same whether played or skipped), orbit math, rocket physics (lift-off, landing, crashing, reaching orbit, east vs west), warp and skip, the clock, the predicted path and its ghosts, terrain (Earth and the Moon: maria, craters, no cliffs), the bodies on their rails (periods, start positions, the Moon's locked face) and spheres of influence (falling into the Moon's, a flyby by warp vs. by stepping, escaping to the Sun), and the first Moon trip (burn until the encounter shows, coast, capture into Moon orbit). |
 | `npm run check` | TypeScript type check. |
-| `npm run shots` | Opens the game in a hidden browser at S23 size (360×780 at 3× density) and saves screenshots of about 25 situations (including sunset, night, a moonlit night, a night launch and eclipses) to `screenshots/`. It also tests the keyboard and touch controls (including the time bar) and reports any browser console errors. Needs Chrome or Edge (or set `PHONE_BROWSER` to a Chrome binary). |
+| `npm run shots` | Opens the game in a hidden browser at S23 size (360×780 at 3× density) and saves screenshots of about 25 situations (including sunrise, sunset, dusk, night, a moonlit night, a night launch and eclipses) to `screenshots/`. It also tests the keyboard and touch controls (including the time bar) and reports any browser console errors. Needs Chrome or Edge (or set `PHONE_BROWSER` to a Chrome binary). |
 | `npm run build` | Builds the finished site into `dist/` (plain files that can be hosted anywhere). |
 
 ## Where things are
@@ -118,8 +118,8 @@ src/
   world/           body.ts (the body format), system.ts (bodies on rails, spin, spheres of influence), home.ts (the Sun,
                    Earth and Moon), terrain.ts and air.ts (ground and air per body), planet.ts (Earth's terrain and lakes),
                    arc.ts (surface and space frames), sunlight.ts (the Sun, phases, eclipses), light.ts (light colours),
-                   vegetation.ts, clouds.ts (drift and rain timing), cloudImage.ts
-  render/          renderer.ts (draw order), camera.ts, bodies.ts (other bodies: in the sky, and as discs, with phases), light.ts (the world layer and its lighting), rocketView.ts (the rocket on the turning ground), sky.ts,
+                   scattering.ts (the sky colour table), vegetation.ts, clouds.ts (drift and rain from time), cloudImage.ts
+  render/          renderer.ts (draw order), camera.ts, bodies.ts (other bodies: in the sky, and as discs, with phases), light.ts (the world layer and its lighting), rocketView.ts (the rocket on the turning ground), sky.ts, skyView.ts (the sky from the colour table),
                    ground.ts, launchSite.ts, rocketDraw.ts,
                    weather.ts (clouds, rain), particles.ts (exhaust, explosion), overlay.ts (path, markers, dial), mapView.ts (the map: orbits, spheres, ghosts, names)
   ui/              controls.ts, hud.ts, viewport.ts (window and phone sizing)

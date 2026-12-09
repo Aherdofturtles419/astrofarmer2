@@ -52,8 +52,27 @@ export const EARTH: BodyDef = {
   // The Sun is seen from Earth in the direction opposite Earth's place on its orbit.
   orbit: { parent: 'sun', semiMajorAxis: 5_000_000, eccentricity: 0.017, argPeriapsis: Math.PI + START_SUN_HEIGHT, meanAnomalyAtEpoch: 0 },
   body: { radius: 30_000, mu: 6.3e9, rotationPeriod: 3600 },
-  // Tuned so the climb to orbit takes about a minute (milestone 1 step 1).
-  atmosphere: { height: 3000, scaleHeight: 550, seaLevelTerminalSpeed: 160 },
+  // Tuned so the climb to orbit takes about a minute (milestone 1 step 1). The sky's colours
+  // are worked out as for real Earth air (design/data/atmospheres.csv; world/scattering.ts).
+  atmosphere: {
+    height: 3000,
+    scaleHeight: 550,
+    seaLevelTerminalSpeed: 160,
+    scattering: {
+      modelRadius: 6_371_000,
+      modelTop: 80_000,
+      gameTopAt: 66_000,
+      rayleigh: [5.802e-6, 13.558e-6, 33.1e-6],
+      rayleighScale: 8000,
+      mie: 3e-6,
+      mieScale: 1200,
+      mieG: 0.8,
+      ozone: [0.65e-6, 1.881e-6, 0.085e-6],
+      ozonePeak: 25_000,
+      ozoneWidth: 15_000,
+      noonColour: [198, 232, 255],
+    },
+  },
   surface: { style: 'earthlike', seed: WORLD_SEED, color: '#4c8f46' },
   life: { plants: true, water: true, weather: true },
 };
@@ -213,8 +232,12 @@ export const LIGHT = {
   /** Share of noon light that comes straight from the Sun; the rest is light from the blue sky. */
   directShare: 0.75,
   skyShare: 0.25,
-  /** Above this Sun angle (rad, about 14°) flat ground gets the full direct light. */
-  fullDayAngle: 0.25,
+  /**
+   * Above this Sun angle (rad, about 3°) things get the full direct light. The air already dims
+   * and reddens low sunlight (the scattering table), so this only softens the last moments of
+   * sunset; with the simple colours it would need to be larger (about 0.25).
+   */
+  fullDayAngle: 0.05,
   /** The dim blue night light everywhere, so night stays playable. */
   night: [0.16, 0.19, 0.34] as const,
   /** Added by a full Moon overhead as seen from Earth (scaled by how much is lit, and how big it looks). */

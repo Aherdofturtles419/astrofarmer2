@@ -145,7 +145,7 @@ export class Game {
     }
     const done = r.jump(seconds, this.time);
     this.clock.skip(done);
-    this.clouds.update(done);
+    this.clouds.update(this.time);
     this.accumulator = 0;
     this.syncView();
     if (done < seconds - 1e-6) {
@@ -175,7 +175,6 @@ export class Game {
     const run = (seconds: number, until = (): boolean => false): void => {
       for (let i = 0; i < Math.round(seconds * 60) && !until(); i++) this.update(1 / 60, false);
     };
-    const wet = this.clouds.clouds.map((c) => c.wet);
     return [
       () => this.renderer.warmTextures(),
       () => {
@@ -208,7 +207,7 @@ export class Game {
       () => {
         this.reset();
         this.snapCamera();
-        for (const c of this.clouds.clouds) c.wet = 1;
+        this.clouds.rainEverywhere = true;
         run(0.1);
         this.draw();
       },
@@ -216,7 +215,7 @@ export class Game {
         this.userZoom = 4;
         run(0.1);
         this.draw();
-        this.clouds.clouds.forEach((c, i) => (c.wet = wet[i]));
+        this.clouds.rainEverywhere = false;
       },
     ];
   }
@@ -337,7 +336,7 @@ export class Game {
 
     if (!r.crashed) this.particles.emitExhaust(this.view, udt);
     this.particles.update(udt, this.body);
-    this.clouds.update(udt);
+    this.clouds.update(this.time);
     const cam = this.renderer.cam;
     if (paintClouds && this.body === this.home.earth) this.renderer.weather.pump(4, arcOf(cam.x, cam.y), this.time);
 
@@ -671,6 +670,7 @@ export class Game {
      */
     at: (t: number): void => {
       this.clock.time = t;
+      this.clouds.rainEverywhere = false;
       this.reset();
       this.snapCamera();
     },
@@ -688,13 +688,10 @@ export class Game {
     zoom: (z: number): void => {
       this.userZoom = z;
     },
-    /** Make every cloud a rain cloud right away. */
+    /** Make every cloud a rain cloud right away (until debug.at or a reload). */
     rainAll: (): void => {
-      for (const c of this.clouds.clouds) {
-        c.raining = true;
-        c.wet = 1;
-        c.timer = 120;
-      }
+      this.clouds.rainEverywhere = true;
+      this.clouds.update(this.time);
     },
     /** Paint every cloud picture now instead of a few per frame. */
     paintAllClouds: (): void => this.renderer.weather.pump(60000, arcOf(this.renderer.cam.x, this.renderer.cam.y), this.time),

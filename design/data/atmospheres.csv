@@ -1,0 +1,13 @@
+id,body,value,unit,notes
+model_radius,earth,6371000,m,"The colours are worked out for a planet this size (real Earth), since the game's air is far too thin to redden a sunset. scattering.modelRadius in src/config.ts."
+model_top,earth,80000,m,"Top of the modelled air."
+game_top_at,earth,66000,m,"The game's air top (3 km) is mapped to this height in the model; heights in between are scaled."
+rayleigh,earth,"5.802e-6 13.558e-6 33.1e-6",1/m (R G B),"Rayleigh scattering at sea level, from real air: blue scatters most, so the sky is blue and sunsets red."
+rayleigh_scale,earth,8000,m,"Height over which the air's density falls by e."
+mie,earth,3e-6,1/m,"Haze (Mie) scattering at sea level: the white glow round the Sun."
+mie_scale,earth,1200,m,"Haze stays low."
+mie_g,earth,0.8,,"How forward the haze scatters (0 = every way, 1 = straight on)."
+ozone,earth,"0.65e-6 1.881e-6 0.085e-6",1/m (R G B),"Ozone absorption: keeps the sky blue at dusk instead of grey."
+ozone_peak,earth,25000,m,"Height of the ozone layer."
+ozone_width,earth,15000,m,"Half-width of the ozone layer."
+noon_colour,earth,"198 232 255",RGB,"The table is calibrated so the noon sky at the ground is the concept art's #C6E8FF."

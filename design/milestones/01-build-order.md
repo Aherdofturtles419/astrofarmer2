@@ -49,7 +49,7 @@ The order follows dependencies: the world's scale and clock first, because every
   The Sun's disc (213 km); day and night sides on every body; vessels shaded from the Sun's real direction; a dim blue night light, brighter under the Moon; Moon phases; eclipses dimming the light.
   *Try it:* a night launch; watch an eclipse with time warp.
 
-- [ ] **8. Sky colours and deterministic weather.**
+- [x] **8. Sky colours and deterministic weather.** *Done 2026-12-09 (`src/world/scattering.ts`, `src/render/skyView.ts`, `src/world/clouds.ts`; spike [`spikes/sky-colour-table.md`](../spikes/sky-colour-table.md)): a real scattering table, built once at load (50 ms), colours the sky, the Sun and the light (0.6 ms a frame in the browser here; to confirm on the S23 in step 19); clouds and rain worked out from the seed and universe time.*
   *Spike first* (`spikes/`): can a precomputed scattering colour table run at 60 fps on the S23? Then: the sky, the Sun's disc and the air coloured from the table; clouds coloured at draw time; clouds and rain worked out from the seed and universe time (removing `Math.random()` from `src/world/clouds.ts`).
   *Try it:* a red sunset with golden clouds; skip an hour and the clouds are where they should be.
 

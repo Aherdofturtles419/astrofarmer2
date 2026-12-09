@@ -1,5 +1,5 @@
-import { ATMOSPHERE_HEIGHT, PLANET_RADIUS, WORLD_SEED } from '../config';
-import { clamp, rgb, smoothstep } from '../math/util';
+import { WORLD_SEED } from '../config';
+import { clamp, rgb, smoothstep, type RGB } from '../math/util';
 import type { RocketView } from './rocketView';
 import type { Patch } from '../physics/trajectory';
 import type { CloudField } from '../world/clouds';
@@ -17,8 +17,9 @@ import { drawDial, drawMarkers, drawRocketMarker, drawTrajectory, makeVignette }
 import type { Particles } from './particles';
 import { drawRocket } from './rocketDraw';
 import { context2d } from './shapes';
-import { lightCss, WorldLight } from './light';
-import { Sky, skyColour } from './sky';
+import { WorldLight } from './light';
+import { Sky, skyColour, SPACE_RGB } from './sky';
+import { SkyView } from './skyView';
 import { WeatherView } from './weather';
 
 /** Everything the renderer needs to know about the current moment. */
@@ -63,6 +64,7 @@ export class Renderer {
   private vignette: HTMLCanvasElement | null = null;
   /** The light: the world layer and its colouring by day, night and eclipses. */
   readonly light = new WorldLight();
+  private readonly skyViews = new Map<Body, SkyView | null>();
 
   constructor(canvas: HTMLCanvasElement, planet: Planet, vegetation: Vegetation, clouds: CloudField) {
     this.canvas = canvas;
@@ -71,6 +73,18 @@ export class Renderer {
     this.ground = new GroundView(planet, vegetation, WORLD_SEED);
     this.site = new LaunchSiteView(planet);
     this.weather = new WeatherView(clouds, WORLD_SEED, planet);
+  }
+
+  /** The sky drawing for a body's air, made the first time it is needed. */
+  private skyViewFor(body: Body): SkyView | null {
+    let v = this.skyViews.get(body);
+    if (v === undefined) {
+      const table = this.light.tableFor(body);
+      v = table ? new SkyView(table) : null;
+      v?.resize(this.cam.width, this.cam.height);
+      this.skyViews.set(body, v);
+    }
+    return v;
   }
 
   /** Match the canvas to the screen: width × height CSS pixels at `dpr` canvas pixels each. */
@@ -82,6 +96,7 @@ export class Renderer {
     this.cam.dpr = dpr;
     this.sky.resize(width, height, dpr);
     this.light.resize(this.canvas.width, this.canvas.height);
+    for (const v of this.skyViews.values()) v?.resize(width, height);
     this.vignette = makeVignette(width, height, dpr);
     // Resizing a canvas resets its drawing settings.
     this.ctx.imageSmoothingEnabled = true;
@@ -118,15 +133,33 @@ export class Renderer {
     const air = f.body.air;
     const camAltitude = Math.hypot(cam.x, cam.y) - f.body.radius;
     const camAir = air ? clamp(camAltitude / air.height, 0, 1) : 1;
-    if (onEarth && nearest < PLANET_RADIUS + ATMOSPHERE_HEIGHT) this.sky.drawAtmosphere(ctx, cam, day);
+    if (air && nearest < f.body.radius + air.height * 1.05) {
+      // The air, coloured from the body's scattering table (or the old gradient without one).
+      const view = this.skyViewFor(f.body);
+      if (view) view.draw(ctx, cam, light.sunAngle, (psi) => light.sunVisibleAt(psi));
+      else if (onEarth) this.sky.drawAtmosphere(ctx, cam, day);
+    }
 
     // Other bodies: in the sky when close to a surface, as discs at their real places further out.
     const skyAir = air ? air.density(camAltitude) : 0;
     const here = light.here!;
-    // Through air the Sun's disc takes the colour of the sunlight (orange low down); white in space.
-    const sunTint = air ? lightCss(light.air.sunlight(camAir, here.sun.elevation)) : null;
+    // Through air the Sun's disc takes the colour of the sunlight (orange low down, kept bright);
+    // white in space. The dark side of the Moon shows the sky behind it.
+    let sunTint: RGB | null = null;
+    let behind = rgb(skyColour(camAir, onEarth ? day : 0));
+    if (air) {
+      const c = light.air.sunlight(camAir, here.sun.elevation);
+      const m = Math.max(c[0], c[1], c[2], 1e-3);
+      sunTint = [c[0] / m, c[1] / m, c[2] / m];
+      const table = light.tableFor(f.body);
+      if (table) {
+        const k = Math.sqrt(1 - here.sun.eclipse);
+        const sc = table.skyColour(camAir, here.sun.elevation).map((v) => v * k * 255);
+        behind = rgb([Math.max(sc[0], SPACE_RGB[0]), Math.max(sc[1], SPACE_RGB[1]), Math.max(sc[2], SPACE_RGB[2])]);
+      }
+    }
     this.bodies.drawSky(ctx, cam, f.others, lights, (1 - smoothstep(0.03, 0.01, cam.zoom)) * (1 - f.map), 1 - 0.3 * skyAir * day, {
-      behind: rgb(skyColour(camAir, onEarth ? day : 0)),
+      behind,
       sunTint,
     });
     const mapAlpha = smoothstep(0.3, 0.8, f.map);

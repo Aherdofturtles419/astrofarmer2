@@ -1,7 +1,7 @@
 id,value,unit,notes
 direct_share,0.75,fraction of noon light,"Share of noon light on the ground that comes straight from the Sun; the rest is skylight. LIGHT.directShare in src/config.ts. Starting value, to tune."
 sky_share,0.25,fraction of noon light,"Share of noon light that comes from the blue sky (none in space, none on airless bodies). LIGHT.skyShare."
-full_day_angle,0.25,rad,"Above this Sun angle (about 14 degrees) flat ground gets the full direct light; it ramps up from 0 at the horizon. Faster than a real sine so mornings are not gloomy (pillar 9). LIGHT.fullDayAngle."
+full_day_angle,0.05,rad,"Above this Sun angle (about 3 degrees) things get the full direct light; it ramps up from 0 at the horizon. The air's colour table already dims and reddens low sunlight, so this only softens the end of sunset; not a real sine, so mornings are not gloomy (pillar 9). LIGHT.fullDayAngle."
 night_light,"0.16 0.19 0.34",RGB multiplier,"The dim blue night light everywhere, so night stays playable. A floor, not added to daylight; it fades in as the Sun goes down. LIGHT.night."
 moonlight,"0.11 0.13 0.17",RGB multiplier,"Added to the night light by a full Moon high in Earth's sky; scaled by the share of the disc that is lit, how high it is, and how big it looks. LIGHT.moonlight."
 moon_angular_radius,0.0427,rad,"The Moon's apparent half-width from Earth's surface: the size the moonlight value is for. LIGHT.moonAngularRadius."

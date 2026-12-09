@@ -18,6 +18,7 @@ const SKY: ColorStops = [
 ];
 const SPACE: RGB = hex('#03040B');
 export const SPACE_COLOR = '#03040b';
+export const SPACE_RGB: RGB = SPACE;
 
 /**
  * The colour of the daytime sky at atmosphere fraction t (0 = ground, 1 = space), seen over

@@ -17,6 +17,7 @@
 import { clamp, smoothstep, TAU, type RGB } from '../math/util';
 import { fromSurface, toSurface } from '../world/arc';
 import { groundLight, lightAt, SIMPLE_AIR, type AirColours, type LightHere } from '../world/light';
+import { SkyTable } from '../world/scattering';
 import { SkyProbe } from '../world/sunlight';
 import type { Body, StarSystem } from '../world/system';
 import type { Camera } from './camera';
@@ -64,6 +65,8 @@ export class WorldLight {
   private readonly mask: Ctx = context2d(this.maskCanvas);
   /** The colours the air gives the light (the camera body's, or none). */
   air: AirColours = SIMPLE_AIR;
+  /** Each body's colour table, made the first time the camera is there. */
+  private readonly tables = new Map<Body, SkyTable | null>();
   private probe: SkyProbe | null = null;
   private scene: LightScene | null = null;
   /** The light at the camera point, for the sky and the bodies in it. */
@@ -90,6 +93,8 @@ export class WorldLight {
   /** Work out the light for this frame. Call before drawing anything. */
   update(scene: LightScene, cam: Camera): void {
     this.scene = scene;
+    const table = this.tableFor(scene.body);
+    this.air = table ?? SIMPLE_AIR;
     this.probe = new SkyProbe(scene.system, scene.body, scene.time);
     const [x, y] = fromSurface(cam.x, cam.y, scene.turn);
     this.here = this.lightAtPoint(x, y);
@@ -100,6 +105,28 @@ export class WorldLight {
     const centre = this.probe.sun(0, 0);
     const [sx, sy] = toSurface(centre.dirX, centre.dirY, scene.turn);
     this.sunAngle = Math.atan2(sy, sx);
+  }
+
+  /**
+   * The scattering colour table of a body's air, or null for a body with no air or with no
+   * scattering settings (then the simple hand-tuned colours are used).
+   */
+  tableFor(body: Body): SkyTable | null {
+    let t = this.tables.get(body);
+    if (t === undefined) {
+      const atm = body.def.atmosphere;
+      t = atm?.scattering ? new SkyTable(atm.scattering, body.radius, atm.height) : null;
+      this.tables.set(body, t);
+    }
+    return t;
+  }
+
+  /** Share of the Sun not eclipsed, seen from the surface at surface-frame angle psi. */
+  sunVisibleAt(psi: number): number {
+    const { body, turn } = this.scene!;
+    const R = body.radius;
+    const [x, y] = fromSurface(R * Math.cos(psi), R * Math.sin(psi), turn);
+    return 1 - this.probe!.sun(x, y).eclipse;
   }
 
   /** Light at a point given in the body's space frame. */
