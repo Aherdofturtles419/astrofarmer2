@@ -105,7 +105,7 @@ The order follows dependencies: the world's scale and clock first, because every
   *Try it:* plan the Moon transfer with a node instead of by eye.
   *Done 2026-12-09: model and plan in `src/physics/nodes.ts` (tested in Node: Hohmann chains, early and late burns, a Moon encounter found by sliding a node), drawing in `src/render/overlay.ts`, input and SAS NODE in `src/game.ts`, save format 4. A node keeps the state it was planned to reach, so the plan holds still while burning. Handles are pulled (rate grows with distance) rather than dragged to a value: to try on the S23.*
 
-- [ ] **Handoff:** write `handoffs/phase-g.md` for Phase G.
+- [x] **Handoff:** [`handoffs/phase-g.md`](handoffs/phase-g.md) for Phase G.
 
 ## Phase G: finishing
 
