@@ -283,8 +283,8 @@ function timeToEdge(s: StateVec, mu: number, limit: number): number | null {
  * drawn round that body where it will be when the ship enters the patch (KSP style), which is
  * where its ghost is drawn; so the path into a moon's sphere joins up with the path round it.
  */
-export function placePatch(patch: Patch, ref: Body, now: number, turnNow: number, followGround: boolean): Trajectory {
-  if (patch.body === ref) return pathInSurfaceFrame(patch, turnNow, ref.turnRate, followGround);
+export function placePatch(patch: Patch, ref: Body, now: number, turnNow: number, followGround: boolean): Patch {
+  if (patch.body === ref) return { ...patch, ...pathInSurfaceFrame(patch, turnNow, ref.turnRate, followGround) };
   const at = patch.body.relativeTo(ref, now + patch.start);
   const moved = (x: number, y: number): [number, number] => toSurface(x + at.x, y + at.y, turnNow);
   const points: number[] = [];

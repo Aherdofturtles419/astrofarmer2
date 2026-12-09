@@ -1,7 +1,8 @@
 import { ROCKET_HEIGHT } from '../config';
 import { TAU } from '../math/util';
 import type { RocketView } from './rocketView';
-import type { Trajectory } from '../physics/trajectory';
+import type { Patch, Trajectory } from '../physics/trajectory';
+import { formatDuration } from '../sim/clock';
 import type { Camera } from './camera';
 import { context2d, makeCanvas, type Ctx } from './shapes';
 
@@ -64,21 +65,59 @@ function marker(ctx: Ctx, x: number, y: number, pointUp: boolean, color: string)
   ctx.fill();
 }
 
-/** Ap / Pe markers and the impact cross, in screen space. */
-export function drawMarkers(ctx: Ctx, cam: Camera, traj: Trajectory): void {
+/** A small ring where the path crosses into another sphere of influence. */
+function ring(ctx: Ctx, x: number, y: number, color: string): void {
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = 'rgba(3,6,16,0.75)';
+  ctx.beginPath();
+  ctx.arc(x, y, 5, 0, TAU);
+  ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+}
+
+/** The widest the patch's drawn points spread, in metres. */
+function patchSize(traj: Patch): number {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < traj.points.length; i += 2) {
+    x0 = Math.min(x0, traj.points[i]);
+    x1 = Math.max(x1, traj.points[i]);
+    y0 = Math.min(y0, traj.points[i + 1]);
+    y1 = Math.max(y1, traj.points[i + 1]);
+  }
+  return Math.max(x1 - x0, y1 - y0, 0);
+}
+
+/**
+ * Ap / Pe markers with their heights, the impact cross, and where the patch ends: "Moon
+ * encounter", "Leave Moon SOI", with countdowns. In screen space.
+ */
+export function drawMarkers(ctx: Ctx, cam: Camera, traj: Patch, first = true): void {
   cam.applyScreen(ctx);
+  // A later patch that is small on screen (a flyby seen from far out) keeps its markers but not
+  // their words, which would pile up; zoom in, or tap the body, to read them.
+  const words = first || patchSize(traj) * cam.zoom > 90;
   if (traj.apoapsis) {
     const [x, y] = cam.toScreen(traj.apoapsis.x, traj.apoapsis.y);
     marker(ctx, x, y, true, '#8fd8ff');
-    label(ctx, `Ap ${fmtAlt(traj.apoapsis.altitude)}`, x + 9, y, '#cdeeff');
+    if (words) label(ctx, `Ap ${fmtAlt(traj.apoapsis.altitude)}`, x + 9, y, '#cdeeff');
   }
   if (traj.periapsis) {
     const [x, y] = cam.toScreen(traj.periapsis.x, traj.periapsis.y);
     marker(ctx, x, y, false, '#ffb26b');
-    label(ctx, `Pe ${fmtAlt(traj.periapsis.altitude)}`, x + 9, y, '#ffe2c4');
+    if (words) label(ctx, `Pe ${fmtAlt(traj.periapsis.altitude)}`, x + 9, y, '#ffe2c4');
+  }
+  const n = traj.points.length;
+  if ((traj.end === 'enter' || traj.end === 'exit') && traj.next && n >= 2) {
+    const [x, y] = cam.toScreen(traj.points[n - 2], traj.points[n - 1]);
+    ring(ctx, x, y, '#78e2ff');
+    const what = traj.end === 'enter' ? `${traj.next.name} encounter` : `Leave ${traj.body.name} SOI`;
+    if (words) label(ctx, `${what} · ${formatDuration(traj.endTime)}`, x + 9, y, '#c8f2ff');
   }
   if (traj.impact) {
     const [x, y] = cam.toScreen(traj.impact.x, traj.impact.y);
+    label(ctx, `Impact in ${formatDuration(traj.impact.time)}`, x + 10, y, '#ffc2ba');
     ctx.lineCap = 'round';
     for (const [w, c] of [
       [5, 'rgba(3,6,16,0.75)'],

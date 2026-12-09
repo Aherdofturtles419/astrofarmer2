@@ -35,6 +35,7 @@ If VS Code says `npm` is not recognized, close VS Code completely and open it ag
 | Map view on / off | M | MAP button |
 | Reset to the pad | R | RESET button |
 | Zoom | + / −, mouse wheel | Pinch |
+| Centre the map on a body (on the map) | click it | Tap it (tap the rocket to go back) |
 | Pause / unpause | P | II button (top left) |
 | Warp faster / slower | . / , (full stop / comma) | » / « buttons |
 | Back to normal speed | / | « until 1× |
@@ -91,13 +92,14 @@ After a crash the game resets to the pad 3 seconds later. Fuel is unlimited.
   - Inverse-square gravity, thrust (twice the rocket's weight) and air drag, simulated in fixed steps of 1/120 s.
   - Above the air with the engine off, the rocket moves "on rails": its position comes straight from Kepler's equations, so orbits never drift and time warp costs nothing.
   - The predicted path is drawn ahead of the rocket, with Ap/Pe markers and a red ✕ where it would hit the ground (allowing for the ground turning while you fly).
-- **Camera:** it follows the rocket and zooms out as you climb. MAP view shows the whole planet and your orbit, north up against the stars: the orbit stays still and Earth turns under it.
+- **Camera:** it follows the rocket and zooms out as you climb. MAP view shows your body and your whole predicted path, north up against the stars: the orbit stays still and Earth turns under it. Tap the Moon or the Sun to centre on it, the rocket to come back; pinch out to the whole system.
+- **The map** shows the predicted path in up to 3 patches (Earth, then the Moon, then Earth again), with Ap/Pe, "Moon encounter · 25 min", "Leave Moon SOI" and impact markers. A *ghost* shows where the Moon will be when your path gets there, and on a near miss how far off and how early or late you are.
 
 ## Tests and checks
 
 | Command | What it does |
 |---|---|
-| `npm test` | Unit tests: orbit math, rocket physics (lift-off, landing, crashing, reaching orbit, east vs west), warp and skip, the clock, the predicted path, terrain, the bodies on their rails (periods, start positions, the Moon's locked face) and spheres of influence (falling into the Moon's, a flyby by warp vs. by stepping, escaping to the Sun). |
+| `npm test` | Unit tests: orbit math, rocket physics (lift-off, landing, crashing, reaching orbit, east vs west), warp and skip, the clock, the predicted path and its ghosts, terrain, the bodies on their rails (periods, start positions, the Moon's locked face) and spheres of influence (falling into the Moon's, a flyby by warp vs. by stepping, escaping to the Sun), and the first Moon trip (burn until the encounter shows, coast, capture into Moon orbit). |
 | `npm run check` | TypeScript type check. |
 | `npm run shots` | Opens the game in a hidden browser at S23 size (360×780 at 3× density) and saves screenshots of 12 situations to `screenshots/`. It also tests the keyboard and touch controls (including the time bar) and reports any browser console errors. Needs Chrome or Edge (or set `PHONE_BROWSER` to a Chrome binary). |
 | `npm run build` | Builds the finished site into `dist/` (plain files that can be hosted anywhere). |
@@ -111,14 +113,14 @@ src/
   config.ts        tuning numbers: the Sun, Earth and Moon, thrust, crash speeds, warp speeds, launch site layout
   sim/             clock.ts (universe time, pause, warp, skip)
   physics/         rocket.ts (forces, ground contact, crashes, rails), orbit.ts (Kepler), trajectory.ts (predicted path),
-                   soi.ts (sphere-of-influence crossings), transfer.ts (a ready-made Moon transfer, for tests)
+                   soi.ts (sphere-of-influence crossings), transfer.ts (a ready-made Moon transfer, for tests), ghosts.ts (where moons will be when the path gets near)
   world/           body.ts (the body format), system.ts (bodies on rails, spin, spheres of influence), home.ts (the Sun,
                    Earth and Moon), terrain.ts and air.ts (ground and air per body), planet.ts (Earth's terrain and lakes),
                    arc.ts (surface and space frames),
                    vegetation.ts, clouds.ts (drift and rain timing), cloudImage.ts
   render/          renderer.ts (draw order), camera.ts, bodies.ts (other bodies: in the sky, and as discs), rocketView.ts (the rocket on the turning ground), sky.ts,
                    ground.ts, launchSite.ts, rocketDraw.ts,
-                   weather.ts (clouds, rain), particles.ts (exhaust, explosion), overlay.ts (path, markers, dial)
+                   weather.ts (clouds, rain), particles.ts (exhaust, explosion), overlay.ts (path, markers, dial), mapView.ts (the map: orbits, spheres, ghosts, names)
   ui/              controls.ts, hud.ts, viewport.ts (window and phone sizing)
   math/            seeded random numbers, noise, small helpers
 scripts/           dev.mjs (dev server + phone window), shots.mjs (screenshot check)

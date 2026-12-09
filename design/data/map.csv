@@ -1,3 +1,3 @@
 id,value,unit,notes
 max_patches,3,count,"How many sphere-of-influence patches the predicted path shows ahead (KSP style)."
-ghost_near_orbit,2,x sphere of influence radius,"A body's ghost appears when the predicted path passes within this distance of the body's orbital path. Starting value, to tune."
+ghost_near_orbit,2,x sphere of influence radius,"A moon's ghost appears when a patch of the predicted path passes within this distance of the moon's orbital path without entering its sphere (an encounter always shows one). GHOST_NEAR_ORBIT in src/config.ts. Starting value, to tune."

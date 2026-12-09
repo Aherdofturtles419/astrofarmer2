@@ -78,6 +78,7 @@ Two views, switched with the Map button and joined by a short zoom animation.
 - Zooms from one vessel's orbit out to the whole Sun system (later, the galaxy).
 - Fixed orientation (doesn't turn with Earth).
 - Centred on the focused object (tap to change); its path stays in view.
+- *Built (milestone 1 step 5, `src/render/mapView.ts`):* bodies as discs with names (a moon drawn on top of its planet leaves the name to the planet), orbital paths as faint lines, moons' spheres of influence as dashed circles, the predicted path's patches in their own colours with markers, and ghosts. Centred on the rocket's body with the whole path in view; tap a body to centre on it (the Sun shows the whole system), tap the rocket to go back. Pinch zooms from about 1/4 of the fitted view in, out to the whole system. Not yet: dragging to pan, vessels other than the rocket, the astronaut.
 
 Surface and Flight both show **Map**, **Vessels** and **☰ Menu** buttons. In creative mode a small **time bar** is always visible: Pause, warp ◀ ▶ with the current speed, and Skip. *Built (milestone 1 step 2): top left, under the flight numbers, with the universe time below it; SKIP opens a row of presets.*
 

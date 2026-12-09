@@ -140,3 +140,74 @@ describe('on the Moon', () => {
     expect(Math.abs(r.radius - R)).toBeLessThan(1e-3);
   });
 });
+
+// How far before the Hohmann departure point to burn (rad): the ship gets there before the Moon.
+const LEAD = 0.1;
+
+describe('the first Moon trip (prototype rocket, unlimited fuel)', () => {
+  it('burns from low orbit until the map shows an encounter, coasts there and gets captured', () => {
+    // Circling Earth in low orbit, clockwise, a little before the departure point.
+    const depart = Math.atan2(moonTransfer(earth, moon, 0, LEO).y, moonTransfer(earth, moon, 0, LEO).x);
+    const v = Math.sqrt(earth.mu / LEO);
+    const start = depart + 0.4;
+    const r = coasting(earth, {
+      x: LEO * Math.cos(start),
+      y: LEO * Math.sin(start),
+      vx: v * Math.sin(start),
+      vy: -v * Math.cos(start),
+    });
+    let t = run(r, 0, 0.1);
+
+    // Coast (on-rails warp) until the departure point comes round.
+    // Burning a little early gets there before the Moon, passing in front of it rather than hitting it.
+    while (Math.abs(Math.atan2(r.y, r.x) - (depart + LEAD)) > 0.02) t += r.jump(1, t);
+
+    // Point prograde and burn until the predicted path meets the Moon, as a player watching the map would.
+    let burn = 0;
+    let patches = predictPath(earth, r, t, MAX_PATCHES);
+    while (patches[0].end !== 'enter') {
+      r.angle = Math.atan2(r.vy, r.vx);
+      r.throttle = 1;
+      t = run(r, t, 0.25);
+      burn += 0.25;
+      r.throttle = 0;
+      patches = predictPath(r.body, r, t, MAX_PATCHES);
+      expect(burn).toBeLessThan(600);
+    }
+    expect(patches[0].next).toBe(moon);
+    expect(patches[1].body).toBe(moon);
+    expect(patches[1].end).not.toBe('impact');
+
+    // Coast to the Moon's sphere of influence.
+    const leave = t;
+    run(r, t, 0.1);
+    t += 0.1;
+    while (r.body !== moon && t - leave < 4 * 3600) t += r.jump(30, t);
+    expect(r.body).toBe(moon);
+    expect((t - leave) / 60).toBeLessThan(60);
+
+    // Coast to the Moon periapsis, then burn retrograde until captured.
+    const pe = predictPath(moon, r, t, 1)[0].periapsis!;
+    t += r.jump(Math.max(0, pe.time - 20), t);
+    let captured = false;
+    for (let i = 0; i < 4000 && !captured; i++) {
+      r.angle = Math.atan2(-r.vy, -r.vx);
+      r.throttle = 1;
+      t = run(r, t, 0.05);
+      const o = orbitFromState(r, moon.mu);
+      captured = o.bound && o.apoapsis < moon.soi * 0.7;
+    }
+    r.throttle = 0;
+    expect(captured).toBe(true);
+    expect(r.crashed).toBe(false);
+    const o = orbitFromState(r, moon.mu);
+    expect(o.periapsis).toBeGreaterThan(moon.radius + moon.railsHeight);
+
+    // It stays in orbit round the Moon: a day later it is still there.
+    run(r, t, 1);
+    t += 1;
+    t += r.jump(86400, t);
+    expect(r.body).toBe(moon);
+    expect(r.crashed).toBe(false);
+  });
+});

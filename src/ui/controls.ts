@@ -16,6 +16,8 @@ export interface ControlActions {
   toggleSkipMenu(): void;
   /** Jump this many seconds ahead. */
   skip(seconds: number): void;
+  /** A quick tap on the game, at this point (CSS pixels from the top left of the game). */
+  tap(x: number, y: number): void;
 }
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -41,6 +43,8 @@ export class Controls {
   private readonly rightPointers = new Set<number>();
   private readonly canvasPointers = new Map<number, { x: number; y: number }>();
   private pinchDistance = 0;
+  /** Where and when the current touch on the game started, if it could still be a tap. */
+  private tapStart: { id: number; x: number; y: number; time: number } | null = null;
   private readonly actions: ControlActions;
   private readonly throttleEl: HTMLElement;
   private readonly leftEl: HTMLElement;
@@ -146,6 +150,8 @@ export class Controls {
       canvas.setPointerCapture(e.pointerId);
       this.canvasPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.canvasPointers.size === 2) this.pinchDistance = distance();
+      // A tap is one finger, put down and lifted quickly without moving far (a pinch is not).
+      this.tapStart = this.canvasPointers.size === 1 ? { id: e.pointerId, x: e.clientX, y: e.clientY, time: performance.now() } : null;
     });
     canvas.addEventListener('pointermove', (e) => {
       const p = this.canvasPointers.get(e.pointerId);
@@ -164,8 +170,21 @@ export class Controls {
       this.canvasPointers.delete(e.pointerId);
       this.pinchDistance = this.canvasPointers.size === 2 ? distance() : 0;
     };
-    canvas.addEventListener('pointerup', end);
-    canvas.addEventListener('pointercancel', end);
+    canvas.addEventListener('pointerup', (e) => {
+      const t = this.tapStart;
+      if (t && t.id === e.pointerId && performance.now() - t.time < 400 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 12) {
+        // The canvas may be drawn scaled (the desktop window): measure in the game's CSS pixels.
+        const rect = canvas.getBoundingClientRect();
+        const k = canvas.clientWidth / (rect.width || 1);
+        this.actions.tap((e.clientX - rect.left) * k, (e.clientY - rect.top) * k);
+      }
+      this.tapStart = null;
+      end(e);
+    });
+    canvas.addEventListener('pointercancel', (e) => {
+      this.tapStart = null;
+      end(e);
+    });
   }
 
   private setupKeys(): void {

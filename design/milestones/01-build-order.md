@@ -31,7 +31,7 @@ The order follows dependencies: the world's scale and clock first, because every
   The galaxy → star system → body → surface levels (`foundations/time-and-simulation.md`), drawing relative to the camera. The Sun fixed; Earth and the Moon on elliptical rails worked out from universe time. The Moon as a plain sphere with gravity. Vessels switch spheres of influence (patched conics).
   *Try it:* the Moon visible in the sky, moving; a rocket thrown hard enough falls into the Moon's gravity.
 
-- [ ] **5. The map.**
+- [x] **5. The map.** *Done 2026-12-09 (`src/render/mapView.ts`, `src/physics/ghosts.ts`): pinch from one orbit out to the whole system, tap a body to centre on it; patches with encounter, exit and impact markers; ghosts for encounters and near misses. A test flies the first Moon trip: burn until the encounter shows, coast, capture. Dragging to pan is not in yet.*
   The diagram view: bodies as discs, fixed orientation, pinch zoom out to the whole system, tap to focus. The predicted path with up to 3 patches, encounter and impact markers, and ghosts.
   *Try it:* **the first Moon trip**, with the prototype rocket (no fuel limit yet): aim using the ghost, enter the Moon's sphere of influence, crash or orbit.
 

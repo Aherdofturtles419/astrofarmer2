@@ -1,13 +1,14 @@
 import { ATMOSPHERE_HEIGHT, PLANET_RADIUS, WORLD_SEED } from '../config';
 import { smoothstep } from '../math/util';
 import type { RocketView } from './rocketView';
-import type { Trajectory } from '../physics/trajectory';
+import type { Patch } from '../physics/trajectory';
 import type { CloudField } from '../world/clouds';
 import type { Planet } from '../world/planet';
 import type { Body } from '../world/system';
 import type { Vegetation } from '../world/vegetation';
 import { BodyPainter, type PlacedBody } from './bodies';
 import { Camera } from './camera';
+import { MapView, type PlacedGhost } from './mapView';
 import { GroundView } from './ground';
 import { LaunchSiteView } from './launchSite';
 import { drawDial, drawMarkers, drawRocketMarker, drawTrajectory, makeVignette } from './overlay';
@@ -27,7 +28,13 @@ export interface Frame {
   rocket: RocketView;
   particles: Particles;
   /** The predicted path, one patch per sphere of influence, placed in the camera's frame. */
-  paths: readonly Trajectory[];
+  paths: readonly Patch[];
+  /** Where bodies will be when the path gets near them, placed in the camera's frame. */
+  ghosts: readonly PlacedGhost[];
+  /** 0 = the world view, 1 = the map (in between while switching). */
+  map: number;
+  /** How far the camera body's surface frame has turned now. */
+  turn: number;
   /** Seconds since the rocket left the pad, or −1 while it stands on it. */
   liftoffAge: number;
   /** Bottom safe-area inset in CSS pixels (phones with gesture bars). */
@@ -45,6 +52,7 @@ export class Renderer {
   private readonly sky: Sky;
   private readonly site: LaunchSiteView;
   private readonly bodies = new BodyPainter();
+  private readonly mapView = new MapView();
   private vignette: HTMLCanvasElement | null = null;
 
   constructor(canvas: HTMLCanvasElement, planet: Planet, vegetation: Vegetation, clouds: CloudField) {
@@ -89,6 +97,8 @@ export class Renderer {
     const { ctx, cam } = this;
     const [nearest, farthest] = cam.radialRange();
     const onEarth = f.body.id === 'earth';
+    // The map is a diagram: bodies as plain discs instead of the detailed ground.
+    const diagram = f.map > 0.5;
 
     this.sky.drawSpace(ctx, cam, !onEarth || farthest > PLANET_RADIUS + 0.55 * ATMOSPHERE_HEIGHT);
     if (onEarth && nearest < PLANET_RADIUS + ATMOSPHERE_HEIGHT) this.sky.drawAtmosphere(ctx, cam);
@@ -97,10 +107,14 @@ export class Renderer {
     const air = f.body.air;
     const camAltitude = Math.hypot(cam.x, cam.y) - f.body.radius;
     const skyAir = air ? air.density(camAltitude) : 0;
-    this.bodies.drawSky(ctx, cam, f.others, 1 - smoothstep(0.03, 0.01, cam.zoom), 1 - 0.3 * skyAir);
-    this.bodies.drawDiscs(ctx, cam, f.others);
+    this.bodies.drawSky(ctx, cam, f.others, (1 - smoothstep(0.03, 0.01, cam.zoom)) * (1 - f.map), 1 - 0.3 * skyAir);
+    const mapAlpha = smoothstep(0.3, 0.8, f.map);
+    this.mapView.drawOrbits(ctx, cam, f.body, f.others, f.turn, mapAlpha);
+    this.bodies.drawDiscs(ctx, cam, f.others, diagram ? 3 : 1.2);
 
-    if (onEarth) {
+    if (diagram) {
+      this.bodies.drawDiscs(ctx, cam, [{ body: f.body, x: 0, y: 0 }], 3);
+    } else if (onEarth) {
       this.ground.prepare(cam);
       this.weather.drawRain(ctx, cam, f.time);
       this.ground.drawCrust(ctx, cam);
@@ -115,12 +129,14 @@ export class Renderer {
       this.bodies.drawPlainGround(ctx, cam, f.body);
     }
 
+    this.mapView.drawLabels(ctx, cam, f.body, f.others, f.ghosts, mapAlpha);
+
     // The predicted path goes behind the rocket and its smoke; its labels go on top of everything.
     f.paths.forEach((p, i) => drawTrajectory(ctx, cam, p, i));
     f.particles.drawSmoke(ctx, cam);
     if (!f.rocket.crashed) drawRocket(ctx, cam, f.rocket, f.time);
     f.particles.drawFire(ctx, cam);
-    for (const p of f.paths) drawMarkers(ctx, cam, p);
+    f.paths.forEach((p, i) => drawMarkers(ctx, cam, p, i === 0));
     drawRocketMarker(ctx, cam, f.rocket);
 
     cam.applyScreen(ctx);

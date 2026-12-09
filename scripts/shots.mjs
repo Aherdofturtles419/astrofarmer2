@@ -120,6 +120,26 @@ await shot('transfer', () => {
   g.skip(1500);
   window.__game.debug.advance(1);
 });
+await shot('map-transfer', () => {
+  // The map just after the burn for the Moon: three patches, the encounter and its ghost.
+  window.__game.debug.moonTransfer();
+  window.__game.debug.map(true);
+  window.__game.debug.advance(2);
+});
+await shot('map-moon', () => {
+  // The same trip with the map centred on the Moon (as a tap on it does).
+  window.__game.debug.moonTransfer();
+  window.__game.debug.map(true);
+  window.__game.debug.focus('moon');
+  window.__game.debug.advance(2);
+});
+await shot('map-system', () => {
+  // Pinched all the way out: the Sun, Earth's orbit and the Moon's.
+  window.__game.debug.orbit();
+  window.__game.debug.map(true);
+  window.__game.debug.focus('sun');
+  window.__game.debug.advance(2);
+});
 await shot('moon', () => {
   window.__game.debug.landOnMoon();
   window.__game.debug.advance(1);

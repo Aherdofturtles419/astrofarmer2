@@ -4,8 +4,10 @@ import { orbitFromState, type StateVec } from './physics/orbit';
 import { Rocket } from './physics/rocket';
 import { moonTransfer } from './physics/transfer';
 import { formatDuration, formatUniverseTime, UniverseClock } from './sim/clock';
-import { placePatch, predictPath, type Patch, type Trajectory } from './physics/trajectory';
+import { findGhosts } from './physics/ghosts';
+import { placePatch, predictPath, type Patch } from './physics/trajectory';
 import type { PlacedBody } from './render/bodies';
+import type { PlacedGhost } from './render/mapView';
 import { Particles } from './render/particles';
 import { Renderer } from './render/renderer';
 import { RocketView } from './render/rocketView';
@@ -54,6 +56,13 @@ export class Game {
   private mapMode = false;
   private mapBlend = 0;
   private userZoom = 1;
+  /** What the map is centred on: a body the player tapped, or null for the rocket's own body and path. */
+  private mapFocus: Body | null = null;
+  /** The player's pinch zoom on the map, on top of the zoom that fits the focus. */
+  private mapUserZoom = 1;
+  /** Where the map centre was when the focus last changed, and how far it has moved to the new one (0..1). */
+  private focusFrom: [number, number] = [0, 0];
+  private focusBlend = 1;
   private followZoomLog = 0;
   private mapZoomLog = 0;
   private resetTimer = -1;
@@ -64,7 +73,9 @@ export class Game {
   /** The predicted path, one patch per sphere of influence, each in its body's space frame... */
   private patches: Patch[] = [];
   /** ...and as drawn, in the camera body's surface frame. */
-  private viewPaths: Trajectory[] = [];
+  private viewPaths: Patch[] = [];
+  /** Where bodies will be when the path gets near them, placed in the camera's frame. */
+  private ghosts: PlacedGhost[] = [];
   /** The other bodies, placed in the camera body's surface frame. */
   private placed: PlacedBody[] = [];
 
@@ -80,8 +91,10 @@ export class Game {
       toggleMap: () => this.setMap(!this.mapMode),
       reset: () => this.reset(),
       zoom: (f) => {
-        this.userZoom = clamp(this.userZoom * f, 0.25, 8);
+        if (this.mapMode) this.mapUserZoom *= f;
+        else this.userZoom = clamp(this.userZoom * f, 0.25, 8);
       },
+      tap: (x, y) => this.tap(x, y),
       togglePause: () => this.clock.setPaused(!this.clock.paused),
       warpFaster: () => this.clock.warpUp(this.rocket.canJump),
       warpSlower: () => this.clock.warpDown(),
@@ -227,6 +240,9 @@ export class Game {
   setMap(on: boolean): void {
     this.mapMode = on;
     this.userZoom = 1;
+    this.mapUserZoom = 1;
+    this.mapFocus = null;
+    this.focusBlend = 1;
     this.hud.setMapActive(on);
   }
 
@@ -338,6 +354,11 @@ export class Game {
     // as the orbit is in space.
     this.viewPaths = this.patches.map((p) => placePatch(p, r.body, now, turn, this.mapBlend < 0.5));
     this.placed = this.placeBodies(now, turn);
+    this.ghosts = findGhosts(this.patches, now).map((g) => {
+      const at = g.body.relativeTo(r.body, now + g.time);
+      const [x, y] = toSurface(at.x, at.y, turn);
+      return { ...g, x, y };
+    });
     this.updateCamera(dt);
     this.updateHud(dt);
   }
@@ -365,6 +386,9 @@ export class Game {
       rocket: this.view,
       particles: this.particles,
       paths: this.viewPaths,
+      ghosts: this.ghosts,
+      map: this.mapBlend,
+      turn: this.turn,
       liftoffAge: this.liftoffTime < 0 ? -1 : this.time - this.liftoffTime,
       safeBottom: this.viewport.safeBottom,
       flying: !r.landed && !r.crashed,
@@ -477,20 +501,29 @@ export class Game {
     const tx = r.x + offset * Math.sin(up);
     const ty = r.y - offset * Math.cos(up);
 
-    const o = this.patches[0]?.orbit;
-    const far = Number.isFinite(body.soi) ? body.soi : 4 * R;
-    const extent = clamp(o && o.bound ? o.apoapsis : r.radius * 1.15, R + body.railsHeight + 150, Math.max(4 * R, far));
-    const mapZoom = (Math.min(cam.width, cam.height) * 0.47) / extent;
+    // The map: centred on the focused body (or on the rocket's body, fitting its whole path),
+    // zoomed to fit, then the player's pinch on top, from one orbit out to the whole system.
+    const [fx, fy, extent] = this.mapTarget();
+    const half = Math.min(cam.width, cam.height) * 0.47;
+    const mapZoom = half / extent;
     this.mapZoomLog += (Math.log(mapZoom) - this.mapZoomLog) * k;
+    const systemSize = Math.max(...this.home.system.bodies.map((x) => x.farthest + (Number.isFinite(x.soi) ? x.soi : 0)));
+    const mapZoomNow = clamp(Math.exp(this.mapZoomLog) * this.mapUserZoom, (0.4 * half) / systemSize, 0.25);
+    // Keep the pinch within those limits, so zooming back the other way responds at once.
+    this.mapUserZoom = mapZoomNow / Math.exp(this.mapZoomLog);
+    this.focusBlend = Math.min(1, this.focusBlend + dt * 2.5);
+    const fb = smoothstep(0, 1, this.focusBlend);
+    const mx = mix(this.focusFrom[0], fx, fb);
+    const my = mix(this.focusFrom[1], fy, fb);
 
-    // Map view: blend to a view of the whole planet, north up in space: the map turns with the
-    // stars, so orbits stay still on screen and the planet turns under them.
+    // Map view: blend to the map, north up in space: the map turns with the stars, so orbits
+    // stay still on screen and the planet turns under them.
     this.mapBlend += ((this.mapMode ? 1 : 0) - this.mapBlend) * (1 - Math.exp(-dt * 4));
     const b = smoothstep(0, 1, this.mapBlend);
     const turn = this.turn;
-    cam.x = mix(tx, 0, b);
-    cam.y = mix(ty, 0, b);
-    cam.zoom = clamp(Math.exp(mix(Math.log(followZoom), this.mapZoomLog + Math.log(this.userZoom), b)), 1e-6, 12);
+    cam.x = mix(tx, mx, b);
+    cam.y = mix(ty, my, b);
+    cam.zoom = clamp(Math.exp(mix(Math.log(followZoom), Math.log(mapZoomNow), b)), 1e-7, 12);
     const followUp = Math.atan2(ty, tx);
     cam.up = followUp + wrapAngle(Math.PI / 2 + turn - followUp) * b;
     cam.skyTurn = turn;
@@ -499,6 +532,55 @@ export class Game {
     cam.shakeX = (Math.random() - 0.5) * 2 * shake;
     cam.shakeY = (Math.random() - 0.5) * 2 * shake;
     cam.refresh();
+  }
+
+  /** Where the map looks (camera frame) and how far from there it must show (m). */
+  private mapTarget(): [number, number, number] {
+    const focus = this.mapFocus;
+    const ref = this.body;
+    if (!focus) {
+      // The rocket's body, with the whole predicted path in view.
+      let far = Math.max(this.view.radius * 1.15, ref.radius + ref.railsHeight + 150);
+      for (const p of this.viewPaths) {
+        for (let i = 0; i < p.points.length; i += 2) far = Math.max(far, Math.hypot(p.points[i], p.points[i + 1]));
+      }
+      return [0, 0, far * 1.02];
+    }
+    const placed = this.placed.find((p) => p.body === focus);
+    const [x, y] = placed ? [placed.x, placed.y] : [0, 0];
+    const extent = Number.isFinite(focus.soi)
+      ? Math.max(focus.soi, 3 * focus.radius)
+      : 1.1 * Math.max(...focus.children.map((c) => c.farthest));
+    return [x, y, extent];
+  }
+
+  /**
+   * A tap on the game (CSS pixels from the top left). On the map, tapping a body centres the
+   * map on it; tapping the rocket goes back to following the rocket's own body and path.
+   */
+  tap(sx: number, sy: number): void {
+    if (!this.mapMode) return;
+    const cam = this.renderer.cam;
+    const candidates: { focus: Body | null; x: number; y: number; r: number }[] = [
+      { focus: null, x: this.view.x, y: this.view.y, r: 0 },
+      { focus: this.body, x: 0, y: 0, r: this.body.radius },
+      ...this.placed.map((p) => ({ focus: p.body, x: p.x, y: p.y, r: p.body.radius })),
+    ];
+    let best: (typeof candidates)[number] | null = null;
+    let bestDist = 26; // a thumb's reach, in CSS pixels outside the disc
+    for (const c of candidates) {
+      const [px, py] = cam.toScreen(c.x, c.y);
+      const d = Math.hypot(px - sx, py - sy) - c.r * cam.zoom;
+      if (d < bestDist) {
+        bestDist = d;
+        best = c;
+      }
+    }
+    if (!best || best.focus === this.mapFocus) return;
+    this.focusFrom = [cam.x, cam.y];
+    this.focusBlend = 0;
+    this.mapFocus = best.focus;
+    this.mapUserZoom = 1;
   }
 
   /** Debug helper: put the rocket in flight round `body`, coasting, with `place` setting its position and velocity. */
@@ -582,6 +664,16 @@ export class Game {
       this.controls.throttle = 0;
     },
     map: (on = true): void => this.setMap(on),
+    /** Centre the map on a body ('sun', 'earth', 'moon'), or on the rocket (null). */
+    focus: (bodyId: string | null): void => {
+      this.mapFocus = bodyId ? this.home.system.get(bodyId) : null;
+      this.mapUserZoom = 1;
+      this.focusBlend = 1;
+    },
+    /** Multiply the map zoom (as a pinch does). */
+    mapZoom: (f: number): void => {
+      this.mapUserZoom *= f;
+    },
     zoom: (z: number): void => {
       this.userZoom = z;
     },

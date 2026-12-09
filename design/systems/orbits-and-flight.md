@@ -127,6 +127,12 @@ Phase B, step 4 (2026-12-09):
 - **Readouts on an airless body:** speeds against the ground below 15% of the body's radius (about 1.2 km on the Moon), against the stars above (`AIRLESS_SURFACE_SPEEDS`). The status names the body when it isn't Earth ("ORBIT · MOON"), and a message marks each sphere-of-influence change.
 - **The predicted path** follows the patches (`predictPath`, up to 3), each drawn round its own body, placed where that body will be when the ship enters the patch; patches have their own colours. Markers, ghosts and the map come in step 5.
 
+Phase B, step 5 (2026-12-09):
+
+- **Path markers:** each patch shows its Ap and Pe; where it ends, a ring with "Moon encounter · 25 min" or "Leave Moon SOI · 44 min"; an impact cross with "Impact in …". Later patches that are small on screen keep their markers but drop the words, so they don't pile up (zoom in or tap the body to read them).
+- **Ghosts** (`src/physics/ghosts.ts`): where a moon will be when the path gets near it. With an encounter, a faint copy of the moon and its sphere at the moment of entry. Without one, when a patch passes within `ghost_near_orbit` × the moon's sphere radius of the moon's orbital path (`../data/map.csv`), the copy shows where the moon will be as the ship crosses, with "Moon: miss 30 km, 4 min early". Early means burn later (or slower); late means burn sooner.
+- **The first Moon trip** is checked by a test: from a 3.6 km orbit, burn prograde a little before the Hohmann departure point until the map shows an encounter (about 10 s at full thrust), coast about half an hour into the Moon's sphere, burn retrograde at the Moon periapsis until captured, and still be in orbit a day later.
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 
