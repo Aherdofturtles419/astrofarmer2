@@ -29,15 +29,19 @@ If VS Code says `npm` is not recognized, close VS Code completely and open it ag
 
 | Action | Keyboard | Touch / mouse |
 |---|---|---|
+| Walk left / right (on foot, hold) | A / D, ← / → | ◀ ▶ buttons, bottom left |
+| Run (on foot) | hold Shift while walking | tap ◀ or ▶, then press and hold it again |
+| Jump (on foot) | J or Space | JUMP button, bottom right |
+| Enter the VAB, board a landed vessel, get out | E | The green button that shows when you can |
 | Throttle up / down (hold) | W / S, ↑ / ↓, Shift | Drag the bar on the right, or tap a spot on it |
 | Full throttle / cut engine | Z / X | Drag the bar to the top / bottom |
 | Rotate left / right (hold) | A / D, ← / → | The two round buttons, bottom left |
 | Map view on / off | M | MAP button |
-| Reset to the pad (recovers the rocket you're flying) | R | RESET button |
+| Reset to the pad (recovers the rocket you're flying; on foot, rolls out a fresh one and leaves the rest) | R | RESET button |
 | SAS mode: off, hold, prograde, retrograde | T | SAS button (above STAGE) |
 | Open the parachutes | C | CHUTES button (above SAS, while there are packed ones) |
 | Fire the next stage | Space | Hold STAGE (above the rotate buttons) for half a second |
-| Vessel list: switch, recover, delete all debris | V | VESSELS button |
+| Vessel list: switch, recover, delete all debris (the astronaut on foot has a row too) | V | VESSELS button |
 | Rocket editor and design library | B | BUILD button (under VESSELS) |
 | Save slots: play, rename, export, delete, new game, import | Esc | ☰ button (under VESSELS) |
 | Zoom | + / −, mouse wheel | Pinch |
@@ -59,9 +63,15 @@ The world keeps running while the game is closed. There is nothing to press: the
 
 **Save slots:** ☰ opens the save-picker. Each slot is a universe of its own that keeps running while you play another; PLAY catches it up. NEW GAME starts a fresh one at T+ 0. EXPORT downloads a slot as a `.json` file and IMPORT adds one back as a new slot, for backups and for moving a game between the computer and the phone. Saves stay in the browser on this device (clearing the site's data deletes them, so export anything you want to keep).
 
+## The astronaut
+
+A new game starts **on foot**, with your astronaut standing in front of the VAB at sunrise. Walk with ◀ ▶ (tap and hold again to run) and JUMP. In front of the VAB, **ENTER VAB** opens the rocket editor; LAUNCH from there puts the astronaut aboard the new rocket on the pad. Or walk to the pad (about 250 m to the right) and **BOARD** the rocket standing there. After landing anywhere, **GET OUT** puts the astronaut on the ground beside the vessel: on the Moon the same jump goes about six times higher and lasts six times longer, and speeding up and stopping are slow and slippery. Deep water stops the astronaut at the shore. Buildings don't block them: they walk in front.
+
+If the vessel the astronaut is in crashes, they die, and a new astronaut (a new name) appears in front of the VAB. On foot while the game is closed, the astronaut stands still where they were. In the vessel list, the astronaut's row switches back to walking them; its RECOVER brings them home to the VAB (creative mode's rescue for one stranded on the Moon). A crew capsule can still be flown without the astronaut aboard, so RESET and the vessel list work as before.
+
 ## Building rockets
 
-**BUILD** (B) opens the rocket editor on the design you edited last; its ◀ button opens the **design library**: every design with a picture and its Δv, and NEW DESIGN, OPEN, RENAME, COPY, EXPORT, DELETE (tap twice) and IMPORT. Designs save as you build and are shared by every save slot (the prototype, Moon rocket, probe and lander are there to start with).
+**BUILD** (B) opens the rocket editor from anywhere (creative mode; on foot, ENTER VAB does the same) on the design you edited last; its ◀ button opens the **design library**: every design with a picture and its Δv, and NEW DESIGN, OPEN, RENAME, COPY, EXPORT, DELETE (tap twice) and IMPORT. Designs save as you build and are shared by every save slot (the prototype, Moon rocket, probe and lander are there to start with).
 
 In the editor:
 
@@ -132,9 +142,9 @@ After a crash the game resets to the pad 3 seconds later.
 
 | Command | What it does |
 |---|---|
-| `npm test` | Unit tests: the rocket editor (a three-stage Moon rocket built from scratch, staged automatically; built bottom up and still keeping the crew when staging; undo and redo; moving and removing with mirror twins; side boosters; staging warnings; size swaps), saving (a vessel in every state: landed, flying, on rails, finishing its flight, broken, with parachutes and a half-drained battery, goes into a save and back and then flies on exactly as the original; save version upgrades), catch-up (a rocket left burning, a day skipped, the same result in one go or in pieces, solar charging while away, a week away with 9 vessels timed) and the event queue, sunlight (sunrise, day length, Moon phases, solar and lunar eclipses) and the light it gives, the sky colour table (noon blue, red sunsets), clouds and rain (the same whether played or skipped), the parts (the table matches the CSV, the prototype's mass, thrust and Δv, fuel draining and fuel groups), staging (a two-stage flight to orbit while the dropped stage falls and is destroyed out of sight; pieces split where they were) and the physics bubble, turning from parts (wheels, fins, gimbals, off-centre thrust, SAS hold, prograde and retrograde) and electricity (solar panels by day only, a probe running flat at night and waking up, alternators, charging during a skip), breaking (a gentle Moon landing breaks nothing, a hard one snaps one leg, parts break one by one, pieces become vessels, the same fall always breaks the same parts), parachutes and water (a splashdown that floats, water forgiving harder hits than ground, chutes tearing when opened too fast, opening with their stage), orbit math, rocket physics (lift-off, landing, crashing, reaching orbit with fuel to spare, east vs west), warp and skip, the clock, the predicted path and its ghosts, terrain (Earth and the Moon: maria, craters, no cliffs), the bodies on their rails (periods, start positions, the Moon's locked face) and spheres of influence (falling into the Moon's, a flyby by warp vs. by stepping, escaping to the Sun), and the first Moon trip (burn until the encounter shows, coast, capture into Moon orbit). |
+| `npm test` | Unit tests: the astronaut (walk and run speeds, a jump about six times higher and longer on the Moon than on Earth, slow speeding-up in low gravity, stopping at a lake's shore, sliding back from ground too steep), the rocket editor (a three-stage Moon rocket built from scratch, staged automatically; built bottom up and still keeping the crew when staging; undo and redo; moving and removing with mirror twins; side boosters; staging warnings; size swaps), saving (a vessel in every state: landed, flying, on rails, finishing its flight, broken, with parachutes and a half-drained battery, goes into a save and back and then flies on exactly as the original; save version upgrades; the astronaut aboard or on foot), catch-up (a rocket left burning, a day skipped, the same result in one go or in pieces, solar charging while away, a week away with 9 vessels timed) and the event queue, sunlight (sunrise, day length, Moon phases, solar and lunar eclipses) and the light it gives, the sky colour table (noon blue, red sunsets), clouds and rain (the same whether played or skipped), the parts (the table matches the CSV, the prototype's mass, thrust and Δv, fuel draining and fuel groups), staging (a two-stage flight to orbit while the dropped stage falls and is destroyed out of sight; pieces split where they were) and the physics bubble, turning from parts (wheels, fins, gimbals, off-centre thrust, SAS hold, prograde and retrograde) and electricity (solar panels by day only, a probe running flat at night and waking up, alternators, charging during a skip), breaking (a gentle Moon landing breaks nothing, a hard one snaps one leg, parts break one by one, pieces become vessels, the same fall always breaks the same parts), parachutes and water (a splashdown that floats, water forgiving harder hits than ground, chutes tearing when opened too fast, opening with their stage), orbit math, rocket physics (lift-off, landing, crashing, reaching orbit with fuel to spare, east vs west), warp and skip, the clock, the predicted path and its ghosts, terrain (Earth and the Moon: maria, craters, no cliffs), the bodies on their rails (periods, start positions, the Moon's locked face) and spheres of influence (falling into the Moon's, a flyby by warp vs. by stepping, escaping to the Sun), and the first Moon trip (burn until the encounter shows, coast, capture into Moon orbit). |
 | `npm run check` | TypeScript type check. |
-| `npm run shots` | Opens the game in a hidden browser at S23 size (360×780 at 3× density) and saves screenshots of about 30 situations (including a staged Moon rocket, its dropped stage, the vessel list, a probe on the night side and by day, a lander snapping a leg on the Moon, parachutes opening and a splashdown in a lake, sunrise, sunset, dusk, night, a moonlit night, a night launch and eclipses, a day away, the save-picker, and the rocket editor and design library) to `screenshots/`. It also tests the keyboard and touch controls (including the time bar, the STAGE hold, SAS and the vessel list), saving (save, reload the page, find the same vessels; a new game in a second slot and back), the editor (drag cards to build, mirror, long-press to remove, undo, launch with the pad taken) and reports any browser console errors. Needs Chrome or Edge (or set `PHONE_BROWSER` to a Chrome binary). |
+| `npm run shots` | Opens the game in a hidden browser at S23 size (360×780 at 3× density) and saves screenshots of about 30 situations (including a staged Moon rocket, its dropped stage, the vessel list, a probe on the night side and by day, a lander snapping a leg on the Moon, parachutes opening and a splashdown in a lake, sunrise, sunset, dusk, night, a moonlit night, a night launch and eclipses, a day away, the save-picker, the rocket editor and design library, and the astronaut by the VAB, at the pad, out of the lander on the Moon mid-jump, as a marker far out, and a new astronaut after a crash) to `screenshots/`. It also tests the keyboard and touch controls (including the time bar, the STAGE hold, SAS and the vessel list), saving (save, reload the page, find the same vessels; a new game in a second slot and back), the editor (drag cards to build, mirror, long-press to remove, undo, launch with the pad taken), walking (the ◀ ▶ and JUMP buttons, ENTER VAB, BOARD, GET OUT, a new astronaut after a crash) and reports any browser console errors. Needs Chrome or Edge (or set `PHONE_BROWSER` to a Chrome binary). |
 | `npm run parts` | Copies `design/data/parts.csv` into `src/vessel/partTable.ts`. Run it after changing the CSV (a test fails until you do). |
 | `npm run build` | Builds the finished site into `dist/` (plain files that can be hosted anywhere). |
 
@@ -148,7 +158,7 @@ src/
   designs.ts       the design library and the rocket editor: open, save, rename, copy, delete, export / import, launch
   config.ts        tuning numbers: the Sun, Earth and Moon, thrust, crash speeds, warp speeds, launch site layout
   sim/             clock.ts (universe time, pause, warp, skip), fleet.ts (every vessel: the physics bubble, background flights, staging, catch-up),
-                   events.ts (the event queue)
+                   events.ts (the event queue), astronaut.ts (walking, running, jumping on any body; names)
   save/            format.ts (the save file: the world to plain JSON and back, save version upgrades)
   platform/        saveStore.ts (save slots in the browser's IndexedDB, export and import files)
   physics/         rocket.ts (forces, ground contact, crashes, rails), orbit.ts (Kepler), trajectory.ts (predicted path),
@@ -158,7 +168,7 @@ src/
                    arc.ts (surface and space frames), sunlight.ts (the Sun, phases, eclipses), light.ts (light colours),
                    scattering.ts (the sky colour table), vegetation.ts, clouds.ts (drift and rain from time), cloudImage.ts
   render/          renderer.ts (draw order), camera.ts, bodies.ts (other bodies: in the sky, and as discs, with phases), light.ts (the world layer and its lighting), rocketView.ts (the rocket on the turning ground), sky.ts, skyView.ts (the sky from the colour table),
-                   ground.ts, launchSite.ts, rocketDraw.ts,
+                   ground.ts, launchSite.ts, rocketDraw.ts, astronautDraw.ts (the astronaut and their marker),
                    weather.ts (clouds, rain), particles.ts (exhaust, explosion), overlay.ts (path, markers, dial), mapView.ts (the map: orbits, spheres, ghosts, names)
   vessel/          parts.ts (the parts catalog, from partTable.ts, which `npm run parts` copies out of design/data/parts.csv), design.ts (rocket designs, their layout and paint; the built-in designs), editor.ts (the rocket editor's rules: attach points, snapping, mirror, move, undo),
                    staging.ts (automatic staging, per-stage Δv, warnings), designFile.ts (the design library's format), assembly.ts (a vessel's parts: mass, centre of mass, fuel, thrust)
@@ -182,7 +192,7 @@ Coming from Python:
 - **Left out by request:** heating from flying fast through the air.
 - **In the concept art but not requested:** thunderstorms, lightning, and the darker ground under storms.
 - **From the brief, still to do:**
-  - Dragging to pan the camera. The camera always follows the rocket; MAP gives the overview.
+  - Dragging to pan the camera. The camera always follows the rocket or the astronaut; MAP gives the overview.
   - A GitHub repository and the GitHub Actions deploy. This folder isn't a git repository yet.
 - **Not tried on a real S23 yet.** The desktop window draws at 1 canvas pixel per screen pixel. The S23 has a 3× screen, and the game caps it at 2× to keep it fast. `npm run dev:lan` is the way to try it.
 - **First load:** in a fresh browser profile the first load takes about 2 seconds. During that time the game draws a launch, an orbit, the map, a crash and rain once behind the loading screen, so they don't stutter the first time you see them.

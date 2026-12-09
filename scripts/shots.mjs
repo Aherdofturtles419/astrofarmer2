@@ -299,6 +299,33 @@ await shot('away-day', () => {
   console.log(`after a day away: ${JSON.stringify(d.rows())}`);
 });
 
+// Step 16: the astronaut. On foot by the VAB, at the pad, out of the lander on the Moon, mid-jump.
+await shot('astronaut', () => {
+  const d = window.__game.debug;
+  d.walk();
+  d.walkFor(1.2, 1);
+});
+await shot('astronaut-pad', () => {
+  const d = window.__game.debug;
+  d.walk(-40 - 6);
+  d.walkFor(0.4, 1);
+  console.log(`at the pad, the context button says ${d.action()}`);
+});
+await shot('moon-walk', () => {
+  const d = window.__game.debug;
+  d.drop('Lander', 'moon', 0.5, 0);
+  d.advance(2);
+  console.log(`landed on the Moon, the context button says ${d.action(true)}`);
+  d.walkFor(1.5, 1);
+  d.walkFor(0.9, 1, false, true);
+});
+await shot('astronaut-far', () => {
+  const d = window.__game.debug;
+  d.walk();
+  d.zoom(0.1);
+  d.advance(1);
+});
+
 // Real input, with the game running in real time: keyboard first, then touch.
 const problems = [];
 const state = () => page.evaluate(() => window.__game.debug.state());
@@ -309,7 +336,8 @@ const extra = () =>
   });
 if (!only.length || only.includes('controls')) {
   await page.evaluate(() => {
-    window.__game.game.reset();
+    // Aboard the rocket on the pad (the shots before may have left the astronaut walking).
+    window.__game.debug.at(400);
     window.__game.debug.vessels(false);
   });
   const start = await extra();
@@ -525,6 +553,58 @@ if (!only.length || only.includes('editor')) {
   await page.evaluate(() => window.__game.designs.close());
   const found = problems.length - already;
   console.log(found ? `editor: ${found} problem(s)` : 'editor: drag to build, mirror, remove, undo, staging, launch and the library all work');
+  for (const p of problems.slice(already)) console.log(`  ${p}`);
+}
+
+// Step 16: walking with the real buttons, entering the VAB, boarding, getting out, and a new
+// astronaut after a crash.
+if (!only.length || only.includes('walking')) {
+  const already = problems.length;
+  const astro = () => page.evaluate(() => window.__game.debug.astronaut());
+  await page.evaluate(() => {
+    window.__game.debug.at(400);
+    window.__game.debug.walk();
+  });
+  const start = await astro();
+  const right = await page.locator('#b-walk-right').boundingBox();
+  await page.mouse.move(right.x + right.width / 2, right.y + right.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(900);
+  await page.mouse.up();
+  const walked = await astro();
+  if (!(walked.s > start.s + 0.5)) problems.push(`holding ▶ did not walk right: ${start.s} -> ${walked.s}`);
+  await page.locator('#b-jump').tap();
+  await page.waitForTimeout(80);
+  if ((await astro()).grounded) problems.push('JUMP did not leave the ground');
+  await page.waitForTimeout(900);
+  if ((await page.locator('#b-act').textContent()) !== 'ENTER VAB') problems.push(`in front of the VAB the context button says ${await page.locator('#b-act').textContent()}`);
+  await page.keyboard.press('KeyE');
+  await page.waitForTimeout(400);
+  if (!(await page.evaluate(() => window.__game.designs.isOpen))) problems.push('E in front of the VAB did not open the editor');
+  await page.evaluate(() => window.__game.designs.close());
+  // To the pad and aboard; then out again.
+  await page.evaluate(() => window.__game.debug.walk(-40 - 5));
+  await page.waitForTimeout(200);
+  await page.locator('#b-act').tap();
+  await page.waitForTimeout(200);
+  const aboard = await astro();
+  if (aboard.inside !== 'Prototype' || aboard.walking) problems.push(`BOARD did not put the astronaut in the rocket: ${JSON.stringify(aboard)}`);
+  if (!(await page.locator('#throttle').isVisible())) problems.push('the throttle is not back after boarding');
+  await page.locator('#b-act', { hasText: 'GET OUT' }).tap();
+  await page.waitForTimeout(200);
+  const out = await astro();
+  if (out.inside !== null || !out.walking) problems.push(`GET OUT did not put the astronaut on the ground: ${JSON.stringify(out)}`);
+  // A crash with the astronaut aboard: a new astronaut appears at the VAB, on foot.
+  await page.evaluate(() => {
+    const d = window.__game.debug;
+    d.crash();
+    d.advance(9);
+  });
+  const next = await astro();
+  if (next.serial !== out.serial + 1 || !next.walking) problems.push(`no new astronaut after the crash: ${JSON.stringify(next)}`);
+  await page.screenshot({ path: join(OUT, 'new-astronaut.png') });
+  const found = problems.length - already;
+  console.log(found ? `walking: ${found} problem(s)` : 'walking: buttons, jump, VAB, board, get out and a new astronaut all work');
   for (const p of problems.slice(already)) console.log(`  ${p}`);
 }
 

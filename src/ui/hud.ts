@@ -183,6 +183,22 @@ export class Hud {
     this.set(el, packed > 1 ? `CHUTES · ${packed}` : 'CHUTE');
   }
 
+  private readonly actButton = byId('b-act');
+  private readonly phone = byId('phone');
+
+  /** The context button (ENTER VAB, BOARD ..., GET OUT): hidden when there is nothing to do here. */
+  setAction(label: string | null): void {
+    const el = this.actButton;
+    const hide = label === null;
+    if (el.classList.contains('hidden') !== hide) el.classList.toggle('hidden', hide);
+    if (label !== null) this.set(el, label);
+  }
+
+  /** On foot: the walking controls replace the flight controls. */
+  setWalking(on: boolean): void {
+    if (this.phone.classList.contains('walking') !== on) this.phone.classList.toggle('walking', on);
+  }
+
   /** The STAGE button: how many stages are left (hidden at 0), and how far the hold has got (0..1). */
   setStage(left: number, progress: number): void {
     const hide = left <= 0;

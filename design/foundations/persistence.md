@@ -85,6 +85,10 @@ Step 15 (2026-12-09):
 - **Format version 2:** each vessel saves its paint (the colours of the design it was built from), and the game notes keep the whole design RESET rolls out instead of a built-in design's name (so it doesn't depend on the design library). The upgrade from version 1 gives old vessels the prototype's paint and looks the design up by name among the built-in ones (the prototype if not found); a test upgrades a version-1 save.
 - **The design library** (`src/designs.ts`, format in `src/vessel/designFile.ts`): a third IndexedDB store, `designs` (database version 2), one record per design (id, when last changed, the design format version, the design). Its own format version (`DESIGN_VERSION` 1, with `DESIGN_UPGRADES` like the slots'); a design that can't be read is skipped with a warning. The first time, the built-in designs (prototype, Moon rocket, probe, lander) are put in it. The design open last is remembered in `meta`. Designs save half a second after each change, and that is also a key moment for the slot's save. Export writes `<name>.rocket.json` (`{ kind: "astrofarmer-design", version, design }`); Import checks it (every part known, the parts lay out) and adds it under a free name.
 
+Step 16 (2026-12-09):
+
+- **Format version 3:** the astronaut (`SavedAstronaut`): name and serial, the vessel they are inside (its place in the list) or the body, arc position and height where they stand, whether the player is walking them, and the stripe colour. Speeds aren't saved: on loading, an astronaut on foot stands on the ground where they were. The upgrade from version 2 puts the first astronaut aboard the active vessel (someone was flying it). Tests: the astronaut comes back aboard the same vessel, or on foot on the Moon mid-jump (standing, walking, same place), and a version-2 save upgrades.
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 - **Opening the game** goes straight into the slot played last (no screen in between). After time away, a message says how long ("AWAY 3 h 12 m") and how many vessels were destroyed meanwhile.

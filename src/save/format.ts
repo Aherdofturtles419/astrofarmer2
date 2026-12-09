@@ -12,10 +12,12 @@
 // Python comparison: `writeSave` is like a `to_dict()` and `readSave` like a `from_dict()`;
 // `upgradeSave` is a chain of migrations, like Django's or Alembic's.
 
+import { Astronaut, astronautName, type Crew } from '../sim/astronaut';
 import { UniverseClock } from '../sim/clock';
 import { Fleet } from '../sim/fleet';
 import { Rocket, SAS_MODES, type SasMode, type VesselMemory } from '../physics/rocket';
 import { Assembly, type LivePart } from '../vessel/assembly';
+import { ASTRONAUT, VAB_S } from '../config';
 import { BUILT_IN_DESIGNS, DEFAULT_PAINT, PROTOTYPE, type AttachAt, type Paint, type RocketDesign } from '../vessel/design';
 import { part } from '../vessel/parts';
 import type { StarSystem } from '../world/system';
@@ -23,8 +25,9 @@ import type { StarSystem } from '../world/system';
 /**
  * The save format this version of the game writes. Bump it with an upgrade in UPGRADES.
  * 1: milestone 1 step 13. 2: step 15, each vessel's paint and the whole design RESET rolls out.
+ * 3: step 16, the astronaut.
  */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 /** One part of a vessel: where it sits (its placement) and what is left of it (its live state). */
 export interface SavedPart {
@@ -83,6 +86,22 @@ export interface SavedEvent {
   vessel: number;
 }
 
+/** The astronaut (version 3): who they are and where (astronaut.md, "State"). */
+export interface SavedAstronaut {
+  name: string;
+  serial: number;
+  /** The body they stand on (when on foot), and where: arc position and height of the feet (surface frame). */
+  body: string;
+  s: number;
+  h: number;
+  /** The vessel they are in (a place in `vessels`), or null on foot. */
+  inside: number | null;
+  /** On foot and controlled by the player. */
+  walking: boolean;
+  /** Accent colour of the design they last flew (the stripe on their suit). */
+  accent: string;
+}
+
 /** Game-level notes that aren't the simulation but make reopening feel the same. */
 export interface SavedGameNotes {
   /** The design RESET rolls out: the whole design (version 2), so it doesn't depend on the design library. */
@@ -116,6 +135,7 @@ export interface SaveFile {
   active: number;
   /** The event queue, soonest first. */
   events: SavedEvent[];
+  astronaut: SavedAstronaut;
   game: SavedGameNotes;
 }
 
@@ -126,6 +146,7 @@ export interface World {
   clock: UniverseClock;
   fleet: Fleet;
   infiniteFuel: boolean;
+  crew: Crew;
   game: SavedGameNotes;
 }
 
@@ -237,6 +258,7 @@ export function writeSave(world: World, realTime: number): SaveFile {
     vessels: vessels.map(writeVessel),
     active: vessels.indexOf(fleet.active),
     events: fleet.queue.items.map((e) => ({ time: e.time, type: e.type, vessel: vessels.indexOf(e.vessel) })),
+    astronaut: writeAstronaut(world.crew, vessels),
     game: { ...world.game, design: structuredClone(world.game.design) },
   };
 }
@@ -257,14 +279,40 @@ export function readSave(raw: unknown, system: StarSystem, realTime: number): { 
     const v = vessels[e.vessel];
     if (v && v !== active) fleet.schedule(v);
   }
+  const crew = readAstronaut(save.astronaut, vessels, system);
   const clock = new UniverseClock(save.clock.universeTime);
   clock.setPaused(save.clock.paused);
   // Universe time = saved universe time + real time since (time-and-simulation.md); never backwards.
   const awaySeconds = save.clock.paused ? 0 : Math.max(0, realTime - save.clock.realTime);
   return {
-    world: { seed: save.seed, clock, fleet, infiniteFuel: save.creative.infiniteFuel, game: { ...save.game, design: structuredClone(save.game.design) } },
+    world: { seed: save.seed, clock, fleet, infiniteFuel: save.creative.infiniteFuel, crew, game: { ...save.game, design: structuredClone(save.game.design) } },
     awaySeconds,
   };
+}
+
+export function writeAstronaut(crew: Crew, vessels: readonly Rocket[]): SavedAstronaut {
+  const a = crew.astronaut;
+  const inside = crew.inside ? vessels.indexOf(crew.inside) : -1;
+  return {
+    name: a.name,
+    serial: a.serial,
+    body: a.body.id,
+    s: a.s,
+    h: a.h,
+    inside: inside >= 0 ? inside : null,
+    walking: crew.walking && inside < 0,
+    accent: crew.accent,
+  };
+}
+
+export function readAstronaut(s: SavedAstronaut, vessels: readonly Rocket[], system: StarSystem): Crew {
+  const a = new Astronaut(s.name, s.serial, system.get(s.body));
+  a.s = s.s;
+  a.h = s.h;
+  // On foot they stand where they were (a jump in progress has landed by the time anyone looks).
+  a.settle();
+  const inside = s.inside === null ? null : (vessels[s.inside] ?? null);
+  return { astronaut: a, inside, walking: s.walking && !inside, accent: s.accent };
 }
 
 /**
@@ -280,6 +328,23 @@ export const UPGRADES: Record<number, (old: Record<string, unknown>) => Record<s
     const game = old.game as Record<string, unknown>;
     const design = BUILT_IN_DESIGNS.find((d) => d.name === game.design) ?? PROTOTYPE;
     return { ...old, vessels, game: { ...game, design: structuredClone(design) } };
+  },
+  // 2 → 3 (step 16): the astronaut. Older saves had no astronaut, but someone was flying the
+  // active vessel: the first astronaut is aboard it.
+  2: (old) => {
+    const vessels = old.vessels as { paint: Paint }[];
+    const active = old.active as number;
+    const astronaut: SavedAstronaut = {
+      name: astronautName(1),
+      serial: 1,
+      body: 'earth',
+      s: VAB_S + ASTRONAUT.spawnFromVab,
+      h: 0,
+      inside: active,
+      walking: false,
+      accent: vessels[active]?.paint.accent ?? DEFAULT_PAINT.accent,
+    };
+    return { ...old, astronaut };
   },
 };
 

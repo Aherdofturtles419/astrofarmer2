@@ -156,6 +156,15 @@ export class Planet implements Terrain {
     return h;
   }
 
+  /**
+   * What the astronaut stands on: the ground, or the top of the launch pad's slab (not its mount),
+   * with a short ramp up at each end so they walk onto it.
+   */
+  floorHeight(s: number): number {
+    const fromPad = Math.abs(wrapDelta(s, PAD_S, CIRCUMFERENCE));
+    return this.height(s) + PAD_SLAB_TOP * (1 - smoothstep(PAD_SLAB_HALF - 4, PAD_SLAB_HALF, fromPad));
+  }
+
   /** Outward-facing unit normal of the terrain at s, in the surface frame. */
   normal(s: number): [number, number] {
     return slopeNormal((x) => this.height(x), PLANET_RADIUS, s);

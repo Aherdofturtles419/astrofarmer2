@@ -86,6 +86,15 @@
           </button>
         </div>
 
+        <!-- On foot (milestone 1 step 16): walk left / right (tap twice and hold to run), jump. -->
+        <div id="walk-buttons">
+          <button id="b-walk-left" class="round" type="button" aria-label="Walk left">◀</button>
+          <button id="b-walk-right" class="round" type="button" aria-label="Walk right">▶</button>
+        </div>
+        <button id="b-jump" class="round" type="button">JUMP</button>
+        <!-- What the astronaut can do here: ENTER VAB, BOARD a vessel, GET OUT. Hidden when nothing. -->
+        <button id="b-act" class="hidden" type="button"></button>
+
         <!-- Fuel and delta-v (milestone 1 step 9): fuel the lit engines can reach, and the speed change it gives. -->
         <div id="fuel">
           <div class="row"><span class="k">FUEL</span><span class="v" id="fuel-pct">100%</span></div>

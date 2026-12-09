@@ -1,4 +1,4 @@
-import { KEY_THROTTLE_RATE, SKIP_PRESETS, STAGE_HOLD_TIME } from '../config';
+import { KEY_THROTTLE_RATE, RUN_DOUBLE_TAP, SKIP_PRESETS, STAGE_HOLD_TIME } from '../config';
 import { clamp } from '../math/util';
 import { formatDuration } from '../sim/clock';
 
@@ -28,6 +28,10 @@ export interface ControlActions {
   cycleSas(): void;
   /** Open the parachutes. */
   openChutes(): void;
+  /** Jump (on foot: the JUMP button, J, or Space). */
+  jump(): void;
+  /** The context button: ENTER VAB, BOARD, GET OUT (E). */
+  act(): void;
   /** A quick tap on the game, at this point (CSS pixels from the top left of the game). */
   tap(x: number, y: number): void;
 }
@@ -43,6 +47,7 @@ function byId<T extends HTMLElement>(id: string): T {
  *
  * Touch / mouse: drag the throttle bar, hold the rotate buttons, pinch or scroll to zoom.
  * Keyboard: W/S or ↑/↓ or Shift throttle up/down, Z full, X cut, A/D or ←/→ rotate,
+ * On foot: A/D or ←/→ walk, hold Shift to run, J or Space jump, E the context button (enter, board, get out).
  * M map, R reset, +/− zoom, Space stage, V vessel list, B the rocket editor, Esc the ☰ menu (save slots), T SAS mode; creative time tools: P pause, comma / full stop warp slower /
  * faster (as in KSP), slash back to normal speed. (Ctrl is avoided on purpose: Ctrl+W would
  * close the window.)
@@ -58,6 +63,9 @@ export class Controls {
   private readonly held = new Set<string>();
   private readonly leftPointers = new Set<number>();
   private readonly rightPointers = new Set<number>();
+  /** Fingers on the walk buttons, and whether each is running (it tapped twice and held). */
+  private readonly walkLeft = new Map<number, boolean>();
+  private readonly walkRight = new Map<number, boolean>();
   private readonly canvasPointers = new Map<number, { x: number; y: number }>();
   private pinchDistance = 0;
   /** Where and when the current touch on the game started, if it could still be a tap. */
@@ -66,16 +74,28 @@ export class Controls {
   private readonly throttleEl: HTMLElement;
   private readonly leftEl: HTMLElement;
   private readonly rightEl: HTMLElement;
+  private readonly walkLeftEl: HTMLElement;
+  private readonly walkRightEl: HTMLElement;
 
   constructor(canvas: HTMLCanvasElement, actions: ControlActions) {
     this.actions = actions;
     this.throttleEl = byId('throttle');
     this.leftEl = byId('b-left');
     this.rightEl = byId('b-right');
+    this.walkLeftEl = byId('b-walk-left');
+    this.walkRightEl = byId('b-walk-right');
     this.setupThrottle();
     this.setupTurnButton(this.leftEl, this.leftPointers);
     this.setupTurnButton(this.rightEl, this.rightPointers);
     this.setupStageButton(byId('b-stage'));
+    this.setupWalkButton(byId('b-walk-left'), this.walkLeft);
+    this.setupWalkButton(byId('b-walk-right'), this.walkRight);
+    const jump = byId('b-jump');
+    jump.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      actions.jump();
+    });
+    byId('b-act').addEventListener('click', () => actions.act());
     this.setupCanvas(canvas);
     this.setupKeys();
     byId('b-map').addEventListener('click', () => actions.toggleMap());
@@ -109,6 +129,18 @@ export class Controls {
     return (left ? 1 : 0) - (right ? 1 : 0);
   }
 
+  /** On foot: −1 walk left, +1 walk right, 0 stand (the walk buttons, A/D or the arrow keys). */
+  get walk(): number {
+    const left = this.walkLeft.size > 0 || this.held.has('left');
+    const right = this.walkRight.size > 0 || this.held.has('right');
+    return (right ? 1 : 0) - (left ? 1 : 0);
+  }
+
+  /** On foot: run instead of walk (a walk button tapped twice and held, or Shift held). */
+  get running(): boolean {
+    return [...this.walkLeft.values(), ...this.walkRight.values()].some((r) => r) || this.held.has('up');
+  }
+
   /** How far the STAGE button hold has got, 0..1 (0 when not held). */
   get stageProgress(): number {
     return this.stageHeld < 0 ? 0 : Math.min(1, this.stageHeld / STAGE_HOLD_TIME);
@@ -128,6 +160,29 @@ export class Controls {
     if (this.held.has('down')) this.throttle = clamp(this.throttle - KEY_THROTTLE_RATE * dt, 0, 1);
     this.leftEl.classList.toggle('pressed', this.leftPointers.size > 0 || this.held.has('left'));
     this.rightEl.classList.toggle('pressed', this.rightPointers.size > 0 || this.held.has('right'));
+    this.walkLeftEl.classList.toggle('pressed', this.walkLeft.size > 0);
+    this.walkRightEl.classList.toggle('pressed', this.walkRight.size > 0);
+  }
+
+  /**
+   * A walk button: held to walk. Tapped and then held again within RUN_DOUBLE_TAP seconds, it
+   * runs (the double-tap-and-hold of astronaut.md, "Mobile UI").
+   */
+  private setupWalkButton(el: HTMLElement, pointers: Map<number, boolean>): void {
+    let lastDown = -Infinity;
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const t = performance.now() / 1000;
+      pointers.set(e.pointerId, t - lastDown < RUN_DOUBLE_TAP);
+      lastDown = t;
+      el.setPointerCapture(e.pointerId);
+    });
+    const end = (e: PointerEvent): void => {
+      pointers.delete(e.pointerId);
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('lostpointercapture', end);
   }
 
   private setupThrottle(): void {
@@ -271,6 +326,12 @@ export class Controls {
           break;
         case 'Space':
           this.actions.stage();
+          break;
+        case 'KeyJ':
+          this.actions.jump();
+          break;
+        case 'KeyE':
+          this.actions.act();
           break;
         case 'KeyV':
           this.actions.toggleVessels();

@@ -11,6 +11,8 @@ export interface VesselRow {
   where: string;
   active: boolean;
   canSwitch: boolean;
+  /** What the SWITCH button says on the active row (FLYING, or WALKING for the astronaut). */
+  activeLabel?: string;
   debris: boolean;
 }
 
@@ -74,7 +76,7 @@ export class VesselList {
       where.className = 'where';
       where.textContent = r.where;
       info.append(name, where);
-      line.append(info, button(r.active ? 'FLYING' : 'SWITCH', () => a.switchTo(r.id), r.active || !r.canSwitch), button('RECOVER', () => a.recover(r.id)));
+      line.append(info, button(r.active ? (r.activeLabel ?? 'FLYING') : 'SWITCH', () => a.switchTo(r.id), r.active || !r.canSwitch), button('RECOVER', () => a.recover(r.id)));
       return line;
     });
     const tools = document.createElement('div');

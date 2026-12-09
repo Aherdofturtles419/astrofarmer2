@@ -16,6 +16,7 @@ import { MoonGroundView } from './moonGround';
 import { drawDial, drawMarkers, drawRocketMarker, drawTrajectory, makeVignette } from './overlay';
 import type { Particles } from './particles';
 import { drawRocket } from './rocketDraw';
+import { drawAstronaut, drawAstronautMarker, type AstronautView } from './astronautDraw';
 import { context2d } from './shapes';
 import { WorldLight } from './light';
 import { Sky, skyColour, SPACE_RGB } from './sky';
@@ -31,7 +32,10 @@ export interface Frame {
   body: Body;
   /** The other bodies, placed in that frame. */
   others: readonly PlacedBody[];
-  rocket: RocketView;
+  /** The vessel being flown, or null while the player walks (it is then among `vessels` if it is here). */
+  rocket: RocketView | null;
+  /** The astronaut, when on foot on the camera's body. */
+  astronaut: AstronautView | null;
   /** Other vessels near enough to draw (same body), in the surface frame. */
   vessels: readonly RocketView[];
   /** Size of the vessel rolled out last (m): the launch tower is built to fit it. */
@@ -205,13 +209,17 @@ export class Renderer {
     // The predicted path goes over the smoke and behind the rocket; its labels go on top of everything.
     f.paths.forEach((p, i) => drawTrajectory(ctx, cam, p, i));
     for (const v of f.vessels) if (!v.crashed) drawRocket(ctx, cam, v, f.time, light.rocket(v));
-    if (!f.rocket.crashed) drawRocket(ctx, cam, f.rocket, f.time, light.rocket(f.rocket));
+    if (f.rocket && !f.rocket.crashed) drawRocket(ctx, cam, f.rocket, f.time, light.rocket(f.rocket));
+    // The astronaut on a layer in front of buildings and vessels (astronaut.md, "Walking").
+    const a = f.astronaut;
+    if (a && !diagram) drawAstronaut(ctx, cam, a, light.object(a.x, a.y, Math.atan2(a.y, a.x)));
     f.particles.drawFire(ctx, cam);
     f.paths.forEach((p, i) => drawMarkers(ctx, cam, p, i === 0));
-    drawRocketMarker(ctx, cam, f.rocket);
+    if (f.rocket) drawRocketMarker(ctx, cam, f.rocket);
+    if (a) drawAstronautMarker(ctx, cam, a);
 
     cam.applyScreen(ctx);
     if (this.vignette) ctx.drawImage(this.vignette, 0, 0, cam.width, cam.height);
-    if (!f.rocket.crashed) drawDial(ctx, cam, f.rocket, f.safeBottom, f.flying, !f.body.air);
+    if (f.rocket && !f.rocket.crashed) drawDial(ctx, cam, f.rocket, f.safeBottom, f.flying, !f.body.air);
   }
 }

@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { PHYSICS_DT, WORLD_SEED } from '../config';
 import { Rocket } from '../physics/rocket';
+import { Astronaut } from '../sim/astronaut';
 import { UniverseClock } from '../sim/clock';
 import { Fleet } from '../sim/fleet';
 import { DEFAULT_PAINT, LANDER, MOON_ROCKET, PROBE, PROTOTYPE, type RocketDesign } from '../vessel/design';
@@ -14,7 +15,11 @@ const home = buildHomeSystem();
 const { earth, moon, system, moonTerrain, planet } = home;
 
 function world(fleet: Fleet, time: number): World {
-  return { seed: WORLD_SEED, clock: new UniverseClock(time), fleet, infiniteFuel: false, game: { design: PROTOTYPE, launched: true, liftoffTime: -1, zoom: 1 } };
+  // The astronaut aboard the active vessel, as in a game in flight.
+  const astronaut = new Astronaut('Ada Okafor', 1, earth);
+  astronaut.standAt(earth, -290);
+  const crew = { astronaut, inside: fleet.active, walking: false, accent: '#d64e2a' };
+  return { seed: WORLD_SEED, clock: new UniverseClock(time), fleet, infiniteFuel: false, crew, game: { design: PROTOTYPE, launched: true, liftoffTime: -1, zoom: 1 } };
 }
 
 /** Through JSON and back, as a save on disk would be, loaded at the same real time it was saved. */
@@ -203,6 +208,42 @@ describe('the save format', () => {
   });
 });
 
+describe('the astronaut', () => {
+  it('comes back aboard the same vessel', () => {
+    const a = new Rocket(earth, PROTOTYPE);
+    a.placeOnPad(earth, 0);
+    const b = dropped(moon, LANDER, moonTerrain.flatMareSpot(0), 0, 0);
+    const fleet = new Fleet(a);
+    fleet.add(b);
+    const w = world(fleet, 0);
+    w.crew.inside = b;
+    const back = reload(w);
+    expect(back.crew.inside).toBe(back.fleet.vessels[1]);
+    expect(back.crew.astronaut.name).toBe('Ada Okafor');
+  });
+
+  it('comes back on foot where they stood, standing on the ground, still walking', () => {
+    const r = new Rocket(moon, LANDER);
+    const s = moonTerrain.flatMareSpot(0) + 12;
+    r.standAt(moon, s - 12, 0);
+    const w = world(new Fleet(r), 0);
+    const astronaut = new Astronaut('Leo Brandt', 2, moon);
+    astronaut.standAt(moon, s);
+    // Mid-jump when saved.
+    astronaut.step(0.1, { dir: 1, run: false, jump: true });
+    w.crew = { astronaut, inside: null, walking: true, accent: '#3a7bd5' };
+    const back = reload(w).crew;
+    expect(back.inside).toBeNull();
+    expect(back.walking).toBe(true);
+    expect(back.astronaut.body).toBe(moon);
+    expect(back.astronaut.s).toBeCloseTo(astronaut.s, 9);
+    expect(back.astronaut.grounded).toBe(true);
+    expect(back.astronaut.h).toBeCloseTo(moonTerrain.height(astronaut.s), 9);
+    expect(back.accent).toBe('#3a7bd5');
+    expect(back.astronaut.serial).toBe(2);
+  });
+});
+
 describe('save versions', () => {
   it('runs every upgrade in order, like database migrations', () => {
     const upgrades = {
@@ -218,12 +259,24 @@ describe('save versions', () => {
     r.placeOnPad(earth, 0);
     const v2 = writeSave(world(new Fleet(r), 0), 0) as unknown as Record<string, unknown>;
     // What step 13 wrote: no paint, the design by name.
+    const { astronaut: _astronaut, ...noAstronaut } = v2;
     const vessels = (v2.vessels as Record<string, unknown>[]).map(({ paint: _paint, ...v }) => v);
-    const v1 = { ...v2, version: 1, vessels, game: { ...(v2.game as object), design: 'Moon rocket' } };
+    const v1 = { ...noAstronaut, version: 1, vessels, game: { ...(v2.game as object), design: 'Moon rocket' } };
     const { world: w } = readSave(JSON.parse(JSON.stringify(v1)), system, 0);
     expect(w.game.design).toEqual(MOON_ROCKET);
     expect(w.fleet.active.parts.paint).toEqual(DEFAULT_PAINT);
     expect(w.fleet.active.name).toBe('Moon rocket');
+  });
+
+  it('upgrades a version 2 save: the first astronaut is aboard the active vessel', () => {
+    const r = new Rocket(earth, LANDER);
+    r.placeOnPad(earth, 0);
+    const { astronaut: _astronaut, ...v2 } = writeSave(world(new Fleet(r), 0), 0);
+    const { world: w } = readSave(JSON.parse(JSON.stringify({ ...v2, version: 2 })), system, 0);
+    expect(w.crew.inside).toBe(w.fleet.active);
+    expect(w.crew.walking).toBe(false);
+    expect(w.crew.astronaut.serial).toBe(1);
+    expect(w.crew.accent).toBe(w.fleet.active.parts.paint.accent);
   });
 
   it('refuses saves from a newer game, and things that are not saves', () => {

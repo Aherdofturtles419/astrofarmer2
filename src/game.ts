@@ -1,4 +1,4 @@
-import { AUTOSAVE_INTERVAL, AWAY_GAP, CIRCUMFERENCE, INFINITE_FUEL_AND_POWER, MAX_PATCHES, PAD_RANGE, PAD_S, PHYSICS_DT, RESET_DELAY, WORLD_SEED } from './config';
+import { ASTRONAUT, AUTOSAVE_INTERVAL, AWAY_GAP, CIRCUMFERENCE, INFINITE_FUEL_AND_POWER, MAX_PATCHES, PAD_RANGE, PAD_S, PHYSICS_DT, RESET_DELAY, VAB_S, WALK_VIEW, WORLD_SEED } from './config';
 import { clamp, mix, smoothstep, wrapAngle, wrapDelta } from './math/util';
 import { orbitFromState, type StateVec } from './physics/orbit';
 import { Rocket, SAS_MODES } from './physics/rocket';
@@ -6,6 +6,8 @@ import { moonTransfer } from './physics/transfer';
 import type { World } from './save/format';
 import { formatDuration, formatUniverseTime, now, UniverseClock } from './sim/clock';
 import { Fleet, type CatchUpSummary } from './sim/fleet';
+import { Astronaut, astronautName, STAND, type Crew, type WalkInput } from './sim/astronaut';
+import type { AstronautView } from './render/astronautDraw';
 import { findGhosts } from './physics/ghosts';
 import { placePatch, predictPath, type Patch } from './physics/trajectory';
 import type { PlacedBody } from './render/bodies';
@@ -24,7 +26,7 @@ import type { Planet } from './world/planet';
 import type { Body } from './world/system';
 import { Vegetation } from './world/vegetation';
 import { Assembly } from './vessel/assembly';
-import { BUILT_IN_DESIGNS, PROTOTYPE, type RocketDesign } from './vessel/design';
+import { BUILT_IN_DESIGNS, DEFAULT_PAINT, PROTOTYPE, type RocketDesign } from './vessel/design';
 /**
  * On the pad the view slides this fraction of the screen width (negative: towards the VAB, to
  * the west), so the rocket stands a little right of the middle, clear of the fuel panel.
@@ -42,8 +44,19 @@ const GROUND_VIEW_MIN = 120;
  * second); if the computer falls further behind, the game slows down instead.
  */
 const MAX_STEPS = 64;
+/** Closest the camera gets (CSS pixels per metre): the astronaut about 100 px tall (ui-mobile.md, "Camera"). */
+const MAX_ZOOM = 60;
 
 type StatusKind = '' | 'good' | 'warn' | 'bad';
+
+/** The vessel list's id for the astronaut's row (vessels are numbered from 1). */
+const ASTRONAUT_ROW = 0;
+
+/** Widest a vessel reaches out from its centre line, at its feet (m): for boarding and getting out. */
+function halfWidth(v: Rocket): number {
+  const p = v.parts;
+  return Math.max(p.stackRadius, ...p.contacts.map((c) => Math.abs(c.a - p.comA)));
+}
 
 /** The whole prototype: world, rocket, camera, controls and the per-frame loop. */
 /** "LANDING LEGS", "ENGINE AND FUEL TANK": what broke, for the message. */
@@ -86,6 +99,14 @@ export class Game {
   readonly controls: Controls;
   readonly hud: Hud;
   readonly viewport: Viewport;
+  /** The astronaut: aboard a vessel or on foot (astronaut.md). Replaced when a save slot loads. */
+  crew: Crew;
+  /** JUMP was pressed since the last frame. */
+  private jumpQueued = false;
+  /** Walk controls set by the debug helper walkFor, in place of the buttons. */
+  private debugWalk: WalkInput | null = null;
+  /** The astronaut as drawn this frame (on foot on the camera's body), or null. */
+  private astronautView: AstronautView | null = null;
   /** Universe time, warp, pause and skip. Replaced when a save slot loads. */
   clock = new UniverseClock();
   /**
@@ -138,20 +159,23 @@ export class Game {
     this.home = buildHomeSystem();
     this.planet = this.home.planet;
     this.fleet = new Fleet(new Rocket(this.home.earth, this.design));
+    // Until a save slot loads: the first astronaut, aboard the rocket on the pad.
+    this.crew = { astronaut: this.spawnAstronaut(1), inside: this.fleet.active, walking: false, accent: DEFAULT_PAINT.accent };
     this.vegetation = new Vegetation(this.planet, WORLD_SEED);
     this.clouds = new CloudField(WORLD_SEED);
     this.renderer = new Renderer(canvas, this.planet, this.vegetation, this.clouds);
     this.hud = new Hud();
     this.controls = new Controls(canvas, {
       toggleMap: () => this.setMap(!this.mapMode),
-      reset: () => this.reset(),
+      // While walking, RESET leaves the vessel the astronaut got out of where it is.
+      reset: () => this.reset(this.design, this.crew.walking),
       zoom: (f) => {
         if (this.mapMode) this.mapUserZoom *= f;
         else this.userZoom = clamp(this.userZoom * f, 0.25, 8);
       },
       tap: (x, y) => this.tap(x, y),
       togglePause: () => this.clock.setPaused(!this.clock.paused),
-      warpFaster: () => this.clock.warpUp(this.rocket.canJump),
+      warpFaster: () => this.clock.warpUp(this.canWarp),
       warpSlower: () => this.clock.warpDown(),
       stopWarp: () => this.clock.stopWarp(),
       toggleSkipMenu: () => this.hud.showSkipMenu(),
@@ -162,6 +186,10 @@ export class Game {
       openEditor: () => this.hooks.openEditor(),
       cycleSas: () => this.cycleSas(),
       openChutes: () => this.openChutes(),
+      jump: () => {
+        this.jumpQueued = true;
+      },
+      act: () => this.contextAction()?.run(),
     });
     this.vessels = new VesselList({
       switchTo: (id) => this.switchTo(id),
@@ -219,9 +247,8 @@ export class Game {
    * (time-and-simulation.md), so a path that dips into the air carries on as a flight.
    */
   skip(seconds: number): void {
-    const r = this.rocket;
     this.hud.showSkipMenu(false);
-    if (!r.canJump) {
+    if (!this.canWarp) {
       this.hud.showMessage('CAN\'T SKIP NOW\ncoast in space or land first', 'bad', 2.5);
       return;
     }
@@ -244,6 +271,8 @@ export class Game {
     const from = clock.time;
     const s = this.fleet.catchUp(from + seconds);
     clock.skip(seconds);
+    // On foot, the astronaut stands still while time jumps (astronaut.md, "Offline behavior").
+    if (!this.crew.inside) this.crew.astronaut.settle();
     // The engines may have been shut down on the way (background_flight_limit).
     this.controls.throttle = r.throttle;
     // A liftoff during the catch-up happened out of sight: no LIFTOFF message for it.
@@ -260,6 +289,7 @@ export class Game {
     this.viewPaths = [];
     this.clouds.update(this.time);
     this.syncView();
+    this.checkCrew();
     this.saveSoon = true;
     return s;
   }
@@ -278,6 +308,7 @@ export class Game {
       clock: this.clock,
       fleet: this.fleet,
       infiniteFuel: this.infiniteFuel,
+      crew: this.crew,
       game: { design: this.design, launched: this.launched, liftoffTime: this.liftoffTime, zoom: this.userZoom },
     };
   }
@@ -290,6 +321,7 @@ export class Game {
     this.clock = w.clock;
     this.fleet = w.fleet;
     this.infiniteFuel = w.infiniteFuel;
+    this.crew = w.crew;
     this.design = w.game.design;
     const pad = Assembly.fromDesign(this.design);
     this.padVessel = { height: pad.height, radius: pad.stackRadius };
@@ -332,6 +364,9 @@ export class Game {
     this.ids.clear();
     this.vessels.setOpen(false);
     this.reset(PROTOTYPE);
+    // The first astronaut, next to the VAB at sunrise with the pad in view (astronaut.md).
+    this.crew = { astronaut: this.spawnAstronaut(1), inside: null, walking: true, accent: DEFAULT_PAINT.accent };
+    this.syncView();
     this.userZoom = 1;
     this.clouds.update(this.time);
     this.snapCamera();
@@ -461,14 +496,51 @@ export class Game {
     return this.fleet.vessels.find((v) => this.ids.get(v) === id);
   }
 
-  /** Vessels drawn with the active one: in the same body's sphere, and not still finishing a flight. */
+  /**
+   * Vessels drawn besides the one being flown: on the camera's body, and not still finishing a
+   * flight. While walking, nothing is being flown, so the active vessel is one of these too.
+   */
   private get visibleOthers(): Rocket[] {
-    return this.fleet.visibleOn(this.body).filter((v) => v !== this.rocket);
+    return this.fleet.visibleOn(this.body).filter((v) => this.crew.walking || v !== this.rocket);
   }
 
-  /** The body the camera is on: the one whose sphere of influence the rocket is in. */
+  /** The body the camera is on: the astronaut's while walking, else the one whose sphere of influence the rocket is in. */
   get body(): Body {
-    return this.rocket.body;
+    return this.crew.walking ? this.crew.astronaut.body : this.rocket.body;
+  }
+
+  /** True while the player walks the astronaut (instead of flying a vessel). */
+  get walking(): boolean {
+    return this.crew.walking;
+  }
+
+  /**
+   * Warp on rails and time skip need the active vessel on rails or landed (as before), and an
+   * astronaut on foot standing still.
+   */
+  private get canWarp(): boolean {
+    return this.rocket.canJump && (this.crew.inside !== null || this.crew.astronaut.still);
+  }
+
+  /** A new astronaut (number `serial`), standing next to the VAB on Earth. */
+  private spawnAstronaut(serial: number): Astronaut {
+    const a = new Astronaut(astronautName(serial), serial, this.home.earth);
+    a.standAt(this.home.earth, VAB_S + ASTRONAUT.spawnFromVab);
+    return a;
+  }
+
+  /** True if `v` stands on Earth's launch pad. */
+  private atPad(v: Rocket): boolean {
+    const earth = this.home.earth;
+    if (v.body !== earth || !v.landed) return false;
+    const [sx, sy] = toSurface(v.x, v.y, earth.turnAt(this.time));
+    return Math.abs(wrapDelta(arcOf(sx, sy), PAD_S, CIRCUMFERENCE)) < PAD_RANGE;
+  }
+
+  /** Arc position of a vessel's centre on its body's ground, now (m, surface frame). */
+  private arcOfVessel(v: Rocket): number {
+    const [sx, sy] = toSurface(v.x, v.y, v.body.turnAt(this.physicsTime));
+    return Math.atan2(sx, sy) * v.body.radius;
   }
 
   /** Universe time the physics has reached (a fraction of a step behind the clock). */
@@ -486,6 +558,26 @@ export class Game {
     const turn = this.turn;
     this.view.update(this.rocket, turn);
     for (const v of this.visibleOthers) this.viewOf(v).update(v, turn);
+    // The astronaut, when on foot on the camera's body.
+    const c = this.crew;
+    const a = c.astronaut;
+    if (!c.inside && a.body === this.body) {
+      const R = a.body.radius;
+      const phi = a.s / R;
+      const r = R + a.h;
+      this.astronautView = {
+        x: r * Math.sin(phi),
+        y: r * Math.cos(phi),
+        facing: a.facing,
+        stride: a.stride,
+        pace: Math.min(1, Math.abs(a.vs) / ASTRONAUT.runSpeed),
+        grounded: a.grounded,
+        vh: a.vh,
+        accent: c.accent,
+      };
+    } else {
+      this.astronautView = null;
+    }
     // Forget views and ids of vessels that are gone.
     for (const v of this.views.keys()) if (!this.fleet.vessels.includes(v)) this.views.delete(v);
     for (const v of this.ids.keys()) if (!this.fleet.vessels.includes(v)) this.ids.delete(v);
@@ -493,12 +585,8 @@ export class Game {
 
   /** The name of the vessel standing on the pad, or null if it is free (only one vessel fits there). */
   padOccupant(): string | null {
-    const earth = this.home.earth;
-    const turn = earth.turnAt(this.time);
     for (const v of this.fleet.vessels) {
-      if (v.body !== earth || !v.landed || v.crashed || this.fleet.isPending(v)) continue;
-      const [sx, sy] = toSurface(v.x, v.y, turn);
-      if (Math.abs(wrapDelta(arcOf(sx, sy), PAD_S, CIRCUMFERENCE)) < PAD_RANGE) return v.name;
+      if (!v.crashed && !this.fleet.isPending(v) && this.atPad(v)) return v.name;
     }
     return null;
   }
@@ -510,10 +598,24 @@ export class Game {
    */
   launch(design: RocketDesign): void {
     this.reset(structuredClone(design), true);
+    // An astronaut on foot on Earth (who walked into the VAB) goes aboard, if it has a crew
+    // capsule (vehicle-assembly.md, "Rollout").
+    const c = this.crew;
+    const aboard = !c.inside && c.astronaut.body === this.home.earth && this.rocket.parts.crewed;
+    if (aboard) this.boardActive();
     this.saveSoon = true;
     this.snapCamera();
     this.hud.showMessage(`${design.name.toUpperCase()}
-on the pad`, 'good', 2);
+on the pad${aboard ? `\n${c.astronaut.name} aboard` : ''}`, 'good', 2);
+  }
+
+  /** Put the astronaut aboard the active vessel and fly it (debug helpers and LAUNCH). */
+  private boardActive(): void {
+    const c = this.crew;
+    c.inside = this.rocket;
+    c.walking = false;
+    c.accent = this.rocket.parts.paint.accent;
+    this.syncView();
   }
 
   /**
@@ -527,23 +629,23 @@ on the pad`, 'good', 2);
     this.accumulator = 0;
     const earth = this.home.earth;
     const old = this.rocket;
+    const aboard = this.crew.inside === old && !old.crashed;
     const fresh = new Rocket(earth, design);
     fresh.placeOnPad(earth, this.time);
     fresh.time = this.time;
     fresh.infiniteFuel = this.infiniteFuel;
-    const turn = earth.turnAt(this.time);
     for (const v of [...this.fleet.vessels]) {
-      if (v.body !== earth || !v.landed || this.fleet.isPending(v)) continue;
-      const [sx, sy] = toSurface(v.x, v.y, turn);
-      if (Math.abs(wrapDelta(arcOf(sx, sy), PAD_S, CIRCUMFERENCE)) < PAD_RANGE) this.fleet.remove(v);
+      if (!this.fleet.isPending(v) && this.atPad(v)) this.fleet.remove(v);
     }
     this.fleet.setActive(fresh);
-    if (!keep || old.crashed || this.fleet.isPending(old)) this.fleet.remove(old);
-    else if (old.landed && old.body === earth) {
-      // The old one, if it was standing on the pad (it can't be removed while active, so check again).
-      const [sx, sy] = toSurface(old.x, old.y, turn);
-      if (Math.abs(wrapDelta(arcOf(sx, sy), PAD_S, CIRCUMFERENCE)) < PAD_RANGE) this.fleet.remove(old);
+    // The old one, if recovered (or if it was standing on the pad: it can't be removed while active, so check again).
+    if (!keep || old.crashed || this.fleet.isPending(old) || this.atPad(old)) this.fleet.remove(old);
+    // The astronaut aboard the recovered vessel goes aboard the fresh one (RESET is "recover and roll out again").
+    if (aboard && !this.fleet.vessels.includes(old)) {
+      this.crew.inside = fresh;
+      this.crew.accent = fresh.parts.paint.accent;
     }
+    this.checkCrew();
     this.padVessel = { height: fresh.parts.height, radius: fresh.parts.stackRadius };
     this.particles.clear();
     this.controls.throttle = 0;
@@ -585,16 +687,18 @@ on the pad`, 'good', 2);
     this.controls.update(dt);
     // (Read after the controls: the STAGE button may have just fired.)
     const r = this.rocket;
-    if (!r.crashed && r.commandable) {
+    const walking = this.crew.walking;
+    if (!r.crashed && r.commandable && !walking) {
       r.throttle = this.controls.throttle;
       r.turn = this.controls.turn;
     } else {
-      // Debris, or a probe without power: nothing aboard can fly it.
+      // Debris, a probe without power, or nobody at the controls (the player is walking).
       r.turn = 0;
     }
 
-    // On-rails warp needs the engine off and the rocket on rails or landed; drop to 1× if not.
-    if (clock.enforce(r.canJump) && !r.crashed) this.hud.showMessage('WARP STOPPED', 'good', 1.5);
+    // On-rails warp needs the engine off and the rocket on rails or landed (and an astronaut on
+    // foot standing still); drop to 1× if not.
+    if (clock.enforce(this.canWarp) && !r.crashed) this.hud.showMessage('WARP STOPPED', 'good', 1.5);
     const udt = clock.tick(dt);
 
     if (clock.warping && clock.warpKind === 'rails') {
@@ -624,13 +728,22 @@ on the pad`, 'good', 2);
         this.accumulator = 0;
       }
     }
+    // The astronaut on foot: walking under the player's control, or standing where they are.
+    const crew = this.crew;
+    if (!crew.inside) {
+      const a = crew.astronaut;
+      const input = walking ? (this.debugWalk ?? { dir: this.controls.walk, run: this.controls.running, jump: this.jumpQueued }) : STAND;
+      if (udt > 0 && !(a.still && input.dir === 0 && !input.jump)) a.step(udt, input);
+    }
+    this.jumpQueued = false;
     // Vessels outside the bubble: brought up to time, or their flight finished at once.
     this.fleet.update(this.physicsTime);
     this.syncView();
     this.handleEvents();
+    this.checkCrew();
 
     const active = this.rocket;
-    if (!active.crashed) this.particles.emitExhaust(this.view, udt);
+    if (!active.crashed && !this.crew.walking) this.particles.emitExhaust(this.view, udt);
     for (const v of this.visibleOthers) if (!v.crashed && v.thrust > 0) this.particles.emitExhaust(this.viewOf(v), udt);
     this.particles.update(udt, this.body);
     this.clouds.update(this.time);
@@ -639,10 +752,16 @@ on the pad`, 'good', 2);
 
     if (this.resetTimer >= 0) {
       this.resetTimer -= udt;
-      if (this.resetTimer < 0) this.reset();
+      if (this.resetTimer < 0) {
+        // The astronaut died in the crash: a new one appears next to the VAB (astronaut.md, "Danger").
+        const lost = this.crew.inside === active && active.crashed;
+        if (lost) this.crew.inside = null;
+        this.reset();
+        if (lost) this.newAstronaut(true);
+      }
     }
 
-    const flying = !active.landed && !active.crashed;
+    const flying = !this.crew.walking && !active.landed && !active.crashed;
     const turn = this.turn;
     const now = this.physicsTime;
     this.patches = flying ? predictPath(active.body, active, now, MAX_PATCHES) : [];
@@ -685,8 +804,12 @@ on the pad`, 'good', 2);
     r.openChutes();
   }
 
-  /** Fire the active vessel's next stage; what drops away becomes vessels of its own. */
+  /** Fire the active vessel's next stage; what drops away becomes vessels of its own. On foot, Space jumps instead. */
   stage(): void {
+    if (this.crew.walking) {
+      this.jumpQueued = true;
+      return;
+    }
     const r = this.rocket;
     if (!r.commandable || r.crashed) return;
     if (this.fleet.stage()) {
@@ -698,10 +821,17 @@ on the pad`, 'good', 2);
 
   /** Fly another vessel (from the vessel list). */
   private switchTo(id: number): void {
+    if (id === ASTRONAUT_ROW) {
+      this.walkTo();
+      return;
+    }
     const v = this.byId(id);
     if (!v) return;
-    const from = this.rocket.body;
-    if (!this.fleet.switchTo(v, this.physicsTime)) return;
+    const from = this.body;
+    // While walking, the active vessel is not being flown: switching to it just takes its controls.
+    if (!(this.crew.walking && v === this.rocket) && !this.fleet.switchTo(v, this.physicsTime)) return;
+    // The astronaut stays where they are (standing still, if on foot).
+    this.crew.walking = false;
     this.vessels.setOpen(false);
     if (v.body !== from) this.particles.clear();
     this.controls.throttle = v.throttle;
@@ -720,6 +850,17 @@ on the pad`, 'good', 2);
 
   /** Remove a vessel from the game (creative mode: any vessel, anywhere). Recovering the active one rolls out a new one. */
   private recover(id: number): void {
+    if (id === ASTRONAUT_ROW) {
+      // Creative mode: bring the astronaut on foot back to the VAB (the rescue for a stranded one).
+      const old = this.crew.astronaut;
+      this.crew.astronaut = this.spawnAstronaut(old.serial);
+      this.crew.astronaut.name = old.name;
+      this.particles.clear();
+      this.syncView();
+      this.snapCamera();
+      this.vessels.update(this.vesselRows());
+      return;
+    }
     const v = this.byId(id);
     if (!v) return;
     if (v === this.rocket) {
@@ -736,7 +877,21 @@ on the pad`, 'good', 2);
   private vesselRows(): VesselRow[] {
     const a = this.rocket;
     const list = [a, ...this.fleet.vessels.filter((v) => v !== a)];
-    return list.map((v) => {
+    const c = this.crew;
+    const rows: VesselRow[] = [];
+    if (!c.inside) {
+      // The astronaut on foot has a row of their own (switch to: walk them).
+      rows.push({
+        id: ASTRONAUT_ROW,
+        name: c.astronaut.name,
+        where: `${c.walking ? 'walking' : 'standing'} · ${c.astronaut.body.name}`,
+        active: c.walking,
+        activeLabel: 'WALKING',
+        canSwitch: !c.walking,
+        debris: false,
+      });
+    }
+    return rows.concat(list.map((v) => {
       const state = this.fleet.stateOf(v);
       const what = { landed: 'landed', rails: 'coasting', flying: 'flying', pending: 'finishing its flight', destroyed: 'destroyed' }[state];
       let where = v.body.name;
@@ -744,12 +899,157 @@ on the pad`, 'good', 2);
       return {
         id: this.idOf(v),
         name: v.name,
-        where: v === a ? `${what} · ${v.body.name}` : `${what} · ${where}`,
-        active: v === a,
-        canSwitch: state !== 'pending' && state !== 'destroyed',
+        where: `${what} · ${v === a ? v.body.name : where}${c.inside === v ? ` · ${c.astronaut.name} aboard` : ''}`,
+        active: v === a && !c.walking,
+        canSwitch: state !== 'pending' && state !== 'destroyed' && (v !== a || c.walking),
         debris: this.fleet.isDebris(v),
       };
-    });
+    }));
+  }
+
+  /**
+   * Keep the astronaut in step with the vessels: if the vessel they are in was destroyed while
+   * nobody watched it, they died with it; if it was recovered, they are back by the VAB. (A crash
+   * of the vessel being flown is handled at its reset, a few seconds later.)
+   */
+  private checkCrew(): void {
+    const c = this.crew;
+    const v = c.inside;
+    if (!v) return;
+    if (v.crashed && v !== this.rocket) {
+      const name = c.astronaut.name;
+      this.newAstronaut(false);
+      this.hud.showMessage(`${name.toUpperCase()} WAS LOST\n${this.crew.astronaut.name} is at the VAB`, 'bad', 3);
+    } else if (!v.crashed && !this.fleet.vessels.includes(v)) {
+      // Recovered: home to the VAB.
+      const old = c.astronaut;
+      c.astronaut = this.spawnAstronaut(old.serial);
+      c.astronaut.name = old.name;
+      c.inside = null;
+    }
+  }
+
+  /** The astronaut died: a new astronaut (a new person) appears next to the VAB; `walk` = the player takes them over. */
+  private newAstronaut(walk: boolean): void {
+    const c = this.crew;
+    const a = this.spawnAstronaut(c.astronaut.serial + 1);
+    this.crew = { astronaut: a, inside: null, walking: walk, accent: c.accent };
+    this.saveSoon = true;
+    this.syncView();
+    if (walk) {
+      this.setMap(false);
+      this.snapCamera();
+      this.hud.showMessage(`NEW ASTRONAUT\n${a.name}`, 'good', 3);
+    }
+  }
+
+  /**
+   * What the context button does here, if anything (astronaut.md, "Getting in and out"): on foot,
+   * BOARD a landed crewed vessel close by, or ENTER VAB in front of it; aboard a landed vessel,
+   * GET OUT.
+   */
+  private contextAction(): { label: string; run: () => void } | null {
+    const c = this.crew;
+    if (c.walking) {
+      const a = c.astronaut;
+      if (!a.grounded) return null;
+      const v = this.boardable();
+      if (v) return { label: `BOARD ${v.name.toUpperCase()}`, run: () => this.board(v) };
+      if (a.body === this.home.earth && Math.abs(wrapDelta(a.s, VAB_S, CIRCUMFERENCE)) <= ASTRONAUT.vabReach) {
+        return { label: 'ENTER VAB', run: () => this.hooks.openEditor() };
+      }
+      return null;
+    }
+    const r = this.rocket;
+    if (c.inside === r && r.landed && !r.crashed) return { label: 'GET OUT', run: () => this.getOut() };
+    return null;
+  }
+
+  /** The nearest landed, crewed vessel the walking astronaut is standing at the base of, if any. */
+  private boardable(): Rocket | null {
+    const a = this.crew.astronaut;
+    const body = a.body;
+    let best: Rocket | null = null;
+    let bestGap = Infinity;
+    for (const v of this.fleet.visibleOn(body)) {
+      if (!v.landed || v.crashed || !v.parts.crewed) continue;
+      const d = Math.abs(wrapDelta(a.s, this.arcOfVessel(v), 2 * Math.PI * body.radius));
+      const gap = d - halfWidth(v);
+      if (gap <= ASTRONAUT.boardReach && gap < bestGap) {
+        best = v;
+        bestGap = gap;
+      }
+    }
+    return best;
+  }
+
+  /** The walking astronaut gets into vessel `v` (landed, close by), and the player flies it. */
+  private board(v: Rocket): void {
+    const c = this.crew;
+    if (v !== this.rocket && !this.fleet.switchTo(v, this.physicsTime)) return;
+    c.inside = v;
+    c.walking = false;
+    c.accent = v.parts.paint.accent;
+    this.controls.throttle = v.throttle;
+    this.clock.stopWarp();
+    this.resetTimer = -1;
+    // Standing on the pad, it hasn't been launched yet (READY); anywhere else it has (LANDED).
+    this.launched = !this.atPad(v);
+    this.patches = [];
+    this.viewPaths = [];
+    this.mapFocus = null;
+    this.orbitAnnounced = true;
+    this.saveSoon = true;
+    this.syncView();
+    this.hud.showMessage(`${c.astronaut.name.toUpperCase()}\naboard ${v.name}`, 'good', 1.6);
+  }
+
+  /** The astronaut gets out of the landed vessel being flown, onto the ground beside it, and the player walks them. */
+  private getOut(): void {
+    const r = this.rocket;
+    const c = this.crew;
+    const a = c.astronaut;
+    const body = r.body;
+    const s0 = this.arcOfVessel(r);
+    const off = halfWidth(r) + 1.2;
+    // Beside the vessel, on the left (towards the VAB on the pad); the right if that is water or too steep.
+    a.body = body;
+    const ok = (s: number): boolean => !a.deepWaterAt(s) && Math.abs(a.slopeAt(s)) < Math.tan(ASTRONAUT.maxSlope);
+    const s = [s0 - off, s0 + off].find(ok);
+    if (s === undefined) {
+      this.hud.showMessage("CAN'T GET OUT\nno ground to stand on", 'bad', 2);
+      return;
+    }
+    a.standAt(body, s);
+    a.facing = s < s0 ? -1 : 1;
+    c.inside = null;
+    c.walking = true;
+    c.accent = r.parts.paint.accent;
+    r.throttle = 0;
+    this.controls.throttle = 0;
+    this.clock.stopWarp();
+    this.patches = [];
+    this.viewPaths = [];
+    this.saveSoon = true;
+    this.syncView();
+    this.hud.showMessage(`${a.name.toUpperCase()}\non foot`, 'good', 1.6);
+  }
+
+  /** Walk the astronaut on foot again (their row in the vessel list); the vessel being flown is left as it is. */
+  private walkTo(): void {
+    const c = this.crew;
+    if (c.inside || c.walking) return;
+    const from = this.body;
+    c.walking = true;
+    this.vessels.setOpen(false);
+    this.clock.stopWarp();
+    if (c.astronaut.body !== from) this.particles.clear();
+    this.patches = [];
+    this.viewPaths = [];
+    this.mapFocus = null;
+    this.syncView();
+    this.snapCamera();
+    this.hud.showMessage(c.astronaut.name.toUpperCase(), 'good', 1.5);
   }
 
   /** Every body except the camera's, placed in the camera body's surface frame at universe time t. */
@@ -773,7 +1073,8 @@ on the pad`, 'good', 2);
       system: this.home.system,
       body: this.body,
       others: this.placed,
-      rocket: this.view,
+      rocket: this.crew.walking ? null : this.view,
+      astronaut: this.astronautView,
       vessels: this.visibleOthers.map((v) => this.viewOf(v)),
       pad: this.padVessel,
       particles: this.particles,
@@ -783,7 +1084,7 @@ on the pad`, 'good', 2);
       turn: this.turn,
       liftoffAge: this.liftoffTime < 0 ? -1 : this.time - this.liftoffTime,
       safeBottom: this.viewport.safeBottom,
-      flying: !r.landed && !r.crashed,
+      flying: !this.crew.walking && !r.landed && !r.crashed,
     });
   }
 
@@ -820,11 +1121,16 @@ on the pad`, 'good', 2);
         this.hud.showMessage(e.count > 1 ? 'PARACHUTES OPEN' : 'PARACHUTE OPEN', 'good', 1.6);
       } else if (e.type === 'chuteTorn') {
         this.hud.showMessage(`PARACHUTE TORN\nopened at ${e.speed.toFixed(0)} m/s`, 'bad', 2.5);
+      } else if (this.crew.walking) {
+        // The vessel left flying when the player went back to the astronaut: it stays a wreck
+        // until the player flies something else (nobody aboard, so nobody is lost).
+        this.hud.showMessage(`${r.name.toUpperCase()} DESTROYED\n${e.speed.toFixed(0)} m/s`, 'bad', 2.5);
       } else {
         this.particles.explode(this.view);
         this.controls.throttle = 0;
         this.resetTimer = RESET_DELAY;
-        this.hud.showMessage(`CRASHED\nhit the ground at ${e.speed.toFixed(0)} m/s`, 'bad', RESET_DELAY);
+        const lost = this.crew.inside === r ? `\n${this.crew.astronaut.name} was lost` : '';
+        this.hud.showMessage(`CRASHED\nhit the ground at ${e.speed.toFixed(0)} m/s${lost}`, 'bad', RESET_DELAY);
       }
     }
     r.events.length = 0;
@@ -846,6 +1152,10 @@ on the pad`, 'good', 2);
   }
 
   private status(): [string, StatusKind] {
+    if (this.crew.walking) {
+      const b = this.crew.astronaut.body;
+      return [b === this.home.earth ? 'ON FOOT' : `ON FOOT · ${b.name.toUpperCase()}`, ''];
+    }
     const r = this.rocket;
     if (r.crashed) return ['CRASHED', 'bad'];
     if (r.landed) return this.launched ? ['LANDED', 'good'] : ['READY', ''];
@@ -861,6 +1171,33 @@ on the pad`, 'good', 2);
   }
 
   private updateHud(dt: number): void {
+    const act = this.contextAction();
+    this.hud.setAction(act ? act.label : null);
+    this.hud.setWalking(this.crew.walking);
+    if (this.crew.walking) {
+      // On foot: height of the feet, speed along the ground and up; the flight panels are hidden.
+      const a = this.crew.astronaut;
+      this.hud.update({
+        altitude: a.h,
+        speed: Math.hypot(a.vs, a.vh),
+        orbital: false,
+        vertical: a.vh,
+        horizontal: Math.abs(a.vs),
+        apoapsis: null,
+        periapsis: null,
+      });
+      const [text, kind] = this.status();
+      this.hud.setStatus(text, kind);
+      this.hud.setTime({
+        clock: formatUniverseTime(this.clock.time),
+        rate: this.clock.rate,
+        physics: this.clock.warpKind === 'physics',
+        paused: this.clock.paused,
+        canSkip: this.canWarp,
+      });
+      this.hud.tick(dt);
+      return;
+    }
     const r = this.rocket;
     const v = this.view;
     const radius = v.radius;
@@ -903,37 +1240,46 @@ on the pad`, 'good', 2);
       rate: clock.rate,
       physics: clock.warpKind === 'physics',
       paused: clock.paused,
-      canSkip: r.canJump,
+      canSkip: this.canWarp,
     });
     this.hud.tick(dt);
   }
 
   private updateCamera(dt: number): void {
     const cam = this.renderer.cam;
-    const r = this.view;
     const body = this.body;
     const R = body.radius;
     const onEarth = body === this.home.earth;
-    const s = Math.atan2(r.x, r.y) * R;
-    // Height of the rocket's base above the ground below it.
-    const parts = r.parts;
-    const clearance = r.radius - (R + body.terrain.groundHeight(s)) - (parts.comB - parts.bottom);
+    // What the camera follows: the astronaut while walking (their middle), else the vessel being flown.
+    const walker = this.crew.walking ? this.astronautView : null;
+    const [px, py] = this.focusPoint();
+    const s = Math.atan2(px, py) * R;
+    let clearance: number;
+    let ground: number;
+    if (walker) {
+      clearance = this.crew.astronaut.clearance;
+      ground = WALK_VIEW;
+    } else {
+      // Height of the rocket's base above the ground below it.
+      const parts = this.view.parts;
+      clearance = this.view.radius - (R + body.terrain.groundHeight(s)) - (parts.comB - parts.bottom);
+      ground = Math.max(GROUND_VIEW_MIN, GROUND_VIEW_PER_HEIGHT * parts.height);
+    }
 
     // Zoom out smoothly as the rocket climbs (the smoothing is done on the logarithm, so it feels even).
     const k = 1 - Math.exp(-dt * 2.5);
-    const ground = Math.max(GROUND_VIEW_MIN, GROUND_VIEW_PER_HEIGHT * parts.height);
     const autoZoom = cam.height / (ground + 2.2 * Math.max(0, clearance - 0.8 * ground));
     this.followZoomLog += (Math.log(autoZoom) - this.followZoomLog) * k;
     const followZoom = Math.exp(this.followZoomLog) * this.userZoom;
 
     // On the pad, slide the view towards the VAB; centre on the rocket once it climbs, moves
     // away, or the player zooms in close (then the VAB wouldn't fit anyway).
-    const nearPad = onEarth ? 1 - smoothstep(60, 260, Math.abs(wrapDelta(s, PAD_S, CIRCUMFERENCE))) : 0;
+    const nearPad = onEarth && !walker ? 1 - smoothstep(60, 260, Math.abs(wrapDelta(s, PAD_S, CIRCUMFERENCE))) : 0;
     const shift = nearPad * (1 - smoothstep(10, 240, clearance)) * (1 - smoothstep(1.2, 2.5, this.userZoom));
     const offset = ((PAD_VIEW_SHIFT * cam.width) / followZoom) * shift;
-    const up = Math.atan2(r.y, r.x);
-    const tx = r.x + offset * Math.sin(up);
-    const ty = r.y - offset * Math.cos(up);
+    const up = Math.atan2(py, px);
+    const tx = px + offset * Math.sin(up);
+    const ty = py - offset * Math.cos(up);
 
     // The map: centred on the focused body (or on the rocket's body, fitting its whole path),
     // zoomed to fit, then the player's pinch on top, from one orbit out to the whole system.
@@ -957,7 +1303,7 @@ on the pad`, 'good', 2);
     const turn = this.turn;
     cam.x = mix(tx, mx, b);
     cam.y = mix(ty, my, b);
-    cam.zoom = clamp(Math.exp(mix(Math.log(followZoom), Math.log(mapZoomNow), b)), 1e-7, 12);
+    cam.zoom = clamp(Math.exp(mix(Math.log(followZoom), Math.log(mapZoomNow), b)), 1e-7, MAX_ZOOM);
     const followUp = Math.atan2(ty, tx);
     cam.up = followUp + wrapAngle(Math.PI / 2 + turn - followUp) * b;
     cam.skyTurn = turn;
@@ -968,13 +1314,23 @@ on the pad`, 'good', 2);
     cam.refresh();
   }
 
+  /** What the camera follows, in its surface frame: the walking astronaut's middle, or the vessel being flown. */
+  private focusPoint(): [number, number] {
+    const a = this.crew.walking ? this.astronautView : null;
+    if (!a) return [this.view.x, this.view.y];
+    const r = Math.hypot(a.x, a.y);
+    const mid = ASTRONAUT.height / 2;
+    return [a.x + (a.x / r) * mid, a.y + (a.y / r) * mid];
+  }
+
   /** Where the map looks (camera frame) and how far from there it must show (m). */
   private mapTarget(): [number, number, number] {
     const focus = this.mapFocus;
     const ref = this.body;
     if (!focus) {
       // The rocket's body, with the whole predicted path in view.
-      let far = Math.max(this.view.radius * 1.15, ref.radius + ref.railsHeight + 150);
+      const [px, py] = this.focusPoint();
+      let far = Math.max(Math.hypot(px, py) * 1.15, ref.radius + ref.railsHeight + 150);
       for (const p of this.viewPaths) {
         for (let i = 0; i < p.points.length; i += 2) far = Math.max(far, Math.hypot(p.points[i], p.points[i + 1]));
       }
@@ -996,7 +1352,7 @@ on the pad`, 'good', 2);
     if (!this.mapMode) return;
     const cam = this.renderer.cam;
     const candidates: { focus: Body | null; x: number; y: number; r: number }[] = [
-      { focus: null, x: this.view.x, y: this.view.y, r: 0 },
+      { focus: null, x: this.focusPoint()[0], y: this.focusPoint()[1], r: 0 },
       { focus: this.body, x: 0, y: 0, r: this.body.radius },
       ...this.placed.map((p) => ({ focus: p.body, x: p.x, y: p.y, r: p.body.radius })),
     ];
@@ -1021,6 +1377,7 @@ on the pad`, 'good', 2);
   private coastFrom(body: Body, place: (turn: number) => void): void {
     this.reset();
     this.fleet.clear();
+    this.boardActive();
     const r = this.rocket;
     r.body = body;
     place(body.turnAt(this.time));
@@ -1072,6 +1429,7 @@ on the pad`, 'good', 2);
     landOnMoon: (s?: number): void => {
       this.reset();
       this.fleet.clear();
+      this.boardActive();
       // By default, the flat mare nearest the middle of the near side (facing Earth).
       this.rocket.standAt(this.home.moon, s ?? this.home.moonTerrain.flatMareSpot(0), this.time);
       this.launched = true;
@@ -1089,6 +1447,7 @@ on the pad`, 'good', 2);
       const body = this.home.system.get(bodyId);
       this.reset(design);
       this.fleet.clear();
+      this.boardActive();
       this.vessels.setOpen(false);
       const near = (lake: { s: number }): number => Math.abs(wrapDelta(lake.s, PAD_S, CIRCUMFERENCE));
       const lake = [...this.planet.lakes].sort((p, q) => near(p) - near(q))[0];
@@ -1116,6 +1475,7 @@ on the pad`, 'good', 2);
     crash: (): void => {
       this.reset();
       this.fleet.clear();
+      this.boardActive();
       const r = this.rocket;
       const s = PAD_S + 220;
       const earth = this.home.earth;
@@ -1146,6 +1506,7 @@ on the pad`, 'good', 2);
       this.clouds.rainEverywhere = false;
       this.reset(PROTOTYPE);
       this.fleet.clear();
+      this.boardActive();
       this.vessels.setOpen(false);
       this.snapCamera();
     },
@@ -1161,6 +1522,7 @@ on the pad`, 'good', 2);
       if (!design) throw new Error(`No design called ${name}`);
       this.reset(design);
       this.fleet.clear();
+      this.boardActive();
       this.snapCamera();
     },
     /** Set the active vessel's SAS mode ('off', 'hold', 'prograde', 'retrograde'). */
@@ -1213,6 +1575,42 @@ on the pad`, 'good', 2);
       for (let i = 0; i < n; i++) this.update(1 / 60);
       this.draw();
     },
+    /**
+     * Get out and walk: by default the astronaut stands next to the VAB at arc position s (Earth),
+     * or on another body ('moon') at s.
+     */
+    walk: (s = VAB_S + ASTRONAUT.spawnFromVab, bodyId = 'earth'): void => {
+      const c = this.crew;
+      const body = this.home.system.get(bodyId);
+      c.inside = null;
+      c.walking = true;
+      c.astronaut.standAt(body, s);
+      this.setMap(false);
+      this.syncView();
+      this.snapCamera();
+    },
+    /** Hold the walk controls for `seconds` of game time: dir −1 left, +1 right; `jump` jumps at the start. */
+    walkFor: (seconds: number, dir: number, run = false, jump = false): void => {
+      const n = Math.round(seconds * 60);
+      for (let i = 0; i < n; i++) {
+        this.debugWalk = { dir, run, jump: jump && i === 0 };
+        this.update(1 / 60);
+      }
+      this.debugWalk = null;
+      this.draw();
+    },
+    /** The context button's label now ('ENTER VAB', 'BOARD ...', 'GET OUT'), or null; `press` presses it. */
+    action: (press = false): string | null => {
+      const act = this.contextAction();
+      if (act && press) act.run();
+      return act ? act.label : null;
+    },
+    /** Who the astronaut is and where. */
+    astronaut: () => {
+      const c = this.crew;
+      const a = c.astronaut;
+      return { name: a.name, serial: a.serial, body: a.body.id, s: a.s, h: a.h, grounded: a.grounded, inside: c.inside?.name ?? null, walking: c.walking };
+    },
     state: () => ({
       x: this.rocket.x,
       y: this.rocket.y,
@@ -1225,6 +1623,7 @@ on the pad`, 'good', 2);
       charge: this.rocket.parts.charge,
       sas: this.rocket.sas,
       name: this.rocket.name,
+      walking: this.crew.walking,
       zoom: this.renderer.cam.zoom,
       body: this.body.id,
       time: this.clock.time,

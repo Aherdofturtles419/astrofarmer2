@@ -48,9 +48,9 @@ export function paletteOf(paint: Paint): Palette {
  * Colours the rocket by the light: `u` is where a surface faces, from −1 (its left edge) to +1
  * (its right edge), on a round body seen side-on. The side towards the Sun is brighter.
  */
-type Shade = (c: RGB, u?: number, k?: number) => string;
+export type Shade = (c: RGB, u?: number, k?: number) => string;
 
-function shader(light: RocketLight): Shade {
+export function shader(light: RocketLight): Shade {
   return (c, u = 0, k = 1) => {
     // Round things also look a little darker towards their edges, whatever the light.
     const facing = Math.max(0.15, 1 + 0.6 * u * light.side) * (1 - 0.12 * u * u);

@@ -43,6 +43,7 @@ flowchart LR
   vehicle_assembly["vehicle-assembly"] -->|"design library to save"| persistence["persistence"]
   vehicle_assembly["vehicle-assembly"] -.->|"astronaut put by the VAB when …"| astronaut["astronaut"]
   astronaut["astronaut"] -.->|"enter the VAB"| vehicle_assembly["vehicle-assembly"]
+  vehicle_assembly["vehicle-assembly"] -.->|"launched with the astronaut a…"| astronaut["astronaut"]
   astronaut["astronaut"] -.->|"board a vessel"| orbits_and_flight["orbits-and-flight"]
   astronaut["astronaut"] -->|"astronaut to save"| persistence["persistence"]
   astronaut["astronaut"] -->|"astronaut position"| ui_mobile["ui-mobile"]
@@ -101,6 +102,7 @@ Solid arrows are data; dotted arrows are events.
 | vehicle-assembly | persistence | design library to save | data |
 | vehicle-assembly | astronaut | astronaut put by the VAB when their vessel is recovered | event |
 | astronaut | vehicle-assembly | enter the VAB | event |
+| vehicle-assembly | astronaut | launched with the astronaut aboard | event |
 | astronaut | orbits-and-flight | board a vessel; get out | event |
 | astronaut | persistence | astronaut to save (name, position) | data |
 | astronaut | ui-mobile | astronaut position; context buttons | data |

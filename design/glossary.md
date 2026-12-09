@@ -10,6 +10,7 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Background flight | How a flying vessel nobody is watching moves: worked out at once, step by step, with its controls as they were, until it is on rails, landed or destroyed. Until universe time reaches that moment the vessel is *finishing its flight*: not drawn, and it can't be switched to. | `foundations/time-and-simulation.md` |
 | Body | Any natural object with gravity that things can orbit or land on: a star, planet or moon. Has a sphere of influence. | `systems/star-systems.md` |
 | Catch-up | Running the world from one universe time to a later one in one go: everything on rails is worked out from the time, flights are finished step by step, and the event queue is applied in time order. Runs when a save slot is opened (last save → now), after time away while open, and for time skip. | `foundations/time-and-simulation.md` |
+| Context button | The one button that offers what the astronaut can do where they are: ENTER VAB, BOARD a vessel, GET OUT. Hidden when there is nothing. | `systems/astronaut.md` |
 | Crash speed | How fast a part can hit the ground and survive (`crash_speed_ms` in `data/parts.csv`). Hit faster, it breaks off; water gives, so parts survive hitting it at twice this. | `systems/orbits-and-flight.md` |
 | Creative mode | The game mode of milestone 1: every part unlocked and free, plus time warp, time skip and pause for testing. Stored in the save. | `systems/progression.md` |
 | Design library | The player's saved rocket designs, kept outside the save slots so every slot sees the same ones. Has its own format version. | `foundations/persistence.md` |
@@ -35,6 +36,7 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Mare (plural maria) | A large flat dark plain on a moon: old lava that flooded a basin, with only small craters on it. The natural place to land. On the Moon, altitudes are measured from the maria. | `systems/planets-and-terrain.md` |
 | Moon | Any body that orbits a planet. "The Moon" (capitalised) is Earth's moon. | `systems/star-systems.md` |
 | Night light | The dim blue light everywhere at night, so night stays playable, brightened by moonlight (or by Earth, seen from the Moon). Never darker than this. | `systems/star-systems.md` |
+| On foot | The astronaut outside any vessel, standing or moving on a body's surface (EVA). *Walking* is on foot with the player controlling them; otherwise they stand still. | `systems/astronaut.md` |
 | On rails | Vessel state: above the air with engines off. Its position is worked out from universe time (a Kepler orbit, or a straight line between stars). | `foundations/time-and-simulation.md` |
 | Phase | How much of a moon's (or planet's) disc looks lit from where you are, from the angle between the Sun and you as seen from it: new, crescent, half, gibbous, full. | `systems/star-systems.md` |
 | Part | One building block of a vessel (capsule, fuel tank, engine, decoupler…), with its own numbers in `data/parts.csv`. | `systems/rocket-parts.md` |

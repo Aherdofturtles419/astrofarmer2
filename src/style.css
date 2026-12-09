@@ -1139,3 +1139,70 @@ button {
 #designs .row {
   margin: 8px 0 4px;
 }
+
+/* ---- On foot (step 16): the flight controls give way to walking ones ---- */
+#walk-buttons {
+  position: absolute;
+  left: 14px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  display: none;
+  gap: 10px;
+}
+
+#walk-buttons .round {
+  font-size: 22px;
+  color: #dfe9f7;
+}
+
+#b-jump {
+  position: absolute;
+  right: 14px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  width: 76px;
+  height: 76px;
+  display: none;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+#b-act {
+  position: absolute;
+  left: 14px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 228px);
+  min-width: 142px;
+  padding: 0 12px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(20, 70, 40, 0.7);
+  box-shadow: inset 0 0 0 2px rgba(120, 220, 150, 0.6);
+  color: #c8f5d4;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+#b-act.hidden {
+  display: none;
+}
+
+#phone.walking #walk-buttons {
+  display: flex;
+}
+
+#phone.walking #b-jump {
+  display: flex;
+}
+
+#phone.walking #b-act {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
+}
+
+#phone.walking #throttle,
+#phone.walking #fuel,
+#phone.walking #b-stage,
+#phone.walking #b-sas,
+#phone.walking #b-chute,
+#phone.walking #turn-buttons {
+  display: none;
+}

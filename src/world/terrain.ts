@@ -15,6 +15,11 @@ export interface Terrain {
   groundHeight(s: number): number;
   /** Outward-facing unit normal of the ground at s, in the surface frame. */
   normal(s: number): [number, number];
+  /**
+   * Height of what someone on foot stands on at s, if it differs from the natural ground: on
+   * Earth, the launch pad's slab (but not the mount the rocket stands on: they walk past that).
+   */
+  floorHeight?(s: number): number;
   /** Height of the water surface above the base radius at s, if there is water there (a lake). */
   waterLevel?(s: number): number | null;
 }

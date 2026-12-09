@@ -23,6 +23,7 @@ The player designs rockets from parts in the editor, in the VAB, and rolls them 
 | Produces | launch: a new vessel on the pad; recover a vessel | to `orbits-and-flight` | event |
 | Produces | design library to save | to `persistence` | data |
 | Produces | astronaut put by the VAB when their vessel is recovered | to `astronaut` | event |
+| Produces | launched with the astronaut aboard | to `astronaut` | event |
 
 ## State
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->
@@ -82,7 +83,7 @@ Step 15 (2026-12-09). The editor's rules are browser-free and tested in Node; th
 - **Warnings** (`stagingWarnings`): no capsule or probe core; no engines; no engine at launch; a parachute opening as an engine lights; a decoupler dropping an engine before it fires; an engine with no tank in its fuel group; too heavy to lift off.
 - **Paint** (`Paint` in `design.ts`): a body colour and an accent colour, from five and six choices. The accent paints the fins and the band on the lowest tank; the astronaut's stripe takes it in step 16. A vessel keeps its paint (and pieces that break off keep it too).
 - **Launch** (`Game.launch`): rolls the design out as a new vessel and flies it; every other vessel stays where it is. If a vessel stands on the pad, the editor asks "… is standing on the pad. RECOVER IT / CANCEL" first. RESET still recovers the vessel being flown and rolls out a fresh one of the last design launched.
-- **What is different from the plan above:** changing the staging is tap a part's chip, then tap the stage to move it to (or + NEW STAGE), and ▲ ▼ on each stage to reorder, instead of long-press and drag (simpler in a scrolling list with a thumb; to try on the S23). The parachute's `top` attach isn't offered yet (side only). The editor button is BUILD under VESSELS until the ☰ menu and screens of step 18; entering the VAB comes with the astronaut in step 16.
+- **What is different from the plan above:** changing the staging is tap a part's chip, then tap the stage to move it to (or + NEW STAGE), and ▲ ▼ on each stage to reorder, instead of long-press and drag (simpler in a scrolling list with a thumb; to try on the S23). The parachute's `top` attach isn't offered yet (side only). The editor button is BUILD under VESSELS until the ☰ menu and screens of step 18 (creative: open anywhere); since step 16 the astronaut also opens it with ENTER VAB in front of the VAB, and LAUNCH puts an astronaut on foot on Earth aboard.
 
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->

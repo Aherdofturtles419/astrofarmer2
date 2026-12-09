@@ -218,6 +218,33 @@ export const RELIEF_FADE = 4000;
 export const LAKE_COUNT = 60;
 export const LAKE_SPACING = 750;
 
+// ---- The astronaut (design/data/astronaut.csv, design/data/sizes.csv; placeholders to tune) ----
+export const ASTRONAUT = {
+  /** Height (m). */
+  height: 1.8,
+  /** Walking and running speed along the ground (m/s). */
+  walkSpeed: 3,
+  runSpeed: 6,
+  /** Upward speed of a jump (m/s): the same push on every body. */
+  jumpSpeed: 3.7,
+  /** Steepest ground the astronaut can stand on (rad, 40°): steeper and they slide back. */
+  maxSlope: (40 * Math.PI) / 180,
+  /** Speeding up, braking and turning are limited to this many times the local gravity. */
+  grip: 1,
+  /** A landed vessel can be boarded from this far beyond its widest part (m, along the ground). */
+  boardReach: 3,
+  /** Where a new astronaut appears: this far from the VAB's middle towards the pad (m), in front of the building. */
+  spawnFromVab: 40,
+  /** The ENTER VAB button shows within this distance of the VAB's middle (m): in front of the building. */
+  vabReach: 64,
+  /** Water at least this deep stops the astronaut at the shore (m): the shallow edge of a lake doesn't. */
+  deepWater: 0.4,
+} as const;
+/** On foot, the screen shows this many metres top to bottom (before the player zooms): the astronaut about 45 px tall. */
+export const WALK_VIEW = 32;
+/** On foot, a walk button pressed again within this many seconds of the last press runs (s). */
+export const RUN_DOUBLE_TAP = 0.35;
+
 // ---- Launch site (hand-made; positions are arc lengths along the surface from the top of the planet) ----
 export const PAD_S = -40;
 export const VAB_S = -330;

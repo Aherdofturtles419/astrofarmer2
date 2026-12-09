@@ -149,12 +149,17 @@ export class WorldLight {
 
   /** The light on the rocket, from the Sun's real direction. */
   rocket(view: RocketView): RocketLight {
+    return this.object(view.x, view.y, view.angle);
+  }
+
+  /** The light on anything standing at (x, y) in the surface frame with its top towards `angle` (the astronaut too). */
+  object(sx: number, sy: number, angle: number): RocketLight {
     const { turn } = this.scene!;
-    const [x, y] = fromSurface(view.x, view.y, turn);
+    const [x, y] = fromSurface(sx, sy, turn);
     const l = this.lightAtPoint(x, y);
     const [dx, dy] = toSurface(l.sun.dirX, l.sun.dirY, turn);
     // The rocket's right-hand side points along (sin a, −cos a) for nose angle a.
-    const side = dx * Math.sin(view.angle) - dy * Math.cos(view.angle);
+    const side = dx * Math.sin(angle) - dy * Math.cos(angle);
     return { light: l, side };
   }
 

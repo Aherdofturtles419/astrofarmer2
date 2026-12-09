@@ -95,9 +95,10 @@ The order follows dependencies: the world's scale and clock first, because every
   *Try it:* build a three-stage Moon rocket from scratch.
   *Done 2026-12-09: model in `src/vessel/editor.ts` and `staging.ts` (tested in Node), screens in `src/ui/editorScreen.ts` and `designLibrary.ts`, library in IndexedDB (`src/designs.ts`), save format 2. Staging is changed by tap-then-tap instead of long-press drag (to try on the S23).*
 
-- [ ] **16. The astronaut.**
+- [x] **16. The astronaut.**
   Walking, running and jumping on a round surface, low-gravity movement from physics, drawn in front of buildings, the look and walk cycle, the marker when zoomed out. Enter the VAB; board and get out of landed vessels; death in a crash, and a new astronaut at the VAB.
   *Try it:* **the milestone's goal**: walk to the VAB, build a rocket, fly to the Moon, land, get out and hop around.
+  *Done 2026-12-09: movement in `src/sim/astronaut.ts` (tested in Node: about 1 m jumps on Earth, over five times higher and longer on the Moon), drawing in `src/render/astronautDraw.ts`, walking mode, boarding and death in `src/game.ts`, save format 3. On foot while closed, the astronaut stands still. A new game opens on foot by the VAB, close up (the pad isn't in view: for step 18). Crew capsules still fly without the astronaut aboard.*
 
 - [ ] **17. Maneuver nodes.**
   Tap the path to place a node, prograde and radial handles, Δv, burn time and countdown, several nodes in a row, the point-at-node SAS mode.
