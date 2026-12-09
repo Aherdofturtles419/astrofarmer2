@@ -169,8 +169,10 @@ Each item is a question that must be answered before this milestone can be built
 
 ## 12. Screens and controls → `systems/ui-mobile.md`
 
-- [ ] **The screens:** walking on the surface, flying, the map (now covering the Sun, Earth and Moon), the rocket editor, a vessel list for switching between vessels, and a save-picker for the named save slots.
-- [ ] **Getting between them:** which buttons lead where.
+- [x] **The screens:** walking on the surface, flying, the map (now covering the Sun, Earth and Moon), the rocket editor, a vessel list for switching between vessels, and a save-picker for the named save slots.
+  → **Answered 2026-12-09:** save slots, surface, flight, editor, design library, map, vessels, menu, and the creative time bar. In `systems/ui-mobile.md`.
+- [x] **Getting between them:** which buttons lead where.
+  → **Answered 2026-12-09:** Enter VAB / Board / Get out / Launch as context buttons; Map, Vessels and Menu from surface and flight.
 - [ ] **Controls per screen:** walking controls (move, jump, enter), flight controls (prototype's, plus staging), map controls (zoom from the surface to the whole system).
 - [ ] **The camera:** zooming from a 2 m astronaut to the whole Earth–Moon system, and following the right thing.
 
