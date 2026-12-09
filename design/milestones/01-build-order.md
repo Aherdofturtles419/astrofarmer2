@@ -53,7 +53,7 @@ The order follows dependencies: the world's scale and clock first, because every
   *Spike first* (`spikes/`): can a precomputed scattering colour table run at 60 fps on the S23? Then: the sky, the Sun's disc and the air coloured from the table; clouds coloured at draw time; clouds and rain worked out from the seed and universe time (removing `Math.random()` from `src/world/clouds.ts`).
   *Try it:* a red sunset with golden clouds; skip an hour and the clouds are where they should be.
 
-- [ ] **Handoff:** write `handoffs/phase-d.md` for Phase D.
+- [x] **Handoff:** [`handoffs/phase-d.md`](handoffs/phase-d.md) for Phase D.
 
 ## Phase D: vessels made of parts
 
