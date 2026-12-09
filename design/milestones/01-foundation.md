@@ -1,6 +1,6 @@
 # Milestone 1: Foundation (creative mode)
 
-**Status:** specified
+**Status:** specified. Build order: [01-build-order.md](01-build-order.md).
 
 ## What the player can do
 
