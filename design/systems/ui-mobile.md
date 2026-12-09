@@ -40,6 +40,21 @@
 | **Vessels** | Every vessel and the astronaut, with Switch to, Recover and Delete all debris. | Surface or Flight of the chosen one |
 | **☰ Menu** | Save slots, Export / Import, settings, creative settings (infinite fuel and power, auto-delete debris). | Save slots |
 
+### Controls per screen (decided 2026-12-09)
+**Surface (walking):** ◀ ▶ held to walk, double-tap and hold to run; a Jump button on the right; a context button above it (Enter VAB, Board).
+
+**Flight:**
+- Throttle bar on the right (from the prototype), with quick taps for 0 and max at its ends.
+- Rotate ◀ ▶ at the bottom left (from the prototype).
+- **STAGE:** hold for half a second to fire, so a thumb brush can't stage by accident (`stage_hold_time` in `../data/simulation.csv`). Shows the next stage's icon.
+- **SAS:** tap to cycle Off → Hold → Prograde → Retrograde → Node.
+- **Readouts:** the prototype's (altitude, speed, vertical and horizontal speed, Ap, Pe), plus fuel and electricity in the current stage, Δv left, and battery and burn countdowns when relevant.
+- **Get out** appears when landed.
+
+**Map:** drag to pan, pinch to zoom; tap a body, vessel or the astronaut to focus on it; tap the predicted path to place a maneuver node and drag its two handles. Flight controls stay usable on the map.
+
+**Desktop keyboard** (for testing): the prototype's keys, plus Space to stage, T for SAS, M for the map, J to jump.
+
 Surface and Flight both show **Map**, **Vessels** and **☰ Menu** buttons. In creative mode a small **time bar** is always visible: Pause, warp ◀ ▶ with the current speed, and Skip.
 
 

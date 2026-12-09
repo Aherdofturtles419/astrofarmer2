@@ -173,7 +173,8 @@ Each item is a question that must be answered before this milestone can be built
   → **Answered 2026-12-09:** save slots, surface, flight, editor, design library, map, vessels, menu, and the creative time bar. In `systems/ui-mobile.md`.
 - [x] **Getting between them:** which buttons lead where.
   → **Answered 2026-12-09:** Enter VAB / Board / Get out / Launch as context buttons; Map, Vessels and Menu from surface and flight.
-- [ ] **Controls per screen:** walking controls (move, jump, enter), flight controls (prototype's, plus staging), map controls (zoom from the surface to the whole system).
+- [x] **Controls per screen:** walking controls (move, jump, enter), flight controls (prototype's, plus staging), map controls (zoom from the surface to the whole system).
+  → **Answered 2026-12-09:** walking ◀ ▶ / run / jump / context button; flight: prototype throttle and rotate, hold-to-stage, SAS modes, more readouts; map: pan, pinch, tap to focus or place nodes. Keyboard keys for desktop.
 - [ ] **The camera:** zooming from a 2 m astronaut to the whole Earth–Moon system, and following the right thing.
 
 ## 13. Creative mode → `systems/progression.md`
