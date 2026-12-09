@@ -92,6 +92,15 @@ await shot('map', () => {
   window.__game.debug.map(true);
   window.__game.debug.advance(2);
 });
+await shot('warp', () => {
+  // Coasting in orbit at the top on-rails warp (1,000×), with the skip presets open.
+  const g = window.__game.game;
+  window.__game.debug.orbit();
+  window.__game.debug.advance(0.5);
+  for (let i = 0; i < 10; i++) g.clock.warpUp(g.rocket.canJump);
+  g.hud.showSkipMenu(true);
+  window.__game.debug.advance(1);
+});
 await shot('rain', () => {
   window.__game.debug.rainAll();
   window.__game.debug.zoom(0.7);
@@ -143,6 +152,27 @@ if (!only.length || only.includes('controls')) {
   await page.waitForTimeout(300);
   const after = await state();
   if (!after.landed || after.status !== 'READY') problems.push(`RESET did not put the rocket back: ${JSON.stringify(after)}`);
+
+  // The time bar: pause, warp and skip, by touch and by keyboard.
+  await page.locator('#b-pause').tap();
+  const t0 = (await state()).time;
+  await page.waitForTimeout(400);
+  if ((await state()).time !== t0) problems.push('PAUSE did not stop universe time');
+  await page.keyboard.press('KeyP');
+  await page.waitForTimeout(300);
+  if (!((await state()).time > t0)) problems.push('P did not unpause');
+  await page.locator('#b-faster').tap();
+  await page.keyboard.press('Period');
+  if ((await state()).warp !== 10) problems.push(`two steps of warp on the pad gave ${(await state()).warp}×, not 10×`);
+  await page.keyboard.press('Comma');
+  if ((await state()).warp !== 5) problems.push('comma did not slow the warp');
+  await page.keyboard.press('Slash');
+  if ((await state()).warp !== 1) problems.push('slash did not stop the warp');
+  const beforeSkip = (await state()).time;
+  await page.locator('#b-skip').tap();
+  await page.locator('#skip-menu button', { hasText: '+1 h' }).tap();
+  const skipped = (await state()).time - beforeSkip;
+  if (skipped < 3600 || skipped > 3602) problems.push(`skipping 1 h moved universe time by ${skipped} s`);
   console.log(problems.length ? `controls: ${problems.length} problem(s)` : 'controls: keyboard, touch and buttons all work');
   for (const p of problems) console.log(`  ${p}`);
 }

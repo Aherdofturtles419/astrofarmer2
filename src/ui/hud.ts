@@ -30,7 +30,19 @@ export interface HudValues {
   periapsis: number | null;
 }
 
-/** The text on top of the game: flight numbers, status badge, messages, throttle bar and build stamp. */
+/** What the time bar shows. */
+export interface TimeBarValues {
+  /** Universe time as text, e.g. "T+ 0:12:34". */
+  clock: string;
+  /** Warp speed (1, 5, … 1000), or 0 while paused. */
+  rate: number;
+  physics: boolean;
+  paused: boolean;
+  /** Whether a time skip is possible right now (coasting on rails or landed). */
+  canSkip: boolean;
+}
+
+/** The text on top of the game: flight numbers, status badge, messages, throttle bar, time bar and build stamp. */
 export class Hud {
   private readonly fields = {
     alt: byId('h-alt'),
@@ -47,6 +59,13 @@ export class Hud {
   private readonly throttleLabel = byId('throttle-label');
   private readonly throttleEl = byId('throttle');
   private readonly mapButton = byId('b-map');
+  private readonly time = {
+    label: byId('time-label'),
+    warp: byId('warp-label'),
+    pause: byId('b-pause'),
+    skip: byId('b-skip') as HTMLButtonElement,
+    menu: byId('skip-menu'),
+  };
   private messageTime = 0;
   private messageAlpha = 0;
   private lastThrottle = -1;
@@ -97,6 +116,25 @@ export class Hud {
     this.knob.style.bottom = `${pct}%`;
     this.throttleLabel.textContent = `${pct}%`;
     this.throttleEl.setAttribute('aria-valuenow', String(pct));
+  }
+
+  setTime(v: TimeBarValues): void {
+    this.set(this.time.label, v.clock);
+    this.set(this.time.warp, v.paused ? 'PAUSED' : `${v.rate.toLocaleString('en-US')}×`);
+    const cls = v.paused ? 'paused' : v.physics && v.rate > 1 ? 'physics' : '';
+    if (this.time.warp.className !== cls) this.time.warp.className = cls;
+    // A play triangle while paused, two bars while running (U+FE0E keeps ▶ from turning into an emoji).
+    this.set(this.time.pause, v.paused ? '\u25B6\uFE0E' : 'II');
+    this.time.pause.classList.toggle('active', v.paused);
+    if (this.time.skip.disabled === v.canSkip) this.time.skip.disabled = !v.canSkip;
+    if (!v.canSkip) this.showSkipMenu(false);
+  }
+
+  /** Show or hide the row of skip presets under the time bar (toggles when `on` is left out). */
+  showSkipMenu(on?: boolean): void {
+    const show = on ?? this.time.menu.classList.contains('hidden');
+    this.time.menu.classList.toggle('hidden', !show);
+    this.time.skip.classList.toggle('active', show);
   }
 
   setMapActive(on: boolean): void {

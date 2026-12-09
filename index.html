@@ -27,6 +27,18 @@
         </div>
         <div id="status">READY</div>
 
+        <!-- Creative mode's time tools (design/systems/ui-mobile.md): pause, warp slower / faster, skip. -->
+        <div id="time-bar">
+          <button id="b-pause" class="small" type="button" aria-label="Pause">II</button>
+          <button id="b-slower" class="small" type="button" aria-label="Warp slower">«</button>
+          <div id="warp-label">1×</div>
+          <button id="b-faster" class="small" type="button" aria-label="Warp faster">»</button>
+          <button id="b-skip" class="small" type="button">SKIP</button>
+        </div>
+        <div id="time-label">T+ 0:00:00</div>
+        <!-- Filled with one button per skip preset (SKIP_PRESETS in config.ts). -->
+        <div id="skip-menu" class="hidden"></div>
+
         <div id="top-buttons">
           <button id="b-map" class="small" type="button">MAP</button>
           <button id="b-reset" class="small" type="button">RESET</button>

@@ -100,6 +100,16 @@ export const RESET_DELAY = 3;
 /** Fixed physics step: the simulation runs at 120 steps per second whatever the frame rate. */
 export const PHYSICS_DT = 1 / 120;
 
+// ---- Creative-mode time tools (design/data/time-warp.csv) ----
+/** On-rails warp speeds: only while coasting on rails or landed. */
+export const RAILS_WARP_LEVELS: readonly number[] = [1, 5, 10, 50, 100, 1000];
+/** Physics warp speeds: while under power or in the air (2–4 physics steps per real step). */
+export const PHYSICS_WARP_LEVELS: readonly number[] = [1, 2, 3, 4];
+/** Time skip presets in seconds: +10 min, +1 h, +6 h, +1 day. */
+export const SKIP_PRESETS: readonly number[] = [600, 3600, 21600, 86400];
+/** While warping on rails, the path is checked this often (s) for dipping into the air. */
+export const RAILS_CHECK_STEP = 2;
+
 // ---- Earth's terrain (design/data/terrain.csv, placeholders to tune) ----
 /** Broad rolling land on top of the prototype's hills: about this many metres per rise. */
 export const RELIEF_FEATURE = 7000;

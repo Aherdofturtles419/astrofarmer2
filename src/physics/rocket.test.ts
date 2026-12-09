@@ -202,3 +202,49 @@ describe('rocket in flight', () => {
     expect(maxError).toBeLessThan(1e-6);
   });
 });
+
+describe('jumping ahead on rails (warp and skip)', () => {
+  function inOrbit(periapsisAlt: number, apoapsisAlt: number): Rocket {
+    const r = new Rocket();
+    r.placeOnPad(planet);
+    const ra = PLANET_RADIUS + apoapsisAlt;
+    const rp = PLANET_RADIUS + periapsisAlt;
+    const a = (ra + rp) / 2;
+    r.x = ra;
+    r.y = 0;
+    r.vx = 0;
+    r.vy = Math.sqrt(MU * (2 / ra - 1 / a)); // at the high point, moving anticlockwise
+    r.touching = false;
+    r.landed = false;
+    run(r, 0.1); // one coasting step puts it on rails
+    return r;
+  }
+
+  it('lands exactly where Kepler says, however far it jumps', () => {
+    const a = inOrbit(ATMOSPHERE_HEIGHT + 500, ATMOSPHERE_HEIGHT + 2000);
+    const b = inOrbit(ATMOSPHERE_HEIGHT + 500, ATMOSPHERE_HEIGHT + 2000);
+    expect(a.canJump).toBe(true);
+    expect(a.jump(1234.5)).toBe(1234.5);
+    run(b, 1234.5);
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(1e-3);
+  });
+
+  it('stops at the edge of the air when the path dips into it', () => {
+    const r = inOrbit(ATMOSPHERE_HEIGHT - 800, ATMOSPHERE_HEIGHT + 2000);
+    const done = r.jump(86400);
+    expect(done).toBeGreaterThan(10);
+    expect(done).toBeLessThan(orbitFromState(r, MU).period);
+    expect(r.altitude).toBeGreaterThan(ATMOSPHERE_HEIGHT);
+    expect(r.altitude).toBeLessThan(ATMOSPHERE_HEIGHT + 10);
+    // The physics takes over from there and the rocket enters the air.
+    run(r, 5);
+    expect(r.onRails).toBe(false);
+  });
+
+  it('cannot jump with the engine on', () => {
+    const r = inOrbit(ATMOSPHERE_HEIGHT + 500, ATMOSPHERE_HEIGHT + 2000);
+    r.throttle = 0.5;
+    expect(r.canJump).toBe(false);
+    expect(r.jump(100)).toBe(0);
+  });
+});

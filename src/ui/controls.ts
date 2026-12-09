@@ -1,11 +1,21 @@
-import { KEY_THROTTLE_RATE } from '../config';
+import { KEY_THROTTLE_RATE, SKIP_PRESETS } from '../config';
 import { clamp } from '../math/util';
+import { formatDuration } from '../sim/clock';
 
 export interface ControlActions {
   toggleMap(): void;
   reset(): void;
   /** Multiply the zoom by this factor. */
   zoom(factor: number): void;
+  togglePause(): void;
+  warpFaster(): void;
+  warpSlower(): void;
+  /** Back to normal speed. */
+  stopWarp(): void;
+  /** Open or close the row of skip presets. */
+  toggleSkipMenu(): void;
+  /** Jump this many seconds ahead. */
+  skip(seconds: number): void;
 }
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -19,7 +29,9 @@ function byId<T extends HTMLElement>(id: string): T {
  *
  * Touch / mouse: drag the throttle bar, hold the rotate buttons, pinch or scroll to zoom.
  * Keyboard: W/S or ↑/↓ or Shift throttle up/down, Z full, X cut, A/D or ←/→ rotate,
- * M map, R reset, +/− zoom. (Ctrl is avoided on purpose: Ctrl+W would close the window.)
+ * M map, R reset, +/− zoom; creative time tools: P pause, comma / full stop warp slower /
+ * faster (as in KSP), slash back to normal speed. (Ctrl is avoided on purpose: Ctrl+W would
+ * close the window.)
  */
 export class Controls {
   /** 0..1 */
@@ -46,6 +58,19 @@ export class Controls {
     this.setupKeys();
     byId('b-map').addEventListener('click', () => actions.toggleMap());
     byId('b-reset').addEventListener('click', () => actions.reset());
+    byId('b-pause').addEventListener('click', () => actions.togglePause());
+    byId('b-faster').addEventListener('click', () => actions.warpFaster());
+    byId('b-slower').addEventListener('click', () => actions.warpSlower());
+    byId('b-skip').addEventListener('click', () => actions.toggleSkipMenu());
+    const menu = byId('skip-menu');
+    for (const seconds of SKIP_PRESETS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'small';
+      b.textContent = `+${formatDuration(seconds)}`;
+      b.addEventListener('click', () => actions.skip(seconds));
+      menu.append(b);
+    }
     // Stop long-presses from opening menus on phones.
     document.addEventListener('contextmenu', (e) => e.preventDefault());
   }
@@ -177,6 +202,18 @@ export class Controls {
           break;
         case 'KeyR':
           this.actions.reset();
+          break;
+        case 'KeyP':
+          this.actions.togglePause();
+          break;
+        case 'Period':
+          this.actions.warpFaster();
+          break;
+        case 'Comma':
+          this.actions.warpSlower();
+          break;
+        case 'Slash':
+          this.actions.stopWarp();
           break;
         case 'Equal':
         case 'NumpadAdd':

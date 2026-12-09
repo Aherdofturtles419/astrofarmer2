@@ -92,7 +92,7 @@ body {
 
 #status {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 92px);
+  top: calc(env(safe-area-inset-top, 0px) + 130px);
   left: 50%;
   transform: translateX(-50%);
   padding: 3px 10px;
@@ -147,6 +147,84 @@ button {
 
 #top-buttons .small.active {
   background: rgba(60, 130, 220, 0.7);
+}
+
+/* ---- Time bar (creative mode) ---- */
+#time-bar {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 92px);
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#time-bar .small,
+#skip-menu .small {
+  height: 30px;
+  min-width: 30px;
+  padding: 0 7px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: rgba(5, 9, 22, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(143, 176, 214, 0.35);
+}
+
+#time-bar .small.active {
+  background: rgba(60, 130, 220, 0.7);
+}
+
+#time-bar .small:disabled {
+  opacity: 0.4;
+}
+
+#warp-label {
+  min-width: 50px;
+  height: 30px;
+  line-height: 30px;
+  border-radius: 8px;
+  background: rgba(5, 9, 22, 0.55);
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #cfe0f5;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+/* Physics warp is shown in amber, as it is the costly kind. */
+#warp-label.physics {
+  color: #ffd166;
+}
+
+#warp-label.paused {
+  color: #ff7b6b;
+}
+
+#time-label {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 126px);
+  left: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #cfe0f5;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+
+#skip-menu {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 158px);
+  left: 8px;
+  display: flex;
+  gap: 4px;
+}
+
+#skip-menu.hidden {
+  display: none;
 }
 
 #turn-buttons {

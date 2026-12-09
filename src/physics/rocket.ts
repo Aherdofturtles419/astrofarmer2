@@ -10,6 +10,7 @@ import {
   MU,
   PAD_S,
   PLANET_RADIUS,
+  RAILS_CHECK_STEP,
   ROCKET_COM,
   ROCKET_HEIGHT,
   ROCKET_INERTIA,
@@ -19,7 +20,7 @@ import {
 } from '../config';
 import { clamp, wrapAngle } from '../math/util';
 import type { Planet } from '../world/planet';
-import { propagate, type StateVec } from './orbit';
+import { orbitFromState, propagate, type StateVec } from './orbit';
 
 interface ContactPoint {
   /** Sideways offset from the rocket's axis (right is positive). */
@@ -160,6 +161,54 @@ export class Rocket implements StateVec {
     this.onRails = false;
     this.integrate(dt, r);
     this.collide(dt, planet);
+  }
+
+  /** True when time can jump ahead without stepping the physics: coasting on rails or landed, engine off. */
+  get canJump(): boolean {
+    return !this.crashed && this.throttle <= 0 && (this.onRails || this.landed);
+  }
+
+  /**
+   * Jump `seconds` ahead without stepping the physics (on-rails warp and time skip). On rails
+   * the position comes straight from Kepler's laws, so any jump costs the same. If the path dips
+   * into the air, the jump stops just above it, so the physics takes over from there. Returns
+   * the seconds actually jumped.
+   */
+  jump(seconds: number): number {
+    if (!this.canJump || seconds <= 0) return 0;
+    if (this.landed) return seconds; // the ground doesn't move yet (Earth spins in step 3)
+    this.spin = 0; // as in KSP, warping stops the vessel turning
+    const floor = PLANET_RADIUS + ATMOSPHERE_HEIGHT + 1;
+    const stopAt = floor + 5;
+    if (orbitFromState(this, MU).periapsis > stopAt) {
+      this.railTime += seconds;
+      return this.followRails() ? seconds : 0;
+    }
+    // The path dips into the air: check it every few seconds and stop on the way in.
+    let done = 0;
+    while (done < seconds) {
+      const dt = Math.min(RAILS_CHECK_STEP, seconds - done);
+      const before = this.railTime;
+      this.railTime += dt;
+      if (!this.followRails()) return done;
+      if (this.radius < stopAt) {
+        // Bisect for the moment the path crosses stopAt on the way down.
+        let lo = before;
+        let hi = this.railTime;
+        for (let i = 0; i < 40; i++) {
+          const mid = (lo + hi) / 2;
+          this.railTime = mid;
+          this.followRails();
+          if (this.radius < stopAt) hi = mid;
+          else lo = mid;
+        }
+        this.railTime = lo;
+        this.followRails();
+        return done + (lo - before);
+      }
+      done += dt;
+    }
+    return done;
   }
 
   private updateSpin(dt: number): void {

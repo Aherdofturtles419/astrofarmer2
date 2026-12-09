@@ -12,6 +12,7 @@ import {
 import { clamp, mix, smoothstep, wrapAngle, wrapDelta } from './math/util';
 import { orbitFromState } from './physics/orbit';
 import { Rocket } from './physics/rocket';
+import { formatDuration, formatUniverseTime, UniverseClock } from './sim/clock';
 import { predictTrajectory, type Trajectory } from './physics/trajectory';
 import { Particles } from './render/particles';
 import { Renderer } from './render/renderer';
@@ -28,8 +29,11 @@ const R = PLANET_RADIUS;
 const PAD_VIEW_SHIFT = -0.25;
 /** Metres of world shown top to bottom while near the ground (before the player zooms). */
 const GROUND_VIEW_HEIGHT = 1200;
-/** At most this many physics steps per frame; if the computer falls further behind, the game slows down instead. */
-const MAX_STEPS = 16;
+/**
+ * At most this many physics steps per frame (enough for 4× physics warp at 15 frames per
+ * second); if the computer falls further behind, the game slows down instead.
+ */
+const MAX_STEPS = 64;
 
 type StatusKind = '' | 'good' | 'warn' | 'bad';
 
@@ -44,7 +48,9 @@ export class Game {
   readonly controls: Controls;
   readonly hud: Hud;
   readonly viewport: Viewport;
-  time = 0;
+  /** Universe time, warp, pause and skip. */
+  readonly clock = new UniverseClock();
+  /** Physics time not yet stepped (less than one physics step, except while catching up). */
   private accumulator = 0;
   private mapMode = false;
   private mapBlend = 0;
@@ -70,6 +76,12 @@ export class Game {
       zoom: (f) => {
         this.userZoom = clamp(this.userZoom * f, 0.25, 8);
       },
+      togglePause: () => this.clock.setPaused(!this.clock.paused),
+      warpFaster: () => this.clock.warpUp(this.rocket.canJump),
+      warpSlower: () => this.clock.warpDown(),
+      stopWarp: () => this.clock.stopWarp(),
+      toggleSkipMenu: () => this.hud.showSkipMenu(),
+      skip: (seconds) => this.skip(seconds),
     });
     this.viewport = new Viewport(phone, (size) => this.renderer.resize(size.width, size.height, size.dpr));
     this.viewport.update();
@@ -91,6 +103,34 @@ export class Game {
         },
         { once: true },
       );
+    }
+  }
+
+  /** Universe time in seconds since the save began. */
+  get time(): number {
+    return this.clock.time;
+  }
+
+  /**
+   * Creative-mode time skip: jump ahead. Allowed when the rocket is coasting on rails or
+   * landed (the same rule as on-rails warp). A path that dips into the air stops the skip there.
+   * In milestone 1 step 14 this becomes the same catch-up that runs after time away.
+   */
+  skip(seconds: number): void {
+    const r = this.rocket;
+    this.hud.showSkipMenu(false);
+    if (!r.canJump) {
+      this.hud.showMessage('CAN\'T SKIP NOW\ncoast in space or land first', 'bad', 2.5);
+      return;
+    }
+    const done = r.jump(seconds);
+    this.clock.skip(done);
+    this.clouds.update(done);
+    this.accumulator = 0;
+    if (done < seconds - 1e-6) {
+      this.hud.showMessage(`SKIPPED ${formatDuration(done)}\nstopped at the edge of the air`, 'good', 3);
+    } else {
+      this.hud.showMessage(`SKIPPED ${formatDuration(done)}`, 'good', 2);
     }
   }
 
@@ -189,6 +229,7 @@ export class Game {
     this.orbitAnnounced = false;
     this.accumulator = 0;
     this.trajectory = null;
+    this.clock.stopWarp();
     this.hud.clearMessage();
     this.setMap(false);
   }
@@ -199,35 +240,58 @@ export class Game {
     this.draw();
   }
 
-  /** Advance the game by dt seconds. `paintClouds` = false skips painting new cloud pictures. */
+  /**
+   * Advance the game by dt seconds of real time. `paintClouds` = false skips painting new
+   * cloud pictures. Universe time moves on by dt × the warp speed (none while paused).
+   */
   update(dt: number, paintClouds = true): void {
-    this.time += dt;
     const r = this.rocket;
+    const clock = this.clock;
     this.controls.update(dt);
     if (!r.crashed) {
       r.throttle = this.controls.throttle;
       r.turn = this.controls.turn;
     }
 
-    // Fixed time step: the physics always advances in 1/120 s slices, whatever the frame rate.
-    this.accumulator += dt;
-    let steps = 0;
-    while (this.accumulator >= PHYSICS_DT && steps < MAX_STEPS) {
-      r.step(PHYSICS_DT, this.planet);
-      this.accumulator -= PHYSICS_DT;
-      steps++;
+    // On-rails warp needs the engine off and the rocket on rails or landed; drop to 1× if not.
+    if (clock.enforce(r.canJump) && !r.crashed) this.hud.showMessage('WARP STOPPED', 'good', 1.5);
+    const udt = clock.tick(dt);
+
+    if (clock.warping && clock.warpKind === 'rails') {
+      // On rails, jump straight to the new time instead of stepping the physics.
+      const done = r.jump(udt);
+      if (done < udt - 1e-9) {
+        clock.giveBack(udt - done);
+        clock.stopWarp();
+        this.hud.showMessage('WARP STOPPED\nentering the air', 'good', 2);
+      }
+      this.accumulator = 0;
+    } else {
+      // Fixed time step: the physics always advances in 1/120 s slices, whatever the frame
+      // rate. Physics warp just means more slices per frame.
+      this.accumulator += udt;
+      let steps = 0;
+      while (this.accumulator >= PHYSICS_DT && steps < MAX_STEPS) {
+        r.step(PHYSICS_DT, this.planet);
+        this.accumulator -= PHYSICS_DT;
+        steps++;
+      }
+      if (steps === MAX_STEPS) {
+        // Too far behind: the universe waits for the simulation (see UniverseClock).
+        clock.giveBack(this.accumulator);
+        this.accumulator = 0;
+      }
     }
-    if (steps === MAX_STEPS) this.accumulator = 0;
     this.handleEvents();
 
-    if (!r.crashed) this.particles.emitExhaust(r, dt);
-    this.particles.update(dt, this.planet);
-    this.clouds.update(dt);
+    if (!r.crashed) this.particles.emitExhaust(r, udt);
+    this.particles.update(udt, this.planet);
+    this.clouds.update(udt);
     const cam = this.renderer.cam;
     if (paintClouds) this.renderer.weather.pump(4, arcOf(cam.x, cam.y), this.time);
 
     if (this.resetTimer >= 0) {
-      this.resetTimer -= dt;
+      this.resetTimer -= udt;
       if (this.resetTimer < 0) this.reset();
     }
 
@@ -306,6 +370,14 @@ export class Game {
       this.hud.showMessage('ORBIT ACHIEVED', 'good', 3);
     }
     this.hud.setThrottle(r.crashed ? 0 : this.controls.throttle);
+    const clock = this.clock;
+    this.hud.setTime({
+      clock: formatUniverseTime(clock.time),
+      rate: clock.rate,
+      physics: clock.warpKind === 'physics',
+      paused: clock.paused,
+      canSkip: r.canJump,
+    });
     this.hud.tick(dt);
   }
 
@@ -423,6 +495,8 @@ export class Game {
       onRails: this.rocket.onRails,
       status: this.status()[0],
       zoom: this.renderer.cam.zoom,
+      time: this.clock.time,
+      warp: this.clock.rate,
       inner: [window.innerWidth, window.innerHeight],
     }),
   };
