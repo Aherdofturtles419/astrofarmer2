@@ -73,7 +73,7 @@ The order follows dependencies: the world's scale and clock first, because every
   Parts breaking one at a time at their own crash speeds, pieces becoming vessels. Landing legs. Parachutes that tear if opened too fast. Landing in water.
   *Try it:* snap a leg on a hard Moon landing; parachute into a lake.
 
-- [ ] **Handoff:** write `handoffs/phase-e.md` for Phase E.
+- [x] **Handoff:** write `handoffs/phase-e.md` for Phase E.
 
 ## Phase E: saving and time away
 
