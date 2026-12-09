@@ -1,13 +1,9 @@
-import { MU, PLANET_RADIUS } from '../config';
 import { mix, TAU } from '../math/util';
-import { airDensity } from '../physics/rocket';
 import type { RocketView } from './rocketView';
-import { arcOf } from '../world/arc';
-import type { Planet } from '../world/planet';
+import type { Body } from '../world/system';
 import type { Camera } from './camera';
 import { context2d, makeCanvas, type Ctx } from './shapes';
 
-const R = PLANET_RADIUS;
 const MAX_PARTICLES = 900;
 
 type Kind = 'smoke' | 'dark' | 'fire' | 'debris';
@@ -84,7 +80,7 @@ export class Particles {
 
   /** Smoke from the engine while it burns in the lower atmosphere. */
   emitExhaust(rocket: RocketView, dt: number): void {
-    const density = airDensity(rocket.altitude);
+    const density = rocket.air;
     if (rocket.throttle <= 0.01 || density < 0.03) {
       this.emitDebt = 0;
       return;
@@ -173,7 +169,9 @@ export class Particles {
     }
   }
 
-  update(dt: number, planet: Planet): void {
+  /** Move the particles; `body` is the one the camera is on (they live in its surface frame). */
+  update(dt: number, body: Body): void {
+    const R = body.radius;
     this.shake *= Math.exp(-4 * dt);
     if (this.shake < 0.05) this.shake = 0;
     this.flash = Math.max(0, this.flash - dt / 0.35);
@@ -187,7 +185,7 @@ export class Particles {
       const ux = p.x / r;
       const uy = p.y / r;
       if (p.kind === 'debris') {
-        const g = MU / (r * r);
+        const g = body.mu / (r * r);
         p.vx -= g * ux * dt;
         p.vy -= g * uy * dt;
         const drag = Math.exp(-0.25 * dt);
@@ -208,7 +206,7 @@ export class Particles {
 
       // Hitting the ground: stop going down and spread out sideways (that makes the launch blast cloud).
       const r2 = Math.hypot(p.x, p.y);
-      const ground = R + planet.groundHeight(arcOf(p.x, p.y)) + (p.kind === 'debris' ? 0.5 : 1.5);
+      const ground = R + body.terrain.groundHeight(Math.atan2(p.x, p.y) * R) + (p.kind === 'debris' ? 0.5 : 1.5);
       if (r2 < ground) {
         p.x *= ground / r2;
         p.y *= ground / r2;

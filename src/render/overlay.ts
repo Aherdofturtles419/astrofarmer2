@@ -5,7 +5,8 @@ import type { Trajectory } from '../physics/trajectory';
 import type { Camera } from './camera';
 import { context2d, makeCanvas, type Ctx } from './shapes';
 
-const PATH_COLOR = 'rgba(255,214,102,0.95)';
+/** One colour per patch of the predicted path: the current one, the next, the one after. */
+const PATH_COLORS = ['rgba(255,214,102,0.95)', 'rgba(120,226,255,0.95)', 'rgba(255,140,220,0.95)'];
 const PATH_SHADOW = 'rgba(10,14,30,0.4)';
 
 function fmtAlt(m: number): string {
@@ -13,8 +14,8 @@ function fmtAlt(m: number): string {
   return `${Math.round(m).toLocaleString('en-US')} m`;
 }
 
-/** The predicted path, drawn as a line with a soft shadow so it shows up on bright sky too. */
-export function drawTrajectory(ctx: Ctx, cam: Camera, traj: Trajectory): void {
+/** One patch of the predicted path (number `patch`, 0 = the current one), as a line with a soft shadow so it shows up on bright sky too. */
+export function drawTrajectory(ctx: Ctx, cam: Camera, traj: Trajectory, patch = 0): void {
   const pts = traj.points;
   if (pts.length < 4) return;
   cam.applyWorld(ctx);
@@ -26,7 +27,7 @@ export function drawTrajectory(ctx: Ctx, cam: Camera, traj: Trajectory): void {
   ctx.strokeStyle = PATH_SHADOW;
   ctx.lineWidth = 4 / cam.zoom;
   ctx.stroke(path);
-  ctx.strokeStyle = PATH_COLOR;
+  ctx.strokeStyle = PATH_COLORS[patch % PATH_COLORS.length];
   ctx.lineWidth = 1.8 / cam.zoom;
   ctx.stroke(path);
   ctx.lineCap = 'butt';
@@ -121,7 +122,7 @@ export function drawRocketMarker(ctx: Ctx, cam: Camera, rocket: RocketView): voi
  * The attitude dial at the bottom of the screen: sky above and ground below the local
  * horizon, the rocket's nose direction, and a ring marking the direction of travel.
  */
-export function drawDial(ctx: Ctx, cam: Camera, rocket: RocketView, safeBottom: number, flying: boolean): void {
+export function drawDial(ctx: Ctx, cam: Camera, rocket: RocketView, safeBottom: number, flying: boolean, airless: boolean): void {
   const r = 31;
   const cx = cam.width / 2 + 42;
   const cy = cam.height - safeBottom - 51;
@@ -130,9 +131,10 @@ export function drawDial(ctx: Ctx, cam: Camera, rocket: RocketView, safeBottom: 
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, TAU);
   ctx.clip();
-  ctx.fillStyle = 'rgba(48,96,168,0.8)';
+  // Blue sky over brown ground, or black sky over grey ground on a body with no air.
+  ctx.fillStyle = airless ? 'rgba(14,18,34,0.85)' : 'rgba(48,96,168,0.8)';
   ctx.fillRect(cx - r, cy - r, r * 2, r);
-  ctx.fillStyle = 'rgba(112,78,46,0.8)';
+  ctx.fillStyle = airless ? 'rgba(120,120,116,0.85)' : 'rgba(112,78,46,0.8)';
   ctx.fillRect(cx - r, cy, r * 2, r);
   ctx.fillStyle = 'rgba(230,240,255,0.65)';
   ctx.fillRect(cx - r, cy - 0.6, r * 2, 1.2);

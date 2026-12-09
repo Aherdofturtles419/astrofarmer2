@@ -1,5 +1,4 @@
-import { ATMOSPHERE_HEIGHT } from '../config';
-import { mix, rgb, smoothstep, type RGB } from '../math/util';
+import { mix, rgb, type RGB } from '../math/util';
 import type { RocketView } from './rocketView';
 import type { Camera } from './camera';
 import { disc, line, poly, rect, type Ctx } from './shapes';
@@ -46,8 +45,7 @@ function drawBody(ctx: Ctx): void {
 }
 
 /** Exhaust flame below the engine bell. It flickers, and spreads wide in the thin air near space. */
-function drawFlame(ctx: Ctx, throttle: number, altitude: number, time: number): void {
-  const vacuum = smoothstep(0.4 * ATMOSPHERE_HEIGHT, ATMOSPHERE_HEIGHT, altitude);
+function drawFlame(ctx: Ctx, throttle: number, vacuum: number, time: number): void {
   const flicker = 0.9 + 0.07 * Math.sin(time * 53) * Math.sin(time * 37 + 1.3) + 0.06 * (Math.random() - 0.5);
   const len = (14 + 30 * throttle) * flicker * mix(1, 1.3, vacuum);
   const exit = 5.4;
@@ -103,6 +101,6 @@ function drawFlame(ctx: Ctx, throttle: number, altitude: number, time: number): 
 export function drawRocket(ctx: Ctx, cam: Camera, rocket: RocketView, time: number): void {
   const [x, y] = rocket.pointAt(0, 0);
   cam.applyLocal(ctx, x, y, rocket.angle);
-  if (rocket.throttle > 0.001) drawFlame(ctx, rocket.throttle, rocket.altitude, time);
+  if (rocket.throttle > 0.001) drawFlame(ctx, rocket.throttle, rocket.vacuum, time);
   drawBody(ctx);
 }

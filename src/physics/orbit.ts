@@ -139,3 +139,83 @@ export function propagate(s0: StateVec, dt: number, mu: number, out: StateVec, g
   out.vy = fdot * s0.y + gdot * s0.vy;
   return chi;
 }
+
+/**
+ * Where a body on fixed rails is at universe time t, relative to its parent: an ellipse
+ * travelled clockwise (the way Earth spins, so every orbit in the home system goes "east").
+ *
+ * argPe is the world angle of the closest point (anticlockwise from +x), meanAnomalyAtEpoch
+ * where along the ellipse it is at time 0. Works straight from the time, so any moment, now or
+ * a year from now, costs the same (no stepping). Writes into `out` and returns it.
+ */
+export function ellipseState(
+  a: number,
+  e: number,
+  argPe: number,
+  meanAnomalyAtEpoch: number,
+  mu: number,
+  t: number,
+  out: StateVec,
+): StateVec {
+  const n = Math.sqrt(mu / (a * a * a));
+  // Wrap the mean anomaly first, so it stays precise after months of universe time.
+  const M = wrapAngle(meanAnomalyAtEpoch + n * (t % ((2 * Math.PI) / n)));
+  // Kepler's equation E − e·sin E = M, by Newton's method (a few steps for small e).
+  let E = e < 0.8 ? M : Math.PI;
+  for (let i = 0; i < 30; i++) {
+    const d = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+    E -= d;
+    if (Math.abs(d) < 1e-14) break;
+  }
+  const b = a * Math.sqrt(1 - e * e);
+  const cosE = Math.cos(E);
+  const sinE = Math.sin(E);
+  const k = 1 - e * cosE;
+  // Orbit-plane position and velocity, with the second axis 90° ahead in the direction of travel.
+  const xp = a * (cosE - e);
+  const yp = b * sinE;
+  const vxp = (-a * n * sinE) / k;
+  const vyp = (b * n * cosE) / k;
+  // Clockwise: "ahead" is 90° clockwise from the periapsis direction.
+  const cw = Math.cos(argPe);
+  const sw = Math.sin(argPe);
+  out.x = xp * cw + yp * sw;
+  out.y = xp * sw - yp * cw;
+  out.vx = vxp * cw + vyp * sw;
+  out.vy = vxp * sw - vyp * cw;
+  return out;
+}
+
+/**
+ * Seconds until a coasting ship first reaches distance `r` from the centre while moving
+ * outwards, or null if its path never gets that far. 0 if it is already beyond r and
+ * moving out.
+ */
+export function timeToRadius(s: StateVec, mu: number, r: number): number | null {
+  const o = orbitFromState(s, mu);
+  const r0 = Math.hypot(s.x, s.y);
+  const rv = s.x * s.vx + s.y * s.vy;
+  const e = o.e;
+  if (o.bound) {
+    if (o.apoapsis < r) return null;
+    const a = o.a;
+    if (e < 1e-12) return null;
+    const n = Math.sqrt(mu / (a * a * a));
+    // Eccentric anomaly now, and where the path crosses r on the way out (between 0 and π).
+    const E0 = Math.atan2(rv / Math.sqrt(mu * a), 1 - r0 / a);
+    const Et = Math.acos(Math.max(-1, Math.min(1, (1 - r / a) / e)));
+    if (r0 >= r && rv >= 0) return 0;
+    let dE = Et - E0;
+    if (dE < 0) dE += 2 * Math.PI;
+    const M0 = E0 - e * Math.sin(E0);
+    const Mt = E0 + dE - e * Math.sin(Et);
+    return (Mt - M0) / n;
+  }
+  // Escape path: r = |a|(e·cosh F − 1).
+  const a = -o.a;
+  const n = Math.sqrt(mu / (a * a * a));
+  const F0 = Math.asinh(rv / (e * Math.sqrt(mu * a)));
+  const Ft = Math.acosh(Math.max(1, (1 + r / a) / e));
+  if (F0 >= Ft) return 0;
+  return (e * Math.sinh(Ft) - Ft - (e * Math.sinh(F0) - F0)) / n;
+}

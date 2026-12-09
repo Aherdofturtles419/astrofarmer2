@@ -1,27 +1,23 @@
 import {
-  AIR_SCALE_HEIGHT,
-  ATMOSPHERE_HEIGHT,
   CRASH_SPEED_BODY,
   CRASH_SPEED_LEGS,
   GROUND_BOUNCE,
   GROUND_FRICTION,
   MAX_THRUST_ACCEL,
   MAX_TURN_RATE,
-  MU,
   PAD_S,
-  PLANET_RADIUS,
   RAILS_CHECK_STEP,
   ROCKET_COM,
   ROCKET_HEIGHT,
   ROCKET_INERTIA,
   SAS_DAMPING,
-  SEA_LEVEL_DRAG,
   TURN_ACCEL,
 } from '../config';
 import { clamp, wrapAngle } from '../math/util';
 import { fromSurface, groundVelocity, toSurface } from '../world/arc';
-import type { Planet } from '../world/planet';
+import type { Body } from '../world/system';
 import { orbitFromState, propagate, type StateVec } from './orbit';
+import { changeFrame, nextSoiChange, soiChangeNow } from './soi';
 
 interface ContactPoint {
   /** Sideways offset from the rocket's axis (right is positive). */
@@ -54,15 +50,9 @@ const CONTACTS: readonly ContactPoint[] = [
 export type RocketEvent =
   | { type: 'liftoff' }
   | { type: 'touchdown'; speed: number }
-  | { type: 'crash'; speed: number };
-
-const AIR_AT_TOP = Math.exp(-ATMOSPHERE_HEIGHT / AIR_SCALE_HEIGHT);
-
-/** Air density relative to sea level: 1 at the base radius, falling to exactly 0 at the top of the atmosphere. */
-export function airDensity(altitude: number): number {
-  if (altitude >= ATMOSPHERE_HEIGHT) return 0;
-  return (Math.exp(-Math.max(altitude, -300) / AIR_SCALE_HEIGHT) - AIR_AT_TOP) / (1 - AIR_AT_TOP);
-}
+  | { type: 'crash'; speed: number }
+  /** Crossed into another body's sphere of influence; the position is now relative to `to`. */
+  | { type: 'soi'; from: Body; to: Body };
 
 /**
  * Space-frame position of a point given in rocket coordinates (a to the right of the axis,
@@ -76,11 +66,14 @@ export function rocketPoint(x: number, y: number, angle: number, a: number, b: n
 }
 
 /**
- * The rocket as a single rigid body. Positions are in the space frame (see world/arc.ts),
- * relative to the planet's centre, and (x, y) is the centre of mass. Numbers are 64-bit,
- * which keeps orbits precise.
+ * The rocket as a single rigid body. Positions are in the space frame (see world/arc.ts) of
+ * the body whose sphere of influence it is in (`body`), relative to that body's centre, and
+ * (x, y) is the centre of mass. Only that body's gravity, ground and air count (patched
+ * conics). Numbers are 64-bit, which keeps orbits precise.
  */
 export class Rocket implements StateVec {
+  /** The body whose sphere of influence the rocket is in. */
+  body: Body;
   x = 0;
   y = 0;
   vx = 0;
@@ -110,16 +103,20 @@ export class Rocket implements StateVec {
   private tippedTime = 0;
   private contactImpact = 0;
 
+  constructor(body: Body) {
+    this.body = body;
+  }
+
   get radius(): number {
     return Math.hypot(this.x, this.y);
   }
 
-  /** Height of the centre of mass above the planet's base radius ("sea level"). */
+  /** Height of the centre of mass above the body's base radius ("sea level"). */
   get altitude(): number {
-    return this.radius - PLANET_RADIUS;
+    return this.radius - this.body.radius;
   }
 
-  /** World angle of "up" (away from the planet) at the rocket. */
+  /** World angle of "up" (away from the body) at the rocket. */
   get localUp(): number {
     return Math.atan2(this.y, this.x);
   }
@@ -129,20 +126,27 @@ export class Rocket implements StateVec {
     return rocketPoint(this.x, this.y, this.angle, a, b);
   }
 
-  /** Stand the rocket on the pad as it is at universe time `time` (the ground turns). */
-  placeOnPad(planet: Planet, time = 0): void {
-    const phi = PAD_S / PLANET_RADIUS;
-    // Put the fin tips (offset sideways from the axis) a hair into the mount,
-    // so the very first physics step already feels the ground.
-    const ground = PLANET_RADIUS + planet.groundHeight(PAD_S) - 0.005;
+  /** Stand the rocket on Earth's launch pad as it is at universe time `time` (the ground turns). */
+  placeOnPad(earth: Body, time = 0): void {
+    this.standAt(earth, PAD_S, time);
+  }
+
+  /** Stand the rocket upright on the ground of `body` at arc position s, at universe time `time`. */
+  standAt(body: Body, s: number, time = 0): void {
+    this.body = body;
+    const R = body.radius;
+    const phi = s / R;
+    // Put the fin tips (offset sideways from the axis) a hair into the ground,
+    // so the very first physics step already feels it.
+    const ground = R + body.terrain.groundHeight(s) - 0.005;
     const fin = CONTACTS[0].a;
     const r = Math.sqrt(ground * ground - fin * fin) + ROCKET_COM;
-    const turn = planet.turnAt(time);
+    const turn = body.turnAt(time);
     [this.x, this.y] = fromSurface(r * Math.sin(phi), r * Math.cos(phi), turn);
-    [this.vx, this.vy] = groundVelocity(this.x, this.y, planet.turnRate);
+    [this.vx, this.vy] = groundVelocity(this.x, this.y, body.turnRate);
     this.angle = Math.PI / 2 - phi - turn;
     // Turning with the ground: clockwise, which is negative in the anticlockwise-positive convention.
-    this.spin = -planet.turnRate;
+    this.spin = -body.turnRate;
     this.throttle = 0;
     this.turn = 0;
     this.touching = true;
@@ -157,48 +161,73 @@ export class Rocket implements StateVec {
 
   /**
    * Turn with the ground for `seconds`, as a landed rocket does: the whole pose turns
-   * clockwise round the planet's centre. Exact for any length of time.
+   * clockwise round the body's centre. Exact for any length of time.
    */
-  private ride(seconds: number, planet: Planet): void {
-    const d = planet.turnRate * seconds;
+  private ride(seconds: number): void {
+    const rate = this.body.turnRate;
+    const d = rate * seconds;
     [this.x, this.y] = fromSurface(this.x, this.y, d);
-    [this.vx, this.vy] = groundVelocity(this.x, this.y, planet.turnRate);
+    [this.vx, this.vy] = groundVelocity(this.x, this.y, rate);
     this.angle -= d;
-    this.spin = -planet.turnRate;
+    this.spin = -rate;
+  }
+
+  /** Distance from the body's centre above which the rocket can coast on rails. */
+  private get railsFloor(): number {
+    return this.body.radius + this.body.railsHeight + 1;
   }
 
   /**
    * Advance the simulation by one fixed time step. `time` is the universe time at the end of
-   * the step, which says how far the ground has turned.
+   * the step, which says how far the ground has turned and where the moons are.
    */
-  step(dt: number, planet: Planet, time: number): void {
+  step(dt: number, time: number): void {
     if (this.crashed) return;
     // Standing still on the ground with not enough thrust to lift off: just turn with the ground.
     if (this.landed && this.throttle * MAX_THRUST_ACCEL < this.weight * 0.98) {
-      this.ride(dt, planet);
+      this.ride(dt);
       this.onRails = false;
       return;
     }
     this.updateSpin(dt);
     const r = this.radius;
-    const coasting = this.throttle <= 0 && !this.touching && r > PLANET_RADIUS + ATMOSPHERE_HEIGHT + 1;
+    const coasting = this.throttle <= 0 && !this.touching && r > this.railsFloor;
     if (coasting) {
       if (!this.onRails) this.startRails();
       this.railTime += dt;
       if (this.followRails()) {
         this.angle += this.spin * dt;
+        this.checkSoi(time);
         return;
       }
     }
     this.onRails = false;
-    this.integrate(dt, r, planet.turnRate);
-    this.collide(dt, planet, planet.turnAt(time));
+    this.integrate(dt, r);
+    this.collide(dt, this.body.turnAt(time));
+    this.checkSoi(time);
   }
 
   /** Gravity at the rocket, in m/s². */
   private get weight(): number {
     const r = this.radius;
-    return MU / (r * r);
+    return this.body.mu / (r * r);
+  }
+
+  /** Move into another sphere of influence if the rocket has crossed into one. */
+  private checkSoi(time: number): void {
+    if (this.crashed || this.landed) return;
+    const to = soiChangeNow(this.body, this, time);
+    if (to) this.switchSoi(to, time);
+  }
+
+  /** Re-express the rocket relative to another body (patched conics), at universe time `time`. */
+  private switchSoi(to: Body, time: number): void {
+    const from = this.body;
+    changeFrame(this, from, to, time);
+    this.body = to;
+    // The frames are all fixed against the stars, so the nose direction and spin stay as they are.
+    if (this.onRails) this.startRails();
+    this.events.push({ type: 'soi', from, to });
   }
 
   /** True when time can jump ahead without stepping the physics: coasting on rails or landed, engine off. */
@@ -207,21 +236,39 @@ export class Rocket implements StateVec {
   }
 
   /**
-   * Jump `seconds` ahead without stepping the physics (on-rails warp and time skip). On rails
-   * the position comes straight from Kepler's laws, so any jump costs the same. If the path dips
-   * into the air, the jump stops just above it, so the physics takes over from there. Returns
-   * the seconds actually jumped.
+   * Jump `seconds` ahead from universe time `time` without stepping the physics (on-rails warp
+   * and time skip). On rails the position comes straight from Kepler's laws, so any jump costs
+   * the same. The jump follows the path from one sphere of influence into the next. If the path
+   * dips into the air (or, on an airless body, close to the ground), the jump stops just above
+   * it, so the physics takes over from there. Returns the seconds actually jumped.
    */
-  jump(seconds: number, planet: Planet): number {
+  jump(seconds: number, time: number): number {
     if (!this.canJump || seconds <= 0) return 0;
     if (this.landed) {
-      this.ride(seconds, planet);
+      this.ride(seconds);
       return seconds;
     }
     this.spin = 0; // as in KSP, warping stops the vessel turning
-    const floor = PLANET_RADIUS + ATMOSPHERE_HEIGHT + 1;
-    const stopAt = floor + 5;
-    if (orbitFromState(this, MU).periapsis > stopAt) {
+    let done = 0;
+    for (let patches = 0; patches < 100 && done < seconds; patches++) {
+      if (!this.onRails) this.startRails();
+      const t = time + done;
+      const change = nextSoiChange(this.body, this, t, time + seconds);
+      const span = change ? change.time - t : seconds - done;
+      const got = this.coastFor(span);
+      done += got;
+      if (got < span - 1e-9) return done; // stopped above the air or the ground
+      if (!change) break;
+      this.switchSoi(change.to, change.time);
+    }
+    return Math.min(done, seconds);
+  }
+
+  /** Coast on rails for up to `seconds` in the current sphere of influence, stopping above the air. */
+  private coastFor(seconds: number): number {
+    if (seconds <= 0) return 0;
+    const stopAt = this.railsFloor + 5;
+    if (orbitFromState(this, this.body.mu).periapsis > stopAt) {
       this.railTime += seconds;
       return this.followRails() ? seconds : 0;
     }
@@ -232,7 +279,7 @@ export class Rocket implements StateVec {
       const before = this.railTime;
       this.railTime += dt;
       if (!this.followRails()) return done;
-      if (this.radius < stopAt) {
+      if (this.radius < stopAt && this.x * this.vx + this.y * this.vy < 0) {
         // Bisect for the moment the path crosses stopAt on the way down.
         let lo = before;
         let hi = this.railTime;
@@ -270,7 +317,7 @@ export class Rocket implements StateVec {
   }
 
   private followRails(): boolean {
-    const chi = propagate(this.railStart, this.railTime, MU, this.railOut, this.railChi);
+    const chi = propagate(this.railStart, this.railTime, this.body.mu, this.railOut, this.railChi);
     if (chi === null) return false;
     this.railChi = chi;
     this.x = this.railOut.x;
@@ -284,19 +331,21 @@ export class Rocket implements StateVec {
    * Gravity, thrust and drag, integrated with semi-implicit Euler (stable for orbits). The air
    * turns with the ground, so drag works against the rocket's speed through the moving air.
    */
-  private integrate(dt: number, r: number, turnRate: number): void {
-    const g = MU / (r * r * r);
+  private integrate(dt: number, r: number): void {
+    const body = this.body;
+    const g = body.mu / (r * r * r);
     let ax = -g * this.x;
     let ay = -g * this.y;
     const thrust = this.throttle * MAX_THRUST_ACCEL;
     ax += thrust * Math.cos(this.angle);
     ay += thrust * Math.sin(this.angle);
-    const rho = airDensity(r - PLANET_RADIUS);
-    if (rho > 0) {
-      const [wx, wy] = groundVelocity(this.x, this.y, turnRate);
+    const air = body.air;
+    const rho = air ? air.density(r - body.radius) : 0;
+    if (air && rho > 0) {
+      const [wx, wy] = groundVelocity(this.x, this.y, body.turnRate);
       const ux = this.vx - wx;
       const uy = this.vy - wy;
-      const k = SEA_LEVEL_DRAG * rho * Math.hypot(ux, uy);
+      const k = air.seaLevelDrag * rho * Math.hypot(ux, uy);
       ax -= k * ux;
       ay -= k * uy;
     }
@@ -309,11 +358,13 @@ export class Rocket implements StateVec {
 
   /**
    * Push the rocket out of the ground, apply bounce and friction, and decide landed / crashed.
-   * The ground has turned clockwise by `turn` and moves at planet.turnRate, so contact speeds
-   * are measured against the moving ground.
+   * The ground has turned clockwise by `turn` and moves at the body's turn rate, so contact
+   * speeds are measured against the moving ground.
    */
-  private collide(dt: number, planet: Planet, turn: number): void {
-    const w = planet.turnRate;
+  private collide(dt: number, turn: number): void {
+    const R = this.body.radius;
+    const ground = this.body.terrain;
+    const w = this.body.turnRate;
     const sa = Math.sin(this.angle);
     const ca = Math.cos(this.angle);
     let touching = false;
@@ -333,10 +384,10 @@ export class Rocket implements StateVec {
         const px = this.x + ox;
         const py = this.y + oy;
         const pr = Math.hypot(px, py);
-        if (pr > PLANET_RADIUS + planet.maxHeight + 1) continue;
+        if (pr > R + ground.maxHeight + 1) continue;
         const [qx, qy] = toSurface(px, py, turn);
-        const s = Math.atan2(qx, qy) * PLANET_RADIUS;
-        const pen = PLANET_RADIUS + planet.groundHeight(s) - pr;
+        const s = Math.atan2(qx, qy) * R;
+        const pen = R + ground.groundHeight(s) - pr;
         if (pen <= 0) continue;
         if (iter === 0) {
           touching = true;
@@ -348,7 +399,7 @@ export class Rocket implements StateVec {
             pushY = py / pr;
           }
         }
-        const [snx, sny] = planet.normal(s);
+        const [snx, sny] = ground.normal(s);
         const [nx, ny] = fromSurface(snx, sny, turn);
         // Velocity of the contact point relative to the ground under it (which moves at w × r).
         const gx = w * py;

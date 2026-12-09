@@ -27,7 +27,7 @@ The order follows dependencies: the world's scale and clock first, because every
 
 ## Phase B: the Sun, the Moon and the map
 
-- [ ] **4. Nested coordinates, and the Sun and Moon on rails.**
+- [x] **4. Nested coordinates, and the Sun and Moon on rails.** *Done 2026-12-09 (`src/world/system.ts`, `src/physics/soi.ts`): a new game opens at sunrise with the Moon high in the west; a Hohmann transfer from a 3.6 km orbit reaches the Moon's sphere in 22–30 minutes; warp and skip follow the path through a flyby exactly. The galaxy level waits for a second star.*
   The galaxy → star system → body → surface levels (`foundations/time-and-simulation.md`), drawing relative to the camera. The Sun fixed; Earth and the Moon on elliptical rails worked out from universe time. The Moon as a plain sphere with gravity. Vessels switch spheres of influence (patched conics).
   *Try it:* the Moon visible in the sky, moving; a rocket thrown hard enough falls into the Moon's gravity.
 

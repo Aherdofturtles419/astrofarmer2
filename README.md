@@ -2,7 +2,7 @@
 
 A portrait 2D rocket game prototype: one round planet, a rocket you fly with real 2D gravity and orbital mechanics, and a world drawn to match `reference_material/planet_concept.png`. It's built with TypeScript, HTML Canvas 2D and Vite, with no game engine, as `reference_material/handoff.md` describes.
 
-Milestone 1 (creative mode) is being built on top of it, in the order in `design/milestones/01-build-order.md`. Done so far: Earth at its new size (30 km), the universe clock with pause, warp and skip, and Earth spinning once an hour.
+Milestone 1 (creative mode) is being built on top of it, in the order in `design/milestones/01-build-order.md`. Done so far: Earth at its new size (30 km), the universe clock with pause, warp and skip, Earth spinning once an hour, and the Sun and Moon on their orbits, with the rocket moving between spheres of influence.
 
 ## Run it
 
@@ -84,6 +84,7 @@ After a crash the game resets to the pad 3 seconds later. Fuel is unlimited.
   - Earth: radius 30 km and an atmosphere 3 km thick, with surface gravity 7 m/s² (`design/data/bodies.csv`). It spins clockwise once an hour, so the launch site, a landed rocket and the air all move at about 52 m/s.
   - Seeded terrain that is the same every time: the prototype's hills and lakes on broad rolling land, flat around the launch site.
   - Crust bands, grass with flowers, round trees, conifers (more of them on higher ground), bushes, and lakes with reeds.
+- **The Moon and the Sun:** Earth goes round the Sun (an 8.5-hour year) and the Moon round Earth (every 2.3 hours) on fixed elliptical orbits worked out from universe time. A new game opens at sunrise with the Moon high in the western sky. The Moon (8.2 km, gravity 1.16 m/s², no air) is a smooth grey ball for now; it keeps the same face towards Earth, so from its near side Earth hangs overhead. Fly far enough and the rocket enters the Moon's sphere of influence, where only the Moon's gravity counts (patched conics); leave Earth's for good and it orbits the Sun.
 - **Sky:** the atmosphere gradient from the brief, stars and a Milky Way band that fade in as the air thins. Clouds drift slowly, some one way and some the other. Now and then a cloud turns grey and rains for a while, then clears up again.
 - **Launch site:** the pad with its red tower, swing arms that pull back at liftoff, floodlights and tanks, plus the VAB and the road between them.
 - **Physics:**
@@ -96,9 +97,9 @@ After a crash the game resets to the pad 3 seconds later. Fuel is unlimited.
 
 | Command | What it does |
 |---|---|
-| `npm test` | Unit tests: orbit math, rocket physics (lift-off, landing, crashing, reaching orbit, east vs west), warp and skip, the clock, the predicted path, and terrain. |
+| `npm test` | Unit tests: orbit math, rocket physics (lift-off, landing, crashing, reaching orbit, east vs west), warp and skip, the clock, the predicted path, terrain, the bodies on their rails (periods, start positions, the Moon's locked face) and spheres of influence (falling into the Moon's, a flyby by warp vs. by stepping, escaping to the Sun). |
 | `npm run check` | TypeScript type check. |
-| `npm run shots` | Opens the game in a hidden browser at S23 size (360×780 at 3× density) and saves screenshots of 9 situations to `screenshots/`. It also tests the keyboard and touch controls (including the time bar) and reports any browser console errors. Needs Chrome or Edge (or set `PHONE_BROWSER` to a Chrome binary). |
+| `npm run shots` | Opens the game in a hidden browser at S23 size (360×780 at 3× density) and saves screenshots of 12 situations to `screenshots/`. It also tests the keyboard and touch controls (including the time bar) and reports any browser console errors. Needs Chrome or Edge (or set `PHONE_BROWSER` to a Chrome binary). |
 | `npm run build` | Builds the finished site into `dist/` (plain files that can be hosted anywhere). |
 
 ## Where things are
@@ -109,10 +110,13 @@ src/
   game.ts          the game itself: world, rocket, camera, events, HUD updates
   config.ts        tuning numbers: the Sun, Earth and Moon, thrust, crash speeds, warp speeds, launch site layout
   sim/             clock.ts (universe time, pause, warp, skip)
-  physics/         rocket.ts (forces, ground contact, crashes, rails), orbit.ts (Kepler), trajectory.ts (predicted path)
-  world/           body.ts (the body format), planet.ts (terrain, lakes, spin), arc.ts (surface and space frames),
+  physics/         rocket.ts (forces, ground contact, crashes, rails), orbit.ts (Kepler), trajectory.ts (predicted path),
+                   soi.ts (sphere-of-influence crossings), transfer.ts (a ready-made Moon transfer, for tests)
+  world/           body.ts (the body format), system.ts (bodies on rails, spin, spheres of influence), home.ts (the Sun,
+                   Earth and Moon), terrain.ts and air.ts (ground and air per body), planet.ts (Earth's terrain and lakes),
+                   arc.ts (surface and space frames),
                    vegetation.ts, clouds.ts (drift and rain timing), cloudImage.ts
-  render/          renderer.ts (draw order), camera.ts, rocketView.ts (the rocket on the turning ground), sky.ts,
+  render/          renderer.ts (draw order), camera.ts, bodies.ts (other bodies: in the sky, and as discs), rocketView.ts (the rocket on the turning ground), sky.ts,
                    ground.ts, launchSite.ts, rocketDraw.ts,
                    weather.ts (clouds, rain), particles.ts (exhaust, explosion), overlay.ts (path, markers, dial)
   ui/              controls.ts, hud.ts, viewport.ts (window and phone sizing)
@@ -132,7 +136,7 @@ Coming from Python:
 
 ## Not in this prototype yet
 
-- **Left out by request:** the moon and heating from flying fast through the air.
+- **Left out by request:** heating from flying fast through the air.
 - **In the concept art but not requested:** thunderstorms, lightning, and the darker ground under storms.
 - **From the brief, still to do:**
   - Dragging to pan the camera. The camera always follows the rocket; MAP gives the overview.

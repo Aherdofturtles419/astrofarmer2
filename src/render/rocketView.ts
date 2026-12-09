@@ -1,7 +1,7 @@
-import { ATMOSPHERE_HEIGHT } from '../config';
+import { AIRLESS_SURFACE_SPEEDS } from '../config';
+import { smoothstep } from '../math/util';
 import { rocketPoint, type Rocket } from '../physics/rocket';
 import { groundVelocity, toSurface } from '../world/arc';
-import type { Planet } from '../world/planet';
 
 /**
  * The rocket as it is drawn: in the surface frame, which turns with the ground
@@ -26,16 +26,27 @@ export class RocketView {
   navOrbital = false;
   throttle = 0;
   altitude = 0;
+  /** Air density at the rocket, relative to sea level (0 in space and on airless bodies). */
+  air = 0;
+  /** 0 in thick air, 1 in vacuum: how wide the exhaust flame spreads. */
+  vacuum = 1;
   crashed = false;
   landed = true;
 
-  /** Copy the rocket's state, turned by how far the ground has turned now. */
-  update(r: Rocket, planet: Planet, turn: number): void {
+  /** Copy the rocket's state, turned by how far its body's ground has turned now. */
+  update(r: Rocket, turn: number): void {
+    const body = r.body;
     [this.x, this.y] = toSurface(r.x, r.y, turn);
     this.angle = r.angle + turn;
-    const [gx, gy] = groundVelocity(r.x, r.y, planet.turnRate);
+    const [gx, gy] = groundVelocity(r.x, r.y, body.turnRate);
     [this.vx, this.vy] = toSurface(r.vx - gx, r.vy - gy, turn);
-    this.navOrbital = r.altitude > ATMOSPHERE_HEIGHT;
+    const air = body.air;
+    this.air = air ? air.density(r.altitude) : 0;
+    this.vacuum = air ? smoothstep(0.4 * air.height, air.height, r.altitude) : 1;
+    // Speeds against the ground low down, against the stars higher up: the top of the air, or
+    // on an airless body a set fraction of its radius (where landing begins).
+    const switchAt = air ? air.height : AIRLESS_SURFACE_SPEEDS * body.radius;
+    this.navOrbital = r.altitude > switchAt;
     if (this.navOrbital) [this.navVx, this.navVy] = toSurface(r.vx, r.vy, turn);
     else [this.navVx, this.navVy] = [this.vx, this.vy];
     this.throttle = r.throttle;

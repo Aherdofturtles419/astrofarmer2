@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { MU, PLANET_RADIUS } from '../config';
 import { groundVelocity } from '../world/arc';
-import { pathInSurfaceFrame, predictTrajectory } from './trajectory';
+import { pathInSurfaceFrame, predictTrajectory, type PathBody } from './trajectory';
 
-const flat = (): number => 0;
 const R = PLANET_RADIUS;
+/** A smooth Earth-sized ball, turning `turnRate` rad/s. */
+const flat = (turnRate = 0): PathBody => ({ mu: MU, radius: R, groundHeight: () => 0, turnNow: 0, turnRate, limit: 5 * R });
 
 describe('predicted path', () => {
   it('goes all the way round a circular orbit without hitting the ground', () => {
     const r = R + 600;
-    const t = predictTrajectory({ x: 0, y: r, vx: Math.sqrt(MU / r), vy: 0 }, flat);
+    const t = predictTrajectory({ x: 0, y: r, vx: Math.sqrt(MU / r), vy: 0 }, flat());
     expect(t.impact).toBeNull();
     const pts = t.points;
     // Every point is at the orbit's height, and the path ends where it started.
@@ -19,7 +20,7 @@ describe('predicted path', () => {
 
   it('goes straight up and comes back down for a vertical launch', () => {
     const r = R + 100;
-    const t = predictTrajectory({ x: 0, y: r, vx: 0, vy: 40 }, flat);
+    const t = predictTrajectory({ x: 0, y: r, vx: 0, vy: 40 }, flat());
     // Energy says it rises v²/2g-ish (slightly more, because gravity weakens with height).
     const expected = 1 / (2 / r - (40 * 40) / MU) / 0.5 - R;
     expect(t.apoapsis).not.toBeNull();
@@ -35,7 +36,7 @@ describe('predicted path', () => {
 
   it('marks the high point and the impact of a sideways hop', () => {
     const r = R + 200;
-    const t = predictTrajectory({ x: 0, y: r, vx: 60, vy: 30 }, flat);
+    const t = predictTrajectory({ x: 0, y: r, vx: 60, vy: 30 }, flat());
     expect(t.orbit.bound).toBe(true);
     expect(t.apoapsis).not.toBeNull();
     expect(t.periapsis).toBeNull(); // the low point is underground, after the impact
@@ -45,7 +46,7 @@ describe('predicted path', () => {
 
   it('heads off to a distance on an escape path', () => {
     const r = R + 600;
-    const t = predictTrajectory({ x: 0, y: r, vx: 1.2 * Math.sqrt((2 * MU) / r), vy: 0 }, flat);
+    const t = predictTrajectory({ x: 0, y: r, vx: 1.2 * Math.sqrt((2 * MU) / r), vy: 0 }, flat());
     expect(t.orbit.bound).toBe(false);
     expect(t.impact).toBeNull();
     expect(t.periapsis?.altitude).toBeCloseTo(600, 3);
@@ -57,7 +58,7 @@ describe('predicted path', () => {
     const rate = (2 * Math.PI) / 3600; // Earth's spin
     const r = R + 100;
     const [gx, gy] = groundVelocity(0, r, rate);
-    const t = predictTrajectory({ x: 0, y: r, vx: gx, vy: gy + 60 }, flat, 0, rate);
+    const t = predictTrajectory({ x: 0, y: r, vx: gx, vy: gy + 60 }, flat(rate));
     expect(t.impact).not.toBeNull();
     // In space the rocket lands well to the east (it kept the ground's sideways speed)...
     expect(t.impact!.x).toBeGreaterThan(200);

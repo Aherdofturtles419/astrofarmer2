@@ -14,12 +14,27 @@ export const WORLD_SEED = 7;
 export const PHONE_WIDTH = 360;
 export const PHONE_HEIGHT = 780;
 
+/**
+ * Seen from near a surface, other bodies are drawn on the sky backdrop at their real apparent
+ * size times this many CSS pixels per radian: the Moon (4.9° across from Earth) comes out about
+ * 22 px wide, Earth from the Moon about 80 px.
+ */
+export const SKY_SCALE = 300;
+
 /** Highest canvas pixel density we draw at. The S23 reports 3; 2 looks almost the same and is far cheaper. */
 export const MAX_PIXEL_RATIO = 2;
 
 // ---- The home system (design/data/bodies.csv) ----
-// Where Earth and the Moon start on their orbits (the angles) is chosen in milestone 1
-// step 4, so a new game opens at sunrise with the Moon up; 0 for now.
+// Every orbit goes clockwise, the way Earth spins ("east"). Where Earth and the Moon start
+// (arg_periapsis_rad, mean_anomaly_at_epoch_rad) is chosen so a new game opens at sunrise at
+// the launch site, with the Moon high in the western sky:
+// - Earth starts at its closest point to the Sun (mean anomaly 0, like a game starting on
+//   1 January), placed so the Sun is 0.08 rad (4.6°) above the launch site's eastern horizon.
+// - The Moon starts at its closest point to Earth, 0.35 rad (20°) west of straight up.
+/** The Sun's height above the launch site's eastern horizon at universe time 0 (rad). */
+const START_SUN_HEIGHT = 0.08;
+/** The Moon's direction at universe time 0, measured from straight up above the launch site, westward (rad). */
+const START_MOON_WEST = 0.35;
 
 export const SUN: BodyDef = {
   id: 'sun',
@@ -27,34 +42,36 @@ export const SUN: BodyDef = {
   orbit: null,
   body: { radius: 213_000, mu: 5.27e12, rotationPeriod: 0 },
   atmosphere: null,
-  surface: { style: 'none', seed: 0 },
+  surface: { style: 'none', seed: 0, color: '#fff1c2' },
   life: null,
 };
 
 export const EARTH: BodyDef = {
   id: 'earth',
   name: 'Earth',
-  orbit: { parent: 'sun', semiMajorAxis: 5_000_000, eccentricity: 0.017, argPeriapsis: 0, meanAnomalyAtEpoch: 0 },
+  // The Sun is seen from Earth in the direction opposite Earth's place on its orbit.
+  orbit: { parent: 'sun', semiMajorAxis: 5_000_000, eccentricity: 0.017, argPeriapsis: Math.PI + START_SUN_HEIGHT, meanAnomalyAtEpoch: 0 },
   body: { radius: 30_000, mu: 6.3e9, rotationPeriod: 3600 },
   // Tuned so the climb to orbit takes about a minute (milestone 1 step 1).
   atmosphere: { height: 3000, scaleHeight: 550, seaLevelTerminalSpeed: 160 },
-  surface: { style: 'earthlike', seed: WORLD_SEED },
+  surface: { style: 'earthlike', seed: WORLD_SEED, color: '#4c8f46' },
   life: { plants: true, water: true, weather: true },
 };
 
 export const MOON: BodyDef = {
   id: 'moon',
   name: 'Moon',
-  orbit: { parent: 'earth', semiMajorAxis: 221_800, eccentricity: 0.055, argPeriapsis: 0, meanAnomalyAtEpoch: 0 },
+  orbit: { parent: 'earth', semiMajorAxis: 221_800, eccentricity: 0.055, argPeriapsis: Math.PI / 2 + START_MOON_WEST, meanAnomalyAtEpoch: 0 },
   body: { radius: 8181, mu: 7.737e7, rotationPeriod: 'locked' },
   atmosphere: null,
-  surface: { style: 'cratered', seed: 1969 },
+  surface: { style: 'cratered', seed: 1969, color: '#a3a29e' },
   life: null,
 };
 
 export const HOME_BODIES: readonly BodyDef[] = [SUN, EARTH, MOON];
 
-// ---- Earth, as plain numbers for the code that only knows one planet ----
+// ---- Earth, as plain numbers for the code that only draws Earth (ground, plants, clouds, sky) ----
+// The physics works on any body through world/system.ts (Body) instead.
 const EARTH_AIR = EARTH.atmosphere!;
 export const PLANET_RADIUS = EARTH.body.radius;
 /** Height where the sky turns black and air drag ends. */
@@ -65,12 +82,8 @@ export const MU = EARTH.body.mu;
 export const SURFACE_GRAVITY = MU / (PLANET_RADIUS * PLANET_RADIUS);
 export const CIRCUMFERENCE = 2 * Math.PI * PLANET_RADIUS;
 
-// ---- Air ----
-export const AIR_SCALE_HEIGHT = EARTH_AIR.scaleHeight;
-/** Drag strength at sea level, chosen so a falling rocket tops out at the body's terminal speed. */
-export const SEA_LEVEL_DRAG = SURFACE_GRAVITY / EARTH_AIR.seaLevelTerminalSpeed ** 2;
-
 // ---- Rocket ----
+/** Thrust ÷ weight on Earth. The thrust itself is fixed, so on the Moon the same rocket is about 12× its weight. */
 export const THRUST_TO_WEIGHT = 2;
 export const MAX_THRUST_ACCEL = THRUST_TO_WEIGHT * SURFACE_GRAVITY;
 /** From the fin tips to the top of the escape tower. */
@@ -97,6 +110,19 @@ export const GROUND_BOUNCE = 0.05;
 /** Seconds after an explosion before the rocket is back on the pad. */
 export const RESET_DELAY = 3;
 
+/**
+ * On a body with no air, a coasting vessel goes on rails this far above the body's tallest
+ * ground (m): clear of the rocket's own height (design/data/simulation.csv).
+ */
+export const RAILS_CLEARANCE = 150;
+
+/**
+ * On a body with no air, the speed readouts and the direction-of-travel ring are measured
+ * against the ground below this height, as a fraction of the body's radius (on the Moon about
+ * 1.2 km), and against the stars above it. On bodies with air the switch is the top of the air.
+ */
+export const AIRLESS_SURFACE_SPEEDS = 0.15;
+
 /** Fixed physics step: the simulation runs at 120 steps per second whatever the frame rate. */
 export const PHYSICS_DT = 1 / 120;
 
@@ -109,6 +135,12 @@ export const PHYSICS_WARP_LEVELS: readonly number[] = [1, 2, 3, 4];
 export const SKIP_PRESETS: readonly number[] = [600, 3600, 21600, 86400];
 /** While warping on rails, the path is checked this often (s) for dipping into the air. */
 export const RAILS_CHECK_STEP = 2;
+
+// ---- The map and the predicted path (design/data/map.csv) ----
+/** How many sphere-of-influence patches the predicted path shows ahead. */
+export const MAX_PATCHES = 3;
+/** A body's ghost appears when the path passes within this many of its sphere-of-influence radii of its orbital path. */
+export const GHOST_NEAR_ORBIT = 2;
 
 // ---- Earth's terrain (design/data/terrain.csv, placeholders to tune) ----
 /** Broad rolling land on top of the prototype's hills: about this many metres per rise. */

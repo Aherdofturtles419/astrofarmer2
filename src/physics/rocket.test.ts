@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { ATMOSPHERE_HEIGHT, MAX_THRUST_ACCEL, MU, PHYSICS_DT, PLANET_RADIUS, WORLD_SEED } from '../config';
 import { clamp, wrapAngle } from '../math/util';
 import { groundVelocity, toSurface } from '../world/arc';
+import { buildHomeSystem } from '../world/home';
 import { Planet } from '../world/planet';
 import { orbitFromState } from './orbit';
 import { Rocket } from './rocket';
 
-const planet = new Planet(WORLD_SEED);
+const { earth } = buildHomeSystem(new Planet(WORLD_SEED));
 
 type Pilot = (r: Rocket, t: number) => void;
 
@@ -20,13 +21,13 @@ function run(rocket: Rocket, seconds: number, pilot?: Pilot): void {
     pilot?.(rocket, i * PHYSICS_DT);
     const t = timeOf(rocket) + PHYSICS_DT;
     clocks.set(rocket, t);
-    rocket.step(PHYSICS_DT, planet, t);
+    rocket.step(PHYSICS_DT, t);
   }
 }
 
 /** Where the rocket is in the surface frame (on the turning ground). */
 function onGround(r: Rocket): [number, number] {
-  return toSurface(r.x, r.y, planet.turnAt(timeOf(r)));
+  return toSurface(r.x, r.y, earth.turnAt(timeOf(r)));
 }
 
 /** Steer the nose towards a world angle, like a player tapping the rotate buttons. */
@@ -44,8 +45,8 @@ function lift(r: Rocket, metres: number): void {
 
 describe('rocket on the ground', () => {
   it('sits still on the pad', () => {
-    const r = new Rocket();
-    r.placeOnPad(planet);
+    const r = new Rocket(earth);
+    r.placeOnPad(earth);
     const [x0, y0] = onGround(r);
     run(r, 10);
     const [x1, y1] = onGround(r);
@@ -56,8 +57,8 @@ describe('rocket on the ground', () => {
   });
 
   it('lifts off at full throttle', () => {
-    const r = new Rocket();
-    r.placeOnPad(planet);
+    const r = new Rocket(earth);
+    r.placeOnPad(earth);
     const start = r.altitude;
     r.throttle = 1;
     run(r, 5);
@@ -66,20 +67,20 @@ describe('rocket on the ground', () => {
   });
 
   it('explodes when it falls onto the ground', () => {
-    const r = new Rocket();
-    r.placeOnPad(planet);
+    const r = new Rocket(earth);
+    r.placeOnPad(earth);
     lift(r, 200);
     run(r, 30);
     expect(r.crashed).toBe(true);
   });
 
   it('survives a slow, upright landing', () => {
-    const r = new Rocket();
-    r.placeOnPad(planet);
+    const r = new Rocket(earth);
+    r.placeOnPad(earth);
     lift(r, 25);
     const up = r.localUp;
     // Coming straight down at 4 m/s onto the turning ground (so also moving along with it).
-    const [gx, gy] = groundVelocity(r.x, r.y, planet.turnRate);
+    const [gx, gy] = groundVelocity(r.x, r.y, earth.turnRate);
     r.vx = gx - 4 * Math.cos(up);
     r.vy = gy - 4 * Math.sin(up);
     // Hover throttle keeps the descent speed roughly constant.
@@ -93,8 +94,8 @@ describe('rocket on the ground', () => {
   });
 
   it('tips over and explodes when it lands on its side', () => {
-    const r = new Rocket();
-    r.placeOnPad(planet);
+    const r = new Rocket(earth);
+    r.placeOnPad(earth);
     lift(r, 60);
     r.angle += 1.2;
     run(r, 20);
@@ -104,8 +105,8 @@ describe('rocket on the ground', () => {
 
 describe('rocket in flight', () => {
   it('reaches a stable orbit with a simple gravity turn', () => {
-    const r = new Rocket();
-    r.placeOnPad(planet);
+    const r = new Rocket(earth);
+    r.placeOnPad(earth);
     let phase: 'ascent' | 'coast' | 'circularise' | 'done' = 'ascent';
     let elapsed = 0;
     run(r, 240, (rk, t) => {
@@ -155,8 +156,8 @@ describe('rocket in flight', () => {
   });
 
   it('reaches orbit when flown the way the README describes, with key presses only', () => {
-    const r = new Rocket();
-    r.placeOnPad(planet);
+    const r = new Rocket(earth);
+    r.placeOnPad(earth);
     // How far to lean from straight up (0°) towards the horizon (90°), by the altitude on the HUD.
     const lean = (alt: number): number => {
       const deg = alt < 300 ? 0 : alt < 1500 ? ((alt - 300) * 45) / 1200 : alt < 2500 ? 45 + (alt - 1500) * 0.03 : 75;
@@ -199,8 +200,8 @@ describe('rocket in flight', () => {
   });
 
   it('keeps a circular orbit on rails', () => {
-    const r = new Rocket();
-    r.placeOnPad(planet);
+    const r = new Rocket(earth);
+    r.placeOnPad(earth);
     const radius = PLANET_RADIUS + ATMOSPHERE_HEIGHT + 600;
     r.x = radius;
     r.y = 0;
@@ -219,8 +220,8 @@ describe('rocket in flight', () => {
 
 describe('jumping ahead on rails (warp and skip)', () => {
   function inOrbit(periapsisAlt: number, apoapsisAlt: number): Rocket {
-    const r = new Rocket();
-    r.placeOnPad(planet);
+    const r = new Rocket(earth);
+    r.placeOnPad(earth);
     const ra = PLANET_RADIUS + apoapsisAlt;
     const rp = PLANET_RADIUS + periapsisAlt;
     const a = (ra + rp) / 2;
@@ -238,14 +239,14 @@ describe('jumping ahead on rails (warp and skip)', () => {
     const a = inOrbit(ATMOSPHERE_HEIGHT + 500, ATMOSPHERE_HEIGHT + 2000);
     const b = inOrbit(ATMOSPHERE_HEIGHT + 500, ATMOSPHERE_HEIGHT + 2000);
     expect(a.canJump).toBe(true);
-    expect(a.jump(1234.5, planet)).toBe(1234.5);
+    expect(a.jump(1234.5, timeOf(a))).toBe(1234.5);
     run(b, 1234.5);
     expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(1e-3);
   });
 
   it('stops at the edge of the air when the path dips into it', () => {
     const r = inOrbit(ATMOSPHERE_HEIGHT - 800, ATMOSPHERE_HEIGHT + 2000);
-    const done = r.jump(86400, planet);
+    const done = r.jump(86400, timeOf(r));
     expect(done).toBeGreaterThan(10);
     expect(done).toBeLessThan(orbitFromState(r, MU).period);
     expect(r.altitude).toBeGreaterThan(ATMOSPHERE_HEIGHT);
@@ -259,23 +260,23 @@ describe('jumping ahead on rails (warp and skip)', () => {
     const r = inOrbit(ATMOSPHERE_HEIGHT + 500, ATMOSPHERE_HEIGHT + 2000);
     r.throttle = 0.5;
     expect(r.canJump).toBe(false);
-    expect(r.jump(100, planet)).toBe(0);
+    expect(r.jump(100, timeOf(r))).toBe(0);
   });
 });
 
 describe('Earth spins (once an hour)', () => {
   it('turns the landed rocket with the ground, whether stepped or jumped', () => {
-    const r = new Rocket();
-    r.placeOnPad(planet);
+    const r = new Rocket(earth);
+    r.placeOnPad(earth);
     const [x0, y0] = onGround(r);
     const a0 = r.angle;
     run(r, 60);
-    expect(r.jump(1800, planet)).toBe(1800);
+    expect(r.jump(1800, timeOf(r))).toBe(1800);
     clocks.set(r, timeOf(r) + 1800);
     const [x1, y1] = onGround(r);
     expect(Math.hypot(x1 - x0, y1 - y0)).toBeLessThan(0.05);
     // In space it has gone more than half way round: the ground turns 1/60 of a turn per minute.
-    expect(wrapAngle(r.angle - a0)).toBeCloseTo(wrapAngle(-planet.turnAt(1860)), 6);
+    expect(wrapAngle(r.angle - a0)).toBeCloseTo(wrapAngle(-earth.turnAt(1860)), 6);
     expect(r.landed).toBe(true);
     // ...and it still lifts off from there.
     r.throttle = 1;
@@ -285,8 +286,8 @@ describe('Earth spins (once an hour)', () => {
 
   it('needs less to reach orbit launching east (with the spin) than west', () => {
     const deltaV = (dir: 1 | -1): number => {
-      const r = new Rocket();
-      r.placeOnPad(planet);
+      const r = new Rocket(earth);
+      r.placeOnPad(earth);
       let dv = 0;
       let phase: 'ascent' | 'coast' | 'circularise' | 'done' = 'ascent';
       run(r, 400, (rk) => {

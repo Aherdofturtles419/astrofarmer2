@@ -112,6 +112,22 @@ await shot('crash', () => {
   for (let i = 0; i < 400 && !d.state().crashed; i++) window.__game.game.update(1 / 60);
   d.advance(0.35);
 });
+await shot('transfer', () => {
+  // Just after the burn for the Moon, then 25 minutes along, nearly there.
+  window.__game.debug.moonTransfer();
+  window.__game.debug.advance(1);
+  const g = window.__game.game;
+  g.skip(1500);
+  window.__game.debug.advance(1);
+});
+await shot('moon', () => {
+  window.__game.debug.landOnMoon();
+  window.__game.debug.advance(1);
+});
+await shot('moon-orbit', () => {
+  window.__game.debug.orbit(undefined, 'moon');
+  window.__game.debug.advance(1);
+});
 await shot('zoomed', () => {
   window.__game.debug.zoom(4);
   window.__game.debug.advance(1.5);

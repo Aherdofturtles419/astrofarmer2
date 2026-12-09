@@ -43,6 +43,13 @@ Hand-made and the same in every save, terrain included ([0011](../decisions/0011
 
 Developer's requirement (2026-12-08): on planets with an atmosphere, sunrise and sunset colours are shown accurately in the sky, the air and the clouds. The method is not decided yet (milestone 1, section 6).
 
+### Built in milestone 1 so far
+Step 4 of [the build order](../milestones/01-build-order.md), 2026-12-09.
+
+- **On rails:** `src/world/system.ts` (`StarSystem`, `Body`): each body's place round its parent from universe time (Kepler's equation), its sphere of influence, its spin (Earth once an hour; the Moon tidally locked, with its near side facing Earth) and its air. `src/world/home.ts` builds the home system with Earth's terrain. Every orbit goes clockwise, the way Earth spins.
+- **Start positions** (in `../data/bodies.csv`): a new game opens at sunrise at the launch site (the Sun 4.6° above the eastern horizon) with the Moon high in the western sky; it sets about 20 minutes later. Both start at their closest point (periapsis).
+- **The Moon in Earth's sky** (and Earth in the Moon's): in 2D the Moon is far off screen whenever the camera is near the ground, so it is drawn on a sky backdrop, like the stars: in its real direction from the camera (straight up at the top of the screen, the horizons at the sides) and at its real apparent size scaled to the screen (`SKY_SCALE`), hidden once it sets. Seen from the Moon's near side, Earth hangs overhead. As the camera zooms out the backdrop fades and the bodies are drawn as discs at their real places (`src/render/bodies.ts`). Phases and lighting come in step 7; the Sun is a plain pale disc until then.
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 

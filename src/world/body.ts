@@ -14,7 +14,10 @@ export interface BodyOrbit {
   /** Half the long axis of the ellipse (m). */
   semiMajorAxis: number;
   eccentricity: number;
-  /** World angle of the closest point (periapsis), anticlockwise from +x (rad). */
+  /**
+   * World angle of the closest point (periapsis), anticlockwise from +x (rad). Every orbit is
+   * travelled clockwise, the way Earth spins.
+   */
   argPeriapsis: number;
   /** Mean anomaly at universe time 0: where along the ellipse the body starts (rad). */
   meanAnomalyAtEpoch: number;
@@ -47,6 +50,8 @@ export type TerrainStyle = 'earthlike' | 'cratered' | 'none';
 export interface BodySurface {
   style: TerrainStyle;
   seed: number;
+  /** The body's overall colour, for drawing it as a disc (on the map, or small in the sky). */
+  color: string;
 }
 
 /** Plants, water and weather. Filled in later by the ecosystem; for now just on or off. */

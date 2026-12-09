@@ -4,3 +4,4 @@ physics_bubble,2500,m,"Vessels within this distance of the active vessel that ar
 background_flight_limit,600,s,"Universe time a vessel may fly in the background before its engines shut down as if out of fuel (for creative mode infinite fuel). Then it continues to rails, landed or destroyed."
 autosave_interval,30,s,"Autosave timer while playing. The game also saves on leaving and on key moments (persistence.md)."
 stage_hold_time,0.5,s,"Hold the STAGE button this long to fire the next stage, so a thumb brush can't stage by accident."
+airless_rails_clearance,150,m,"On a body with no air (the Moon), a coasting vessel goes on rails this far above the tallest ground: clear of the rocket's own height (milestone 1 step 4). RAILS_CLEARANCE in src/config.ts."

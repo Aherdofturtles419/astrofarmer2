@@ -1,9 +1,12 @@
 import { ATMOSPHERE_HEIGHT, PLANET_RADIUS, WORLD_SEED } from '../config';
+import { smoothstep } from '../math/util';
 import type { RocketView } from './rocketView';
 import type { Trajectory } from '../physics/trajectory';
 import type { CloudField } from '../world/clouds';
 import type { Planet } from '../world/planet';
+import type { Body } from '../world/system';
 import type { Vegetation } from '../world/vegetation';
+import { BodyPainter, type PlacedBody } from './bodies';
 import { Camera } from './camera';
 import { GroundView } from './ground';
 import { LaunchSiteView } from './launchSite';
@@ -17,9 +20,14 @@ import { WeatherView } from './weather';
 /** Everything the renderer needs to know about the current moment. */
 export interface Frame {
   time: number;
+  /** The body the camera is on: everything is drawn in its surface frame, centred on it. */
+  body: Body;
+  /** The other bodies, placed in that frame. */
+  others: readonly PlacedBody[];
   rocket: RocketView;
   particles: Particles;
-  trajectory: Trajectory | null;
+  /** The predicted path, one patch per sphere of influence, placed in the camera's frame. */
+  paths: readonly Trajectory[];
   /** Seconds since the rocket left the pad, or −1 while it stands on it. */
   liftoffAge: number;
   /** Bottom safe-area inset in CSS pixels (phones with gesture bars). */
@@ -36,6 +44,7 @@ export class Renderer {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly sky: Sky;
   private readonly site: LaunchSiteView;
+  private readonly bodies = new BodyPainter();
   private vignette: HTMLCanvasElement | null = null;
 
   constructor(canvas: HTMLCanvasElement, planet: Planet, vegetation: Vegetation, clouds: CloudField) {
@@ -79,31 +88,43 @@ export class Renderer {
   draw(f: Frame): void {
     const { ctx, cam } = this;
     const [nearest, farthest] = cam.radialRange();
+    const onEarth = f.body.id === 'earth';
 
-    this.sky.drawSpace(ctx, cam, farthest > PLANET_RADIUS + 0.55 * ATMOSPHERE_HEIGHT);
-    if (nearest < PLANET_RADIUS + ATMOSPHERE_HEIGHT) this.sky.drawAtmosphere(ctx, cam);
+    this.sky.drawSpace(ctx, cam, !onEarth || farthest > PLANET_RADIUS + 0.55 * ATMOSPHERE_HEIGHT);
+    if (onEarth && nearest < PLANET_RADIUS + ATMOSPHERE_HEIGHT) this.sky.drawAtmosphere(ctx, cam);
 
-    this.ground.prepare(cam);
-    this.weather.drawRain(ctx, cam, f.time);
-    this.ground.drawCrust(ctx, cam);
-    this.ground.drawTrees(ctx, cam, true);
-    this.ground.drawWater(ctx, cam, f.time);
-    this.ground.drawTrees(ctx, cam, false);
-    this.ground.drawBushes(ctx, cam);
-    this.ground.drawGrass(ctx, cam);
-    this.site.draw(ctx, cam, f.time, f.liftoffAge);
-    this.weather.drawClouds(ctx, cam, f.time);
+    // Other bodies: in the sky when close to a surface, as discs at their real places further out.
+    const air = f.body.air;
+    const camAltitude = Math.hypot(cam.x, cam.y) - f.body.radius;
+    const skyAir = air ? air.density(camAltitude) : 0;
+    this.bodies.drawSky(ctx, cam, f.others, 1 - smoothstep(0.03, 0.01, cam.zoom), 1 - 0.3 * skyAir);
+    this.bodies.drawDiscs(ctx, cam, f.others);
+
+    if (onEarth) {
+      this.ground.prepare(cam);
+      this.weather.drawRain(ctx, cam, f.time);
+      this.ground.drawCrust(ctx, cam);
+      this.ground.drawTrees(ctx, cam, true);
+      this.ground.drawWater(ctx, cam, f.time);
+      this.ground.drawTrees(ctx, cam, false);
+      this.ground.drawBushes(ctx, cam);
+      this.ground.drawGrass(ctx, cam);
+      this.site.draw(ctx, cam, f.time, f.liftoffAge);
+      this.weather.drawClouds(ctx, cam, f.time);
+    } else {
+      this.bodies.drawPlainGround(ctx, cam, f.body);
+    }
 
     // The predicted path goes behind the rocket and its smoke; its labels go on top of everything.
-    if (f.trajectory) drawTrajectory(ctx, cam, f.trajectory);
+    f.paths.forEach((p, i) => drawTrajectory(ctx, cam, p, i));
     f.particles.drawSmoke(ctx, cam);
     if (!f.rocket.crashed) drawRocket(ctx, cam, f.rocket, f.time);
     f.particles.drawFire(ctx, cam);
-    if (f.trajectory) drawMarkers(ctx, cam, f.trajectory);
+    for (const p of f.paths) drawMarkers(ctx, cam, p);
     drawRocketMarker(ctx, cam, f.rocket);
 
     cam.applyScreen(ctx);
     if (this.vignette) ctx.drawImage(this.vignette, 0, 0, cam.width, cam.height);
-    if (!f.rocket.crashed) drawDial(ctx, cam, f.rocket, f.safeBottom, f.flying);
+    if (!f.rocket.crashed) drawDial(ctx, cam, f.rocket, f.safeBottom, f.flying, !f.body.air);
   }
 }

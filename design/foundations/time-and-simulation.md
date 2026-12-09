@@ -130,6 +130,14 @@ Phase A of [the build order](../milestones/01-build-order.md) (steps 2 and 3), 2
 - **The time bar:** pause, warp « », the speed (amber for physics warp), SKIP with the presets, and the universe time ("T+ 1:02:03"). Keys: P pause, comma / full stop slower / faster, slash back to 1×.
 - **The spinning ground:** see `systems/orbits-and-flight.md`, "Built in milestone 1 so far".
 
+Phase B, step 4 (2026-12-09):
+
+- **Bodies on rails:** `src/world/system.ts` (`StarSystem`, `Body`, browser-free). Each body's position relative to its parent comes straight from universe time (`Body.stateAt`, Kepler's equation in `ellipseState`, `src/physics/orbit.ts`), so any moment costs the same. Every orbit goes clockwise, the way Earth spins. The Sun is fixed. Where Earth and the Moon start is in `../data/bodies.csv` (new game at sunrise, Moon high in the west).
+- **Spin:** `Body.turnAt(t)`, from universe time. A tidally locked body (the Moon) turns with its orbit's mean motion, phased so its near side faces its parent; on the elliptical orbit it rocks a few degrees either way (libration).
+- **Coordinates:** built as nested *body* frames: every body has a frame centred on it and fixed against the stars, and the rocket's position is "which body + x, y in that body's frame" (`Rocket.body`). The star's frame is the star-system level; the surface frame (`arc.ts`) turns with each body. The galaxy level is not built yet (there is one star); it comes with other stars.
+- **Drawing relative to the camera:** the camera works in the surface frame of the body the rocket is in. Other bodies are placed relative to it each frame (`Body.relativeTo`), and the camera's position is subtracted before the canvas sees any number.
+- **Patched conics:** the rocket switches sphere of influence when it crosses one (`src/physics/soi.ts`), whether stepped, warped or skipped. Warp and skip follow the path from sphere to sphere (`nextSoiChange`), so a time skip through a Moon flyby lands exactly where stepping does (checked by a test). Leaving Earth's sphere puts the rocket on an orbit round the Sun.
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 

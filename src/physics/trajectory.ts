@@ -1,6 +1,7 @@
-import { MU, PLANET_RADIUS } from '../config';
 import { toSurface } from '../world/arc';
-import { orbitFromState, type Orbit, type StateVec } from './orbit';
+import type { Body } from '../world/system';
+import { orbitFromState, propagate, timeToRadius, type Orbit, type StateVec } from './orbit';
+import { changeFrame, nextSoiChange } from './soi';
 
 /** A labelled point on the predicted path. */
 export interface PathMarker {
@@ -26,26 +27,36 @@ export interface Trajectory {
 }
 
 const SAMPLES = 900;
-/** Stop drawing escape paths this far from the planet's centre. */
-const ESCAPE_LIMIT = 5 * PLANET_RADIUS;
+
+/** The body a path is predicted round, as predictTrajectory needs it. */
+export interface PathBody {
+  mu: number;
+  /** Base radius (m). */
+  radius: number;
+  /** Ground height above the base radius at arc position s, in the surface frame. */
+  groundHeight(s: number): number;
+  /** How far the surface frame has turned now (clockwise, rad), and how fast it turns (rad/s). */
+  turnNow: number;
+  turnRate: number;
+  /** Stop escape paths this far from the centre (the edge of the sphere of influence). */
+  limit: number;
+  /** Stop the path this many seconds from now (where it crosses into another sphere). */
+  until?: number;
+}
 
 /**
- * Predict the coasting path. Points are spaced evenly in the eccentric (or, for escape
- * paths, hyperbolic) anomaly, which spreads them well even for very thin orbits such as
- * flying almost straight up.
+ * Predict the coasting path round one body. Points are spaced evenly in the eccentric (or,
+ * for escape paths, hyperbolic) anomaly, which spreads them well even for very thin orbits
+ * such as flying almost straight up.
  *
- * groundHeight(s) gives the ground height above the base radius at arc position s (in the
- * surface frame). The ground has turned clockwise by `turnNow` and keeps turning at `turnRate`
- * rad/s while the ship flies, so the path is checked against the ground where it will be when
- * the ship gets there.
+ * The ground has turned clockwise by `turnNow` and keeps turning at `turnRate` rad/s while the
+ * ship flies, so the path is checked against the ground where it will be when the ship gets
+ * there.
  */
-export function predictTrajectory(
-  state: StateVec,
-  groundHeight: (s: number) => number,
-  turnNow = 0,
-  turnRate = 0,
-): Trajectory {
-  const o = orbitFromState(state, MU);
+export function predictTrajectory(state: StateVec, body: PathBody): Trajectory {
+  const { mu, radius: R, groundHeight, turnNow, turnRate } = body;
+  const until = body.until ?? Infinity;
+  const o = orbitFromState(state, mu);
   const dir = o.h >= 0 ? 1 : -1;
   const cw = Math.cos(o.argPe);
   const sw = Math.sin(o.argPe);
@@ -54,7 +65,7 @@ export function predictTrajectory(
   // Orbit-plane coordinates (x towards the low point, y 90° ahead in the direction of motion) to world.
   const toWorld = (xp: number, yp: number): [number, number] => [xp * cw - dir * yp * sw, xp * sw + dir * yp * cw];
   const below = (x: number, y: number, t: number): boolean =>
-    Math.hypot(x, y) < PLANET_RADIUS + groundHeight((Math.atan2(x, y) - turnNow - turnRate * t) * PLANET_RADIUS);
+    Math.hypot(x, y) < R + groundHeight((Math.atan2(x, y) - turnNow - turnRate * t) * R);
 
   let at: (u: number) => [number, number];
   /** Seconds from now to anomaly u (Kepler's equation). */
@@ -72,13 +83,13 @@ export function predictTrajectory(
     const a = o.a;
     const b = a * Math.sqrt(Math.max(0, 1 - e * e));
     at = (E) => toWorld(a * (Math.cos(E) - e), b * Math.sin(E));
-    const n = Math.sqrt(MU / (a * a * a));
+    const n = Math.sqrt(mu / (a * a * a));
     // For near-circles, take it from the true anomaly instead: there both numbers above are
     // rounding noise, and the direction of the low point (argPe) comes from the same noise.
     u0 =
       e < 0.1
         ? Math.atan2(Math.sqrt(1 - e * e) * Math.sin(o.nu), e + Math.cos(o.nu))
-        : Math.atan2(rv / Math.sqrt(MU * a), 1 - r0 / a);
+        : Math.atan2(rv / Math.sqrt(mu * a), 1 - r0 / a);
     u1 = u0 + 2 * Math.PI;
     const m0 = u0 - e * Math.sin(u0);
     timeAt = (E) => (E - e * Math.sin(E) - m0) / n;
@@ -89,13 +100,25 @@ export function predictTrajectory(
     const a = Math.min(-o.a, 1e12);
     const b = a * Math.sqrt(Math.max(0, e * e - 1));
     at = (F) => toWorld(a * (e - Math.cosh(F)), b * Math.sinh(F));
-    u0 = Math.asinh(rv / (e * Math.sqrt(MU * a)));
-    const n = Math.sqrt(MU / (a * a * a));
+    u0 = Math.asinh(rv / (e * Math.sqrt(mu * a)));
+    const n = Math.sqrt(mu / (a * a * a));
     const m0 = e * Math.sinh(u0) - u0;
     timeAt = (F) => (e * Math.sinh(F) - F - m0) / n;
-    const coshMax = (ESCAPE_LIMIT / a + 1) / e;
+    const coshMax = (body.limit / a + 1) / e;
     u1 = Math.max(u0, Math.acosh(Math.max(1, coshMax)));
     if (u0 <= 0) peU = 0;
+  }
+  // Cut the path where it crosses into another sphere of influence. Time only grows along the
+  // path, so halving finds the anomaly for that moment.
+  if (until < timeAt(u1)) {
+    let lo = u0;
+    let hi = u1;
+    for (let j = 0; j < 60; j++) {
+      const mid = (lo + hi) / 2;
+      if (timeAt(mid) < until) lo = mid;
+      else hi = mid;
+    }
+    u1 = lo;
   }
 
   const step = (u1 - u0) / SAMPLES;
@@ -135,11 +158,11 @@ export function predictTrajectory(
   if (e > 0.003) {
     if (peU >= u0 && peU <= u1) {
       const [x, y] = at(peU);
-      out.periapsis = { x, y, altitude: o.periapsis - PLANET_RADIUS, time: timeAt(peU) };
+      out.periapsis = { x, y, altitude: o.periapsis - R, time: timeAt(peU) };
     }
     if (!Number.isNaN(apU) && apU >= u0 && apU <= u1) {
       const [x, y] = at(apU);
-      out.apoapsis = { x, y, altitude: o.apoapsis - PLANET_RADIUS, time: timeAt(apU) };
+      out.apoapsis = { x, y, altitude: o.apoapsis - R, time: timeAt(apU) };
     }
   }
   return out;
@@ -166,4 +189,110 @@ export function pathInSurfaceFrame(t: Trajectory, turnNow: number, turnRate: num
     return { ...m, x, y };
   };
   return { ...t, points, apoapsis: move(t.apoapsis), periapsis: move(t.periapsis), impact: move(t.impact) };
+}
+
+/** How a patch of the predicted path ends. */
+export type PatchEnd = 'none' | 'impact' | 'exit' | 'enter';
+
+/** One piece of the predicted path inside a single sphere of influence (glossary: patch). */
+export interface Patch extends Trajectory {
+  /** The body it goes round; its points are in that body's space frame. */
+  body: Body;
+  /** Seconds from now when the ship enters this patch (0 for the first). */
+  start: number;
+  end: PatchEnd;
+  /** Seconds from now when the patch ends (Infinity if it goes on round). */
+  endTime: number;
+  /** For 'exit' and 'enter': the body whose sphere comes next. */
+  next: Body | null;
+}
+
+/** How far out to draw an escape path round a body whose sphere has no edge (the star). */
+function pathLimit(b: Body): number {
+  if (Number.isFinite(b.soi)) return b.soi;
+  const far = b.children.reduce((m, c) => Math.max(m, c.farthest), 0);
+  return Math.max(50 * b.radius, 2 * far);
+}
+
+/**
+ * The predicted coasting path, as up to `maxPatches` patches: it follows the path from one
+ * sphere of influence into the next (leaving Earth's, entering the Moon's) until it hits the
+ * ground, goes round without crossing anything, or runs out of patches. `now` is universe time;
+ * all times in the result are seconds from now.
+ */
+export function predictPath(body: Body, state: StateVec, now: number, maxPatches: number): Patch[] {
+  const patches: Patch[] = [];
+  let b = body;
+  let t = now;
+  const s: StateVec = { x: state.x, y: state.y, vx: state.vx, vy: state.vy };
+  for (let i = 0; i < maxPatches; i++) {
+    const o = orbitFromState(s, b.mu);
+    const limit = pathLimit(b);
+    // Look one orbit ahead, or along an escape path until it reaches the edge.
+    const horizon = o.bound ? o.period : (timeToEdge(s, b.mu, limit) ?? 0);
+    const change = nextSoiChange(b, s, t, t + horizon);
+    const turnNow = b.turnAt(t);
+    const traj = predictTrajectory(s, {
+      mu: b.mu,
+      radius: b.radius,
+      groundHeight: (x) => b.terrain.groundHeight(x),
+      turnNow,
+      turnRate: b.turnRate,
+      limit,
+      until: change ? change.time - t : undefined,
+    });
+    const offset = t - now;
+    const shift = <M extends { time: number }>(m: M | null): M | null => m && { ...m, time: m.time + offset };
+    const patch: Patch = {
+      ...traj,
+      times: traj.times.map((x) => x + offset),
+      apoapsis: shift(traj.apoapsis),
+      periapsis: shift(traj.periapsis),
+      impact: shift(traj.impact),
+      body: b,
+      start: offset,
+      end: traj.impact ? 'impact' : change ? change.kind : 'none',
+      endTime: traj.impact ? traj.impact.time + offset : change ? change.time - now : Infinity,
+      next: !traj.impact && change ? change.to : null,
+    };
+    patches.push(patch);
+    if (traj.impact || !change) break;
+    // Carry on from the crossing, in the next body's frame.
+    const out: StateVec = { x: 0, y: 0, vx: 0, vy: 0 };
+    if (propagate(s, change.time - t, b.mu, out) === null) break;
+    changeFrame(out, b, change.to, change.time);
+    Object.assign(s, out);
+    b = change.to;
+    t = change.time;
+  }
+  return patches;
+}
+
+/** Seconds until an escape path reaches distance `limit`. */
+function timeToEdge(s: StateVec, mu: number, limit: number): number | null {
+  const r = Math.hypot(s.x, s.y);
+  if (r >= limit) return 0;
+  return timeToRadius(s, mu, limit);
+}
+
+/**
+ * A patch as it should be drawn by a camera on body `ref` (in ref's surface frame, turned by
+ * `turnNow`), at universe time `now`.
+ *
+ * A patch round ref itself is drawn as pathInSurfaceFrame does. A patch round another body is
+ * drawn round that body where it will be when the ship enters the patch (KSP style), which is
+ * where its ghost is drawn; so the path into a moon's sphere joins up with the path round it.
+ */
+export function placePatch(patch: Patch, ref: Body, now: number, turnNow: number, followGround: boolean): Trajectory {
+  if (patch.body === ref) return pathInSurfaceFrame(patch, turnNow, ref.turnRate, followGround);
+  const at = patch.body.relativeTo(ref, now + patch.start);
+  const moved = (x: number, y: number): [number, number] => toSurface(x + at.x, y + at.y, turnNow);
+  const points: number[] = [];
+  for (let i = 0; i < patch.points.length; i += 2) points.push(...moved(patch.points[i], patch.points[i + 1]));
+  const move = <M extends { x: number; y: number }>(m: M | null): M | null => {
+    if (!m) return null;
+    const [x, y] = moved(m.x, m.y);
+    return { ...m, x, y };
+  };
+  return { ...patch, points, apoapsis: move(patch.apoapsis), periapsis: move(patch.periapsis), impact: move(patch.impact) };
 }

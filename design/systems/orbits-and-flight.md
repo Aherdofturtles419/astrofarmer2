@@ -119,6 +119,14 @@ Phase A of [the build order](../milestones/01-build-order.md), 2026-12-09.
 - **The predicted path** checks for impact against the ground where it will be when the rocket gets there. In flight it is drawn over the ground the rocket will pass over, so the ✕ is the real landing spot; on the map it is drawn as the orbit is in space, and the map turns with the stars, so the orbit stays still and Earth turns under it.
 - **Readouts:** like KSP's navball, speeds and the direction-of-travel ring are relative to the ground in the air and relative to the stars above it (the label reads SURFACE SPEED or ORBIT SPEED).
 
+Phase B, step 4 (2026-12-09):
+
+- **Any body:** the rocket's gravity, ground, air and spin come from the body whose sphere of influence it is in (`Rocket.body`, a `Body` from `src/world/system.ts`), not from Earth-only constants. The prototype rocket's thrust is fixed, so on the Moon it is about 12× its weight.
+- **Spheres of influence** (`src/physics/soi.ts`): radius = orbit distance × (μ ÷ parent's μ)^0.4 (Earth ~339 km, Moon ~38 km). A coasting path leaves a sphere when it crosses its edge (worked out exactly from the orbit) and enters a moon's when it comes within the moon's sphere (found by stepping through time, each step as long as the gap could possibly close, then halving). The rocket's position and velocity are then re-expressed relative to the new body; the nose direction stays as it is.
+- **On rails on an airless body:** above the tallest ground plus a clearance (`airless_rails_clearance` in `../data/simulation.csv`); warp and skip stop there ("near the ground").
+- **Readouts on an airless body:** speeds against the ground below 15% of the body's radius (about 1.2 km on the Moon), against the stars above (`AIRLESS_SURFACE_SPEEDS`). The status names the body when it isn't Earth ("ORBIT · MOON"), and a message marks each sphere-of-influence change.
+- **The predicted path** follows the patches (`predictPath`, up to 3), each drawn round its own body, placed where that body will be when the ship enters the patch; patches have their own colours. Markers, ghosts and the map come in step 5.
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 

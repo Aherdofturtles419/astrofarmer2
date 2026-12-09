@@ -1,6 +1,5 @@
 import {
   CIRCUMFERENCE,
-  EARTH,
   LAKE_COUNT,
   LAKE_SPACING,
   PAD_MOUNT_HALF,
@@ -19,6 +18,7 @@ import {
 import { Perlin } from '../math/noise';
 import { Rng } from '../math/rng';
 import { mix, smoothstep, wrap, wrapDelta } from '../math/util';
+import { slopeNormal, type Terrain } from './terrain';
 
 const SAMPLES = Math.round(CIRCUMFERENCE / 0.25);
 /** Spacing of the terrain height table (about a quarter of a metre). */
@@ -100,13 +100,14 @@ function rawTerrain(noise: Perlin, relief: Relief, s: number): number {
   return height * smoothstep(SITE_HALF_WIDTH, SITE_HALF_WIDTH + 240, fromSite) + relief.at(s);
 }
 
-/** The planet's shape: terrain heights all the way round, lakes, and ground queries for physics. */
-export class Planet {
+/**
+ * Earth's shape: terrain heights all the way round, lakes, and ground queries for physics.
+ * (Its spin, like every body's, is on its Body in world/system.ts.)
+ */
+export class Planet implements Terrain {
   /** Terrain height above the base radius, every TERRAIN_STEP metres around the planet. */
   readonly heights = new Float32Array(SAMPLES);
   readonly lakes: Lake[] = [];
-  /** How fast the ground turns, clockwise, in rad/s (Earth: once an hour, decision 0008). */
-  readonly turnRate: number;
   /** Highest and lowest terrain heights anywhere on the planet. */
   readonly maxHeight: number;
   readonly minHeight: number;
@@ -121,8 +122,6 @@ export class Planet {
     this.heights.set(raw);
     this.carveLakes(new Rng(seed + 5), raw);
     this.forestNoise = new Perlin(seed + 23);
-    const period = EARTH.body.rotationPeriod;
-    this.turnRate = typeof period === 'number' && period !== 0 ? (2 * Math.PI) / period : 0;
     let lo = Infinity;
     let hi = -Infinity;
     for (const v of this.heights) {
@@ -131,17 +130,6 @@ export class Planet {
     }
     this.maxHeight = hi;
     this.minHeight = lo;
-  }
-
-  /**
-   * How far the ground has turned (clockwise, rad, 0 to 2π) at universe time t. Worked out
-   * from the time alone, so it is the same however the time was reached (pillar 6).
-   */
-  turnAt(t: number): number {
-    if (this.turnRate === 0) return 0;
-    const period = (2 * Math.PI) / this.turnRate;
-    // Wrap the time first, so the angle stays precise even after months of universe time.
-    return (((t % period) + period) % period) * this.turnRate;
   }
 
   /** The broad rolling land at s, without the smaller hills: a smooth "local sea level". */
@@ -168,18 +156,9 @@ export class Planet {
     return h;
   }
 
-  /** Outward-facing unit normal of the terrain at s, in world coordinates. */
+  /** Outward-facing unit normal of the terrain at s, in the surface frame. */
   normal(s: number): [number, number] {
-    const slope = (this.height(s + 1) - this.height(s - 1)) / 2;
-    const phi = s / PLANET_RADIUS;
-    const sin = Math.sin(phi);
-    const cos = Math.cos(phi);
-    const k = (PLANET_RADIUS + this.height(s)) / PLANET_RADIUS;
-    // Tangent pointing towards increasing s, then rotated a quarter turn to point outwards.
-    const tx = slope * sin + k * cos;
-    const ty = slope * cos - k * sin;
-    const len = Math.hypot(tx, ty);
-    return [-ty / len, tx / len];
+    return slopeNormal((x) => this.height(x), PLANET_RADIUS, s);
   }
 
   /** The lake covering arc position s, if any. */
