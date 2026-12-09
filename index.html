@@ -42,9 +42,19 @@
         <div id="top-buttons">
           <button id="b-map" class="small" type="button">MAP</button>
           <button id="b-reset" class="small" type="button">RESET</button>
+          <button id="b-vessels" class="small" type="button">VESSELS</button>
         </div>
 
+        <!-- The vessel list (milestone 1 step 10): switch to, recover, delete all debris, roll out. Filled by ui/vesselList.ts. -->
+        <div id="vessels" class="hidden"></div>
+
         <div id="message"></div>
+
+        <!-- Hold to fire the next stage (stage_hold_time in design/data/simulation.csv). -->
+        <button id="b-stage" type="button">
+          <div id="stage-fill"></div>
+          <span id="stage-label">STAGE</span>
+        </button>
 
         <div id="turn-buttons">
           <button id="b-left" class="round" type="button" aria-label="Rotate left">

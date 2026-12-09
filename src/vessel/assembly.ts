@@ -285,11 +285,87 @@ export class Assembly {
     return ve * Math.log(this.mass / Math.max(dry, 1));
   }
 
+  /**
+   * Δv of every stage still to come (m/s), the current one first: as if each stage burns all the
+   * fuel its engines can reach, then the next stage fires (its engines light, its decouplers drop
+   * what hangs below them). `next` is the next stage number to fire. The current stage is rated at
+   * air density `air` (where the vessel is now); later stages in vacuum, as they fire high up.
+   */
+  stageDeltaV(air: number, next: number): number[] {
+    const copy = new Assembly(this.parts.map((p) => ({ ...p })));
+    const out: number[] = [];
+    for (let n = next; ; n++) {
+      out.push(copy.deltaV(n === next ? air : 0));
+      if (n > copy.lastStage) break;
+      // Burn this stage dry, then fire the next.
+      const lit = new Set(copy.engines.map((e) => e.group));
+      for (const p of copy.parts) if (lit.has(p.group)) p.fuel = 0;
+      for (const p of copy.parts) if (p.stage === n && p.def.kind === 'engine') p.lit = true;
+      for (;;) {
+        const k = copy.parts.findIndex((p) => p.stage === n && (p.def.kind === 'decoupler' || p.def.kind === 'sideDecoupler'));
+        if (k < 0) break;
+        const take = copy.hanging(k);
+        if (take.length === copy.parts.length) {
+          copy.parts[k].stage = -1;
+          continue;
+        }
+        copy.split(take);
+      }
+      copy.refresh();
+    }
+    return out;
+  }
+
   /** Thrust of the lit engines at full throttle (N). */
   get maxThrust(): number {
     let f = 0;
     for (const e of this.parts) if (e.lit) f += e.def.thrust;
     return f;
+  }
+
+  /** True if the parts include a crew capsule or a probe core: something that can fly the vessel. */
+  get controllable(): boolean {
+    return this.parts.some((p) => p.def.kind === 'capsule' || p.def.kind === 'probe');
+  }
+
+  /** The highest stage number any part acts in. */
+  get lastStage(): number {
+    let n = 0;
+    for (const p of this.parts) n = Math.max(n, p.stage);
+    return n;
+  }
+
+  /**
+   * Every part attached (directly or through others) below or beside the part at `i` in
+   * `parts`, including that part: what drops away when a decoupler fires.
+   */
+  hanging(i: number): number[] {
+    const children = new Map<number, number[]>();
+    this.parts.forEach((p, k) => {
+      const list = children.get(p.parent) ?? [];
+      list.push(k);
+      children.set(p.parent, list);
+    });
+    const out = [i];
+    for (let n = 0; n < out.length; n++) {
+      for (const k of children.get(this.parts[out[n]].index) ?? []) out.push(k);
+    }
+    return out;
+  }
+
+  /**
+   * Take the parts at these positions out of this vessel and return them as a new one. Both keep
+   * the same coordinates, so the pieces stay exactly where they were.
+   */
+  split(take: readonly number[]): Assembly {
+    const set = new Set(take);
+    const gone = this.parts.filter((_, k) => set.has(k));
+    const kept = this.parts.filter((_, k) => !set.has(k));
+    this.parts.length = 0;
+    this.parts.push(...kept);
+    this.regroup();
+    this.refresh();
+    return new Assembly(gone);
   }
 
   /** Fill every tank (a fresh vessel, or the creative-mode refuel). */

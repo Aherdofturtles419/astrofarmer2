@@ -143,13 +143,26 @@ Phase D, step 9 (2026-12-09):
 - **The prototype rebuilt from parts:** about 91 t, thrust-to-weight 1.41, Δv 845 m/s at sea level and 1,014 m/s in vacuum. Flown well it reaches orbit in about a minute with about 15% of its fuel (320 m/s) left: enough to reach the Moon's sphere of influence, not enough to land there and come back. Δv to orbit: about 660 m/s east, 760 m/s west (checked by tests).
 - **Readouts:** a fuel panel above the throttle shows the fuel the lit engines can reach (share of the vessel's full load) and the Δv it gives at the current air density (∞ with infinite fuel).
 
+Phase D, step 10 (2026-12-09):
+
+- **Staging** (`Rocket.fireStage` in `src/physics/rocket.ts`): firing stage n lights its engines and fires its decouplers. Each decoupler takes everything hanging below it (or beside it, for a side decoupler) away as a new vessel. Both pieces keep the velocity of their own point of the turning vessel, and are pushed apart along the line between their centres of mass at `DECOUPLE_SPEED` (1.5 m/s) in all, the lighter piece faster. The piece that can be flown keeps the name; the other is named "… debris". Deterministic: the same staging always gives the same pieces.
+- **Many vessels** (`Fleet` in `src/sim/fleet.ts`, browser-free): the active vessel and every vessel within the physics bubble of it (same body, 2.5 km) get step-by-step physics, landed ones included (cheap: they ride with the ground). Others are brought to universe time each frame when they're landed or on rails (exact), or finish their flight in the background (`foundations/time-and-simulation.md`). A destroyed vessel other than the active one is removed, with an explosion if it is in view.
+- **Debris has no SAS:** nothing aboard steers it or stops it turning, so it tumbles with the spin it had.
+- **The Moon rocket** (`MOON_ROCKET` in `src/vessel/design.ts`): a second built-in design with two stages. About 93 t, thrust-to-weight 1.39, Δv about 550 + 1,020 m/s in vacuum. A test flies it to orbit (the first stage drops at about 3.5 km, falls and is destroyed out of sight) with about 870 m/s left.
+- **Δv readout:** the sum over every stage left: the current stage at the air density where the vessel is, later stages in vacuum.
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 - *Built (step 9):* the fuel panel (FUEL %, bar, ΔV) sits above the throttle bar on the right, out of the thumbs' way. It turns amber below 15% and red when empty.
+- *Built (step 10):* STAGE above the rotate buttons; VESSELS under RESET opens the vessel list (see `ui-mobile.md`). Other vessels in the same sphere are drawn in the world view, not yet on the map.
 
 ## Edge cases and failure modes
 - **Throttle up with no fuel:** no thrust; the vessel counts as coasting, so warp and skip work.
 - **Fuel running out mid-step:** the last step gives only the share of thrust the remaining fuel pays for, so the fuel used is exact.
+- **Staging on the pad:** allowed. The pieces separate where they stand; vessels don't collide with each other, so the top half falls through the bottom half to the ground.
+- **Switching to debris:** allowed, to watch it. It can't be throttled, turned or staged.
+- **A decoupler at the very top** (nothing above it): it falls away with everything, so nothing splits.
+- **Warp with a vessel flying in the bubble:** on-rails warp only checks the active vessel; a flying vessel nearby then finishes its flight in the background.
 
 ## Open questions
 <!-- Also add blocking ones to ../open-questions.md. -->

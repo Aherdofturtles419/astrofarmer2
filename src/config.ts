@@ -113,6 +113,8 @@ export const INFINITE_FUEL_AND_POWER = false;
  * this much area per kilogram: the prototype design, full, at launch.
  */
 export const DRAG_REF_AREA_PER_KG = 4.9e-5;
+/** Speed at which a firing decoupler pushes the two pieces apart (m/s), shared by their masses. */
+export const DECOUPLE_SPEED = 1.5;
 /** A pointed part on top (nose cone, capsule) cuts the frontal area the air pushes on to this share. */
 export const DRAG_NOSE_FACTOR = 0.5;
 /** Spin acceleration while a rotate control is held (rad/s²). */
@@ -141,6 +143,20 @@ export const RAILS_CLEARANCE = 150;
  * 1.2 km), and against the stars above it. On bodies with air the switch is the top of the air.
  */
 export const AIRLESS_SURFACE_SPEEDS = 0.15;
+
+/**
+ * Vessels within this distance of the active vessel get step-by-step physics too (m); flying
+ * vessels further away finish their flight at once (design/data/simulation.csv).
+ */
+export const PHYSICS_BUBBLE = 2500;
+/** Hold the STAGE button this long to fire the next stage (s; design/data/simulation.csv). */
+export const STAGE_HOLD_TIME = 0.5;
+/** A vessel standing this close to the middle of the pad (m) is on the pad: a new rollout recovers it. */
+export const PAD_RANGE = 40;
+/** A vessel flying unwatched shuts its engines down after this much universe time (s). */
+export const BACKGROUND_FLIGHT_LIMIT = 600;
+/** An unwatched flight is followed for at most this long (s); a flight that still hasn't ended stops there. */
+export const BACKGROUND_FLIGHT_MAX = 7200;
 
 /** Fixed physics step: the simulation runs at 120 steps per second whatever the frame rate. */
 export const PHYSICS_DT = 1 / 120;

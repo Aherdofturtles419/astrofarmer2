@@ -1,4 +1,4 @@
-import { KEY_THROTTLE_RATE, SKIP_PRESETS } from '../config';
+import { KEY_THROTTLE_RATE, SKIP_PRESETS, STAGE_HOLD_TIME } from '../config';
 import { clamp } from '../math/util';
 import { formatDuration } from '../sim/clock';
 
@@ -16,6 +16,10 @@ export interface ControlActions {
   toggleSkipMenu(): void;
   /** Jump this many seconds ahead. */
   skip(seconds: number): void;
+  /** Fire the next stage (after holding the STAGE button, or Space). */
+  stage(): void;
+  /** Open or close the vessel list. */
+  toggleVessels(): void;
   /** A quick tap on the game, at this point (CSS pixels from the top left of the game). */
   tap(x: number, y: number): void;
 }
@@ -31,13 +35,16 @@ function byId<T extends HTMLElement>(id: string): T {
  *
  * Touch / mouse: drag the throttle bar, hold the rotate buttons, pinch or scroll to zoom.
  * Keyboard: W/S or ↑/↓ or Shift throttle up/down, Z full, X cut, A/D or ←/→ rotate,
- * M map, R reset, +/− zoom; creative time tools: P pause, comma / full stop warp slower /
+ * M map, R reset, +/− zoom, Space stage, V vessel list; creative time tools: P pause, comma / full stop warp slower /
  * faster (as in KSP), slash back to normal speed. (Ctrl is avoided on purpose: Ctrl+W would
  * close the window.)
  */
 export class Controls {
   /** 0..1 */
   throttle = 0;
+  /** How long the STAGE button has been held (s), or −1 when it isn't (or has already fired). */
+  private stageHeld = -1;
+  private readonly stagePointers = new Set<number>();
   private readonly held = new Set<string>();
   private readonly leftPointers = new Set<number>();
   private readonly rightPointers = new Set<number>();
@@ -58,10 +65,12 @@ export class Controls {
     this.setupThrottle();
     this.setupTurnButton(this.leftEl, this.leftPointers);
     this.setupTurnButton(this.rightEl, this.rightPointers);
+    this.setupStageButton(byId('b-stage'));
     this.setupCanvas(canvas);
     this.setupKeys();
     byId('b-map').addEventListener('click', () => actions.toggleMap());
     byId('b-reset').addEventListener('click', () => actions.reset());
+    byId('b-vessels').addEventListener('click', () => actions.toggleVessels());
     byId('b-pause').addEventListener('click', () => actions.togglePause());
     byId('b-faster').addEventListener('click', () => actions.warpFaster());
     byId('b-slower').addEventListener('click', () => actions.warpSlower());
@@ -86,8 +95,21 @@ export class Controls {
     return (left ? 1 : 0) - (right ? 1 : 0);
   }
 
-  /** Apply held keys. Call once per frame. */
+  /** How far the STAGE button hold has got, 0..1 (0 when not held). */
+  get stageProgress(): number {
+    return this.stageHeld < 0 ? 0 : Math.min(1, this.stageHeld / STAGE_HOLD_TIME);
+  }
+
+  /** Apply held keys and the STAGE hold. Call once per frame. */
   update(dt: number): void {
+    if (this.stageHeld >= 0) {
+      this.stageHeld += dt;
+      if (this.stageHeld >= STAGE_HOLD_TIME) {
+        // Fired: lift the thumb and press again for the next stage.
+        this.stageHeld = -1;
+        this.actions.stage();
+      }
+    }
     if (this.held.has('up')) this.throttle = clamp(this.throttle + KEY_THROTTLE_RATE * dt, 0, 1);
     if (this.held.has('down')) this.throttle = clamp(this.throttle - KEY_THROTTLE_RATE * dt, 0, 1);
     this.leftEl.classList.toggle('pressed', this.leftPointers.size > 0 || this.held.has('left'));
@@ -127,6 +149,23 @@ export class Controls {
     });
     const end = (e: PointerEvent): void => {
       pointers.delete(e.pointerId);
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('lostpointercapture', end);
+  }
+
+  /** The STAGE button fires only after being held for STAGE_HOLD_TIME, so a brush can't stage by accident. */
+  private setupStageButton(el: HTMLElement): void {
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      if (this.stagePointers.size === 0) this.stageHeld = 0;
+      this.stagePointers.add(e.pointerId);
+    });
+    const end = (e: PointerEvent): void => {
+      this.stagePointers.delete(e.pointerId);
+      if (this.stagePointers.size === 0) this.stageHeld = -1;
     };
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', end);
@@ -215,6 +254,12 @@ export class Controls {
           break;
         case 'KeyX':
           this.throttle = 0;
+          break;
+        case 'Space':
+          this.actions.stage();
+          break;
+        case 'KeyV':
+          this.actions.toggleVessels();
           break;
         case 'KeyM':
           this.actions.toggleMap();

@@ -145,6 +145,11 @@ button {
   box-shadow: inset 0 0 0 1px rgba(143, 176, 214, 0.35);
 }
 
+#top-buttons #b-vessels {
+  font-size: 9px;
+  letter-spacing: 0.02em;
+}
+
 #top-buttons .small.active {
   background: rgba(60, 130, 220, 0.7);
 }
@@ -264,6 +269,117 @@ button {
 
 .round.pressed {
   background: rgba(60, 130, 220, 0.75);
+}
+
+/* ---- STAGE (hold to fire), above the rotate buttons ---- */
+#b-stage {
+  position: absolute;
+  left: 14px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
+  width: 142px;
+  height: 40px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(5, 9, 22, 0.55);
+  box-shadow: inset 0 0 0 2px rgba(255, 170, 90, 0.55);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+#b-stage.hidden {
+  display: none;
+}
+
+#stage-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  background: rgba(255, 140, 60, 0.75);
+}
+
+#stage-label {
+  position: relative;
+}
+
+/* ---- Vessel list ---- */
+#vessels {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 130px);
+  left: 8px;
+  right: 70px;
+  max-height: 58%;
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(5, 9, 22, 0.88);
+  box-shadow: inset 0 0 0 1px rgba(143, 176, 214, 0.35);
+  font-size: 12px;
+}
+
+#vessels.hidden {
+  display: none;
+}
+
+#vessels h3 {
+  margin: 2px 2px 6px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: #8fb0d6;
+  font-weight: 700;
+}
+
+#vessels .vessel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 2px;
+  border-top: 1px solid rgba(143, 176, 214, 0.15);
+}
+
+#vessels .vessel.active .name {
+  color: #7dffb0;
+}
+
+#vessels .info {
+  flex: 1;
+  min-width: 0;
+}
+
+#vessels .name {
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#vessels .where {
+  font-size: 10px;
+  color: #8fb0d6;
+}
+
+#vessels button,
+#vessels .row button {
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  background: rgba(60, 90, 140, 0.55);
+}
+
+#vessels button:disabled {
+  opacity: 0.35;
+}
+
+#vessels .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
 }
 
 /* ---- Throttle ---- */

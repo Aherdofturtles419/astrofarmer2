@@ -2,7 +2,7 @@
 
 A portrait 2D rocket game prototype: one round planet, a rocket you fly with real 2D gravity and orbital mechanics, and a world drawn to match `reference_material/planet_concept.png`. It's built with TypeScript, HTML Canvas 2D and Vite, with no game engine, as `reference_material/handoff.md` describes.
 
-Milestone 1 (creative mode) is being built on top of it, in the order in `design/milestones/01-build-order.md`. Done so far: Earth at its new size (30 km), the universe clock with pause, warp and skip, Earth spinning once an hour, the Sun and Moon on their orbits, with the rocket moving between spheres of influence, the map, the Moon's surface, sunlight (day and night, Moon phases and eclipses), sky colours and weather, and a rocket built from parts that burns fuel.
+Milestone 1 (creative mode) is being built on top of it, in the order in `design/milestones/01-build-order.md`. Done so far: Earth at its new size (30 km), the universe clock with pause, warp and skip, Earth spinning once an hour, the Sun and Moon on their orbits, with the rocket moving between spheres of influence, the map, the Moon's surface, sunlight (day and night, Moon phases and eclipses), sky colours and weather, a rocket built from parts that burns fuel, and staging with many vessels at once.
 
 ## Run it
 
@@ -33,7 +33,9 @@ If VS Code says `npm` is not recognized, close VS Code completely and open it ag
 | Full throttle / cut engine | Z / X | Drag the bar to the top / bottom |
 | Rotate left / right (hold) | A / D, ← / → | The two round buttons, bottom left |
 | Map view on / off | M | MAP button |
-| Reset to the pad | R | RESET button |
+| Reset to the pad (recovers the rocket you're flying) | R | RESET button |
+| Fire the next stage | Space | Hold STAGE (above the rotate buttons) for half a second |
+| Vessel list: switch, recover, delete all debris, roll out a design | V | VESSELS button |
 | Zoom | + / −, mouse wheel | Pinch |
 | Centre the map on a body (on the map) | click it | Tap it (tap the rocket to go back) |
 | Pause / unpause | P | II button (top left) |
@@ -73,6 +75,8 @@ Leaning left (west, against Earth's spin) works too, but costs about 100 m/s mor
 
 **Fuel:** the rocket carries about 74 t of fuel, enough for about 41 seconds at full throttle. The panel above the throttle shows how much is left and the **ΔV** (speed change) it can still give. When it runs out the engine stops ("OUT OF FUEL"); RESET rolls out a fresh rocket. Reaching orbit leaves about 15% (some 320 m/s): enough to reach the Moon, not enough to land there.
 
+**Staging:** VESSELS → ROLL OUT MOON ROCKET puts a two-stage rocket on the pad (RESET then keeps rolling out that one). Launch it as above; when the first stage runs dry ("OUT OF FUEL"), hold **STAGE**: the empty stage drops away and the upper stage's vacuum engine lights. The ΔV readout adds up every stage left. The dropped stage is a vessel of its own (named "… debris"): it falls and is drawn while it's near you (within 2.5 km), and once it's further away its fall is worked out at once and it disappears when the clock reaches the moment it hits the ground. Open VESSELS to SWITCH to it and watch it fall (debris can't be steered), RECOVER any vessel, or DELETE ALL DEBRIS.
+
 **Landing:** come down slowly and upright. The rocket explodes if any of these happens:
 
 - a part hits the ground faster than its own crash speed (`design/data/parts.csv`): the engine bell, which the rocket stands on, only takes 4 m/s; tanks and fins 8 m/s;
@@ -91,7 +95,8 @@ After a crash the game resets to the pad 3 seconds later.
 - **Sky:** coloured by real light scattering (worked out once when the game loads): blue by day, orange and red at sunrise and sunset, deep blue at dusk, with stars and a Milky Way band that fade in as the air thins or night falls. Clouds drift slowly, some one way and some the other, and now and then one turns grey and rains for a while. Clouds and rain are worked out from universe time, so skipping ahead puts them where they would have been.
 - **Launch site:** the pad with its red tower, swing arms that pull back at liftoff, floodlights and tanks, plus the VAB and the road between them.
 - **Physics:**
-  - The rocket is built from parts (`design/data/parts.csv`): a capsule on two fuel tanks with a launch engine and fins, 17.5 m tall and 91 t. Its mass, centre of mass and thrust come from the parts, and it gets lighter as the fuel burns.
+  - The rocket is built from parts (`design/data/parts.csv`): a capsule on two fuel tanks with a launch engine and fins, 17.5 m tall and 91 t. Its mass, centre of mass and thrust come from the parts, and it gets lighter as the fuel burns. A second design, the Moon rocket, has two stages.
+  - Many vessels at once: staging splits a vessel at its decouplers. Vessels near the one you fly get full physics; far ones are worked out from the clock (landed or in orbit) or have their flight finished at once.
   - Inverse-square gravity, thrust (about 1.4 times the rocket's weight at launch) and air drag (stronger for light vessels with a lot of area), simulated in fixed steps of 1/120 s.
   - Above the air with the engine off, the rocket moves "on rails": its position comes straight from Kepler's equations, so orbits never drift and time warp costs nothing.
   - The predicted path is drawn ahead of the rocket, with Ap/Pe markers and a red ✕ where it would hit the ground (allowing for the ground turning while you fly).
@@ -102,9 +107,9 @@ After a crash the game resets to the pad 3 seconds later.
 
 | Command | What it does |
 |---|---|
-| `npm test` | Unit tests: sunlight (sunrise, day length, Moon phases, solar and lunar eclipses) and the light it gives, the sky colour table (noon blue, red sunsets), clouds and rain (the same whether played or skipped), the parts (the table matches the CSV, the prototype's mass, thrust and Δv, fuel draining and fuel groups), orbit math, rocket physics (lift-off, landing, crashing, reaching orbit with fuel to spare, east vs west), warp and skip, the clock, the predicted path and its ghosts, terrain (Earth and the Moon: maria, craters, no cliffs), the bodies on their rails (periods, start positions, the Moon's locked face) and spheres of influence (falling into the Moon's, a flyby by warp vs. by stepping, escaping to the Sun), and the first Moon trip (burn until the encounter shows, coast, capture into Moon orbit). |
+| `npm test` | Unit tests: sunlight (sunrise, day length, Moon phases, solar and lunar eclipses) and the light it gives, the sky colour table (noon blue, red sunsets), clouds and rain (the same whether played or skipped), the parts (the table matches the CSV, the prototype's mass, thrust and Δv, fuel draining and fuel groups), staging (a two-stage flight to orbit while the dropped stage falls and is destroyed out of sight; pieces split where they were) and the physics bubble, orbit math, rocket physics (lift-off, landing, crashing, reaching orbit with fuel to spare, east vs west), warp and skip, the clock, the predicted path and its ghosts, terrain (Earth and the Moon: maria, craters, no cliffs), the bodies on their rails (periods, start positions, the Moon's locked face) and spheres of influence (falling into the Moon's, a flyby by warp vs. by stepping, escaping to the Sun), and the first Moon trip (burn until the encounter shows, coast, capture into Moon orbit). |
 | `npm run check` | TypeScript type check. |
-| `npm run shots` | Opens the game in a hidden browser at S23 size (360×780 at 3× density) and saves screenshots of about 25 situations (including sunrise, sunset, dusk, night, a moonlit night, a night launch and eclipses) to `screenshots/`. It also tests the keyboard and touch controls (including the time bar) and reports any browser console errors. Needs Chrome or Edge (or set `PHONE_BROWSER` to a Chrome binary). |
+| `npm run shots` | Opens the game in a hidden browser at S23 size (360×780 at 3× density) and saves screenshots of about 30 situations (including a staged Moon rocket, its dropped stage, the vessel list, sunrise, sunset, dusk, night, a moonlit night, a night launch and eclipses) to `screenshots/`. It also tests the keyboard and touch controls (including the time bar, the STAGE hold and the vessel list) and reports any browser console errors. Needs Chrome or Edge (or set `PHONE_BROWSER` to a Chrome binary). |
 | `npm run parts` | Copies `design/data/parts.csv` into `src/vessel/partTable.ts`. Run it after changing the CSV (a test fails until you do). |
 | `npm run build` | Builds the finished site into `dist/` (plain files that can be hosted anywhere). |
 
@@ -115,7 +120,7 @@ src/
   main.ts          start-up and the frame loop
   game.ts          the game itself: world, rocket, camera, events, HUD updates
   config.ts        tuning numbers: the Sun, Earth and Moon, thrust, crash speeds, warp speeds, launch site layout
-  sim/             clock.ts (universe time, pause, warp, skip)
+  sim/             clock.ts (universe time, pause, warp, skip), fleet.ts (every vessel: the physics bubble, background flights, staging)
   physics/         rocket.ts (forces, ground contact, crashes, rails), orbit.ts (Kepler), trajectory.ts (predicted path),
                    soi.ts (sphere-of-influence crossings), transfer.ts (a ready-made Moon transfer, for tests), ghosts.ts (where moons will be when the path gets near)
   world/           body.ts (the body format), system.ts (bodies on rails, spin, spheres of influence), home.ts (the Sun,
@@ -125,8 +130,8 @@ src/
   render/          renderer.ts (draw order), camera.ts, bodies.ts (other bodies: in the sky, and as discs, with phases), light.ts (the world layer and its lighting), rocketView.ts (the rocket on the turning ground), sky.ts, skyView.ts (the sky from the colour table),
                    ground.ts, launchSite.ts, rocketDraw.ts,
                    weather.ts (clouds, rain), particles.ts (exhaust, explosion), overlay.ts (path, markers, dial), mapView.ts (the map: orbits, spheres, ghosts, names)
-  vessel/          parts.ts (the parts catalog, from partTable.ts, which `npm run parts` copies out of design/data/parts.csv), design.ts (rocket designs and their layout; the prototype design), assembly.ts (a vessel's parts: mass, centre of mass, fuel, thrust)
-  ui/              controls.ts, hud.ts, viewport.ts (window and phone sizing)
+  vessel/          parts.ts (the parts catalog, from partTable.ts, which `npm run parts` copies out of design/data/parts.csv), design.ts (rocket designs and their layout; the prototype and the Moon rocket), assembly.ts (a vessel's parts: mass, centre of mass, fuel, thrust)
+  ui/              controls.ts, hud.ts, vesselList.ts (the VESSELS panel), viewport.ts (window and phone sizing)
   math/            seeded random numbers, noise, small helpers
 scripts/           dev.mjs (dev server + phone window), shots.mjs (screenshot check), parts-table.mjs (`npm run parts`)
 reference_material/  the project brief and concept art

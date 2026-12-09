@@ -1,9 +1,10 @@
-import { CIRCUMFERENCE, MAX_PATCHES, PAD_S, PHYSICS_DT, RESET_DELAY, WORLD_SEED } from './config';
+import { CIRCUMFERENCE, INFINITE_FUEL_AND_POWER, MAX_PATCHES, PAD_RANGE, PAD_S, PHYSICS_DT, RESET_DELAY, WORLD_SEED } from './config';
 import { clamp, mix, smoothstep, wrapAngle, wrapDelta } from './math/util';
 import { orbitFromState, type StateVec } from './physics/orbit';
 import { Rocket } from './physics/rocket';
 import { moonTransfer } from './physics/transfer';
 import { formatDuration, formatUniverseTime, UniverseClock } from './sim/clock';
+import { Fleet } from './sim/fleet';
 import { findGhosts } from './physics/ghosts';
 import { placePatch, predictPath, type Patch } from './physics/trajectory';
 import type { PlacedBody } from './render/bodies';
@@ -12,7 +13,8 @@ import { Particles } from './render/particles';
 import { Renderer } from './render/renderer';
 import { RocketView } from './render/rocketView';
 import { Controls } from './ui/controls';
-import { Hud } from './ui/hud';
+import { formatDistance, Hud } from './ui/hud';
+import { VesselList, type VesselRow } from './ui/vesselList';
 import { Viewport } from './ui/viewport';
 import { arcOf, fromSurface, groundVelocity, toSurface } from './world/arc';
 import { CloudField } from './world/clouds';
@@ -20,7 +22,7 @@ import { buildHomeSystem, type HomeSystem } from './world/home';
 import type { Planet } from './world/planet';
 import type { Body } from './world/system';
 import { Vegetation } from './world/vegetation';
-import { PROTOTYPE } from './vessel/design';
+import { BUILT_IN_DESIGNS, PROTOTYPE, type RocketDesign } from './vessel/design';
 /**
  * On the pad the view slides this fraction of the screen width (negative: towards the VAB, to
  * the west), so the rocket stands a little right of the middle, clear of the fuel panel.
@@ -49,10 +51,21 @@ export class Game {
   readonly planet: Planet;
   readonly vegetation: Vegetation;
   readonly clouds: CloudField;
-  /** The rocket in the space frame of the body whose sphere of influence it is in (physics). */
-  readonly rocket: Rocket;
-  /** The same rocket in the surface frame, which turns with the ground (drawing and camera). */
-  readonly view = new RocketView();
+  /** Every vessel in the world; the one the player flies is `fleet.active`. */
+  readonly fleet: Fleet;
+  /** Each visible vessel in the surface frame, which turns with the ground (drawing and camera). */
+  private readonly views = new Map<Rocket, RocketView>();
+  /** A number per vessel for the vessel list's buttons (a Python dict keyed by object would do the same). */
+  private readonly ids = new Map<Rocket, number>();
+  private nextId = 1;
+  /** The design RESET rolls out (chosen in the vessel list). */
+  private design: RocketDesign = PROTOTYPE;
+  /** Size of the vessel rolled out last: the launch tower is built to fit it. */
+  private padVessel = { height: 20, radius: 1.5 };
+  /** Creative mode's infinite fuel and power switch, given to every new vessel. */
+  private infiniteFuel = INFINITE_FUEL_AND_POWER;
+  readonly vessels: VesselList;
+  private vesselsTimer = 0;
   readonly particles = new Particles();
   readonly renderer: Renderer;
   readonly controls: Controls;
@@ -91,7 +104,7 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, phone: HTMLElement) {
     this.home = buildHomeSystem();
     this.planet = this.home.planet;
-    this.rocket = new Rocket(this.home.earth);
+    this.fleet = new Fleet(new Rocket(this.home.earth, this.design));
     this.vegetation = new Vegetation(this.planet, WORLD_SEED);
     this.clouds = new CloudField(WORLD_SEED);
     this.renderer = new Renderer(canvas, this.planet, this.vegetation, this.clouds);
@@ -110,11 +123,27 @@ export class Game {
       stopWarp: () => this.clock.stopWarp(),
       toggleSkipMenu: () => this.hud.showSkipMenu(),
       skip: (seconds) => this.skip(seconds),
+      stage: () => this.stage(),
+      toggleVessels: () => this.vessels.setOpen(!this.vessels.open),
+    });
+    this.vessels = new VesselList({
+      switchTo: (id) => this.switchTo(id),
+      recover: (id) => this.recover(id),
+      deleteDebris: () => {
+        for (const v of [...this.fleet.vessels]) if (this.fleet.isDebris(v) && v !== this.rocket) this.fleet.remove(v);
+      },
+      rollOut: (name) => {
+        const design = BUILT_IN_DESIGNS.find((d) => d.name === name);
+        if (design) this.reset(design, true);
+        this.vessels.setOpen(false);
+      },
+      close: () => this.vessels.setOpen(false),
     });
     this.viewport = new Viewport(phone, (size) => this.renderer.resize(size.width, size.height, size.dpr));
     this.viewport.update();
 
     this.rocket.placeOnPad(this.home.earth, this.time);
+    this.padVessel = { height: this.rocket.parts.height, radius: this.rocket.parts.stackRadius };
     this.syncView();
     this.snapCamera();
     this.hud.setStamp(`build ${__BUILD_HASH__} · ${new Date(__BUILD_TIME__).toLocaleString()}`);
@@ -154,6 +183,10 @@ export class Game {
     }
     const done = r.jump(seconds, this.time);
     this.clock.skip(done);
+    r.time = this.time;
+    // Every other vessel catches up too (a flying one finishes its flight).
+    this.fleet.update(this.time);
+    this.handleEvents();
     this.clouds.update(this.time);
     this.accumulator = 0;
     this.syncView();
@@ -254,6 +287,43 @@ export class Game {
     this.hud.setMapActive(on);
   }
 
+  /** The vessel the player is flying, in the space frame of the body whose sphere of influence it is in (physics). */
+  get rocket(): Rocket {
+    return this.fleet.active;
+  }
+
+  /** The active vessel in the surface frame (drawing and camera). */
+  get view(): RocketView {
+    return this.viewOf(this.rocket);
+  }
+
+  private viewOf(v: Rocket): RocketView {
+    let w = this.views.get(v);
+    if (!w) {
+      w = new RocketView();
+      this.views.set(v, w);
+    }
+    return w;
+  }
+
+  private idOf(v: Rocket): number {
+    let id = this.ids.get(v);
+    if (id === undefined) {
+      id = this.nextId++;
+      this.ids.set(v, id);
+    }
+    return id;
+  }
+
+  private byId(id: number): Rocket | undefined {
+    return this.fleet.vessels.find((v) => this.ids.get(v) === id);
+  }
+
+  /** Vessels drawn with the active one: in the same body's sphere, and not still finishing a flight. */
+  private get visibleOthers(): Rocket[] {
+    return this.fleet.visibleOn(this.body).filter((v) => v !== this.rocket);
+  }
+
   /** The body the camera is on: the one whose sphere of influence the rocket is in. */
   get body(): Body {
     return this.rocket.body;
@@ -269,15 +339,45 @@ export class Game {
     return this.body.turnAt(this.physicsTime);
   }
 
-  /** Copy the rocket into the surface frame for drawing. */
+  /** Copy the visible vessels into the surface frame for drawing. */
   private syncView(): void {
-    this.view.update(this.rocket, this.turn);
+    const turn = this.turn;
+    this.view.update(this.rocket, turn);
+    for (const v of this.visibleOthers) this.viewOf(v).update(v, turn);
+    // Forget views and ids of vessels that are gone.
+    for (const v of this.views.keys()) if (!this.fleet.vessels.includes(v)) this.views.delete(v);
+    for (const v of this.ids.keys()) if (!this.fleet.vessels.includes(v)) this.ids.delete(v);
   }
 
-  reset(): void {
-    // A fresh build of the design, tanks full (the editor comes in step 15).
-    this.rocket.rebuild(PROTOTYPE);
-    this.rocket.placeOnPad(this.home.earth, this.time);
+  /**
+   * RESET: recover the vessel being flown and roll out a fresh build of a design (tanks full) on
+   * the pad. With `keep`, the vessel being flown stays in the world instead (a new launch from the
+   * vessel list). Whatever stands on the pad is recovered (only one vessel fits there) and a wreck
+   * is cleared away; every other vessel stays. The editor comes in step 15.
+   */
+  reset(design: RocketDesign = this.design, keep = false): void {
+    this.design = design;
+    this.accumulator = 0;
+    const earth = this.home.earth;
+    const old = this.rocket;
+    const fresh = new Rocket(earth, design);
+    fresh.placeOnPad(earth, this.time);
+    fresh.time = this.time;
+    fresh.infiniteFuel = this.infiniteFuel;
+    const turn = earth.turnAt(this.time);
+    for (const v of [...this.fleet.vessels]) {
+      if (v.body !== earth || !v.landed || this.fleet.isPending(v)) continue;
+      const [sx, sy] = toSurface(v.x, v.y, turn);
+      if (Math.abs(wrapDelta(arcOf(sx, sy), PAD_S, CIRCUMFERENCE)) < PAD_RANGE) this.fleet.remove(v);
+    }
+    this.fleet.setActive(fresh);
+    if (!keep || old.crashed || this.fleet.isPending(old)) this.fleet.remove(old);
+    else if (old.landed && old.body === earth) {
+      // The old one, if it was standing on the pad (it can't be removed while active, so check again).
+      const [sx, sy] = toSurface(old.x, old.y, turn);
+      if (Math.abs(wrapDelta(arcOf(sx, sy), PAD_S, CIRCUMFERENCE)) < PAD_RANGE) this.fleet.remove(old);
+    }
+    this.padVessel = { height: fresh.parts.height, radius: fresh.parts.stackRadius };
     this.particles.clear();
     this.controls.throttle = 0;
     this.resetTimer = -1;
@@ -305,12 +405,16 @@ export class Game {
    * cloud pictures. Universe time moves on by dt × the warp speed (none while paused).
    */
   update(dt: number, paintClouds = true): void {
-    const r = this.rocket;
     const clock = this.clock;
     this.controls.update(dt);
-    if (!r.crashed) {
+    // (Read after the controls: the STAGE button may have just fired.)
+    const r = this.rocket;
+    if (!r.crashed && r.controllable) {
       r.throttle = this.controls.throttle;
       r.turn = this.controls.turn;
+    } else {
+      // Debris: nothing aboard to fly it.
+      r.turn = 0;
     }
 
     // On-rails warp needs the engine off and the rocket on rails or landed; drop to 1× if not.
@@ -326,6 +430,7 @@ export class Game {
         this.hud.showMessage(`WARP STOPPED\n${this.body.air ? 'entering the air' : 'near the ground'}`, 'good', 2);
       }
       this.accumulator = 0;
+      r.time = clock.time;
     } else {
       // Fixed time step: the physics always advances in 1/120 s slices, whatever the frame
       // rate. Physics warp just means more slices per frame.
@@ -333,7 +438,8 @@ export class Game {
       let steps = 0;
       while (this.accumulator >= PHYSICS_DT && steps < MAX_STEPS) {
         this.accumulator -= PHYSICS_DT;
-        r.step(PHYSICS_DT, clock.time - this.accumulator);
+        // The active vessel and every vessel in its physics bubble.
+        this.fleet.step(PHYSICS_DT, clock.time - this.accumulator);
         steps++;
       }
       if (steps === MAX_STEPS) {
@@ -342,10 +448,14 @@ export class Game {
         this.accumulator = 0;
       }
     }
+    // Vessels outside the bubble: brought up to time, or their flight finished at once.
+    this.fleet.update(this.physicsTime);
     this.syncView();
     this.handleEvents();
 
-    if (!r.crashed) this.particles.emitExhaust(this.view, udt);
+    const active = this.rocket;
+    if (!active.crashed) this.particles.emitExhaust(this.view, udt);
+    for (const v of this.visibleOthers) if (!v.crashed && v.thrust > 0) this.particles.emitExhaust(this.viewOf(v), udt);
     this.particles.update(udt, this.body);
     this.clouds.update(this.time);
     const cam = this.renderer.cam;
@@ -356,21 +466,92 @@ export class Game {
       if (this.resetTimer < 0) this.reset();
     }
 
-    const flying = !r.landed && !r.crashed;
+    const flying = !active.landed && !active.crashed;
     const turn = this.turn;
     const now = this.physicsTime;
-    this.patches = flying ? predictPath(r.body, r, now, MAX_PATCHES) : [];
+    this.patches = flying ? predictPath(active.body, active, now, MAX_PATCHES) : [];
     // Near the ground the path is drawn over the ground the rocket will fly over; on the map,
     // as the orbit is in space.
-    this.viewPaths = this.patches.map((p) => placePatch(p, r.body, now, turn, this.mapBlend < 0.5));
+    this.viewPaths = this.patches.map((p) => placePatch(p, active.body, now, turn, this.mapBlend < 0.5));
     this.placed = this.placeBodies(now, turn);
     this.ghosts = findGhosts(this.patches, now).map((g) => {
-      const at = g.body.relativeTo(r.body, now + g.time);
+      const at = g.body.relativeTo(active.body, now + g.time);
       const [x, y] = toSurface(at.x, at.y, turn);
       return { ...g, x, y };
     });
     this.updateCamera(dt);
     this.updateHud(dt);
+    this.vesselsTimer -= dt;
+    if (this.vessels.open && this.vesselsTimer <= 0) {
+      this.vesselsTimer = 0.5;
+      this.vessels.update(this.vesselRows(), BUILT_IN_DESIGNS.map((d) => d.name));
+    }
+  }
+
+  /** Fire the active vessel's next stage; what drops away becomes vessels of its own. */
+  stage(): void {
+    const r = this.rocket;
+    if (!r.controllable || r.crashed) return;
+    if (this.fleet.stage()) {
+      this.hud.showMessage(r.stagesLeft > 0 ? `STAGE ${r.nextStage - 1}` : 'LAST STAGE', 'good', 1.2);
+      this.syncView();
+    }
+  }
+
+  /** Fly another vessel (from the vessel list). */
+  private switchTo(id: number): void {
+    const v = this.byId(id);
+    if (!v) return;
+    const from = this.rocket.body;
+    if (!this.fleet.switchTo(v, this.physicsTime)) return;
+    this.vessels.setOpen(false);
+    if (v.body !== from) this.particles.clear();
+    this.controls.throttle = v.throttle;
+    this.clock.stopWarp();
+    this.launched = true;
+    this.resetTimer = -1;
+    this.patches = [];
+    this.viewPaths = [];
+    this.mapFocus = null;
+    // Don't announce an orbit the vessel was already in.
+    this.orbitAnnounced = true;
+    this.syncView();
+    this.snapCamera();
+    this.hud.showMessage(`${v.name.toUpperCase()}`, 'good', 1.5);
+  }
+
+  /** Remove a vessel from the game (creative mode: any vessel, anywhere). Recovering the active one rolls out a new one. */
+  private recover(id: number): void {
+    const v = this.byId(id);
+    if (!v) return;
+    if (v === this.rocket) {
+      // Recovering the vessel being flown: a fresh one goes on the pad.
+      this.reset();
+      this.vessels.setOpen(false);
+    } else {
+      this.fleet.remove(v);
+    }
+    this.vessels.update(this.vesselRows(), BUILT_IN_DESIGNS.map((d) => d.name));
+  }
+
+  /** The vessel list's rows: the active vessel first, then the rest as they were added. */
+  private vesselRows(): VesselRow[] {
+    const a = this.rocket;
+    const list = [a, ...this.fleet.vessels.filter((v) => v !== a)];
+    return list.map((v) => {
+      const state = this.fleet.stateOf(v);
+      const what = { landed: 'landed', rails: 'coasting', flying: 'flying', pending: 'finishing its flight', destroyed: 'destroyed' }[state];
+      let where = v.body.name;
+      if (v !== a && v.body === a.body && state !== 'pending') where = `${formatDistance(Math.hypot(v.x - a.x, v.y - a.y))} away`;
+      return {
+        id: this.idOf(v),
+        name: v.name,
+        where: v === a ? `${what} · ${v.body.name}` : `${what} · ${where}`,
+        active: v === a,
+        canSwitch: state !== 'pending' && state !== 'destroyed',
+        debris: this.fleet.isDebris(v),
+      };
+    });
   }
 
   /** Every body except the camera's, placed in the camera body's surface frame at universe time t. */
@@ -395,6 +576,8 @@ export class Game {
       body: this.body,
       others: this.placed,
       rocket: this.view,
+      vessels: this.visibleOthers.map((v) => this.viewOf(v)),
+      pad: this.padVessel,
       particles: this.particles,
       paths: this.viewPaths,
       ghosts: this.ghosts,
@@ -434,6 +617,20 @@ export class Game {
       }
     }
     r.events.length = 0;
+    // Other vessels' own events aren't announced; their crashes come through the fleet below.
+    for (const v of this.fleet.vessels) v.events.length = 0;
+    for (const e of this.fleet.events) {
+      if (e.type !== 'destroyed') continue;
+      const v = e.vessel;
+      if (v.body === this.body) {
+        // A view just for the explosion (the vessel is already gone from the fleet).
+        const w = new RocketView();
+        w.update(v, this.turn);
+        this.particles.explode(w);
+      }
+      if (!this.fleet.isDebris(v)) this.hud.showMessage(`${v.name.toUpperCase()} DESTROYED\n${e.speed.toFixed(0)} m/s`, 'bad', 2.5);
+    }
+    this.fleet.events.length = 0;
   }
 
   private status(): [string, StatusKind] {
@@ -477,13 +674,13 @@ export class Game {
       this.orbitAnnounced = true;
       this.hud.showMessage('ORBIT ACHIEVED', 'good', 3);
     }
-    this.hud.setThrottle(r.crashed ? 0 : this.controls.throttle);
+    this.hud.setThrottle(r.crashed || !r.controllable ? 0 : this.controls.throttle);
     const parts = r.parts;
     const capacity = parts.fuelCapacity;
-    this.hud.setFuel({
-      share: capacity > 0 ? parts.reachableFuel / capacity : 0,
-      deltaV: r.infiniteFuel ? Infinity : r.crashed ? 0 : parts.deltaV(v.air),
-    });
+    // Δv: every stage left, each burnt in turn with the air where the vessel is now.
+    const deltaV = r.infiniteFuel ? Infinity : r.crashed ? 0 : parts.stageDeltaV(v.air, r.nextStage).reduce((s, d) => s + d, 0);
+    this.hud.setFuel({ share: capacity > 0 ? parts.reachableFuel / capacity : 0, deltaV });
+    this.hud.setStage(r.controllable && !r.crashed ? r.stagesLeft : 0, this.controls.stageProgress);
     const clock = this.clock;
     this.hud.setTime({
       clock: formatUniverseTime(clock.time),
@@ -606,8 +803,9 @@ export class Game {
 
   /** Debug helper: put the rocket in flight round `body`, coasting, with `place` setting its position and velocity. */
   private coastFrom(body: Body, place: (turn: number) => void): void {
-    const r = this.rocket;
     this.reset();
+    this.fleet.clear();
+    const r = this.rocket;
     r.body = body;
     place(body.turnAt(this.time));
     r.angle = Math.atan2(r.vy, r.vx);
@@ -632,8 +830,9 @@ export class Game {
      */
     orbit: (altitude?: number, bodyId = 'earth'): void => {
       const body = this.home.system.get(bodyId);
-      const r = this.rocket;
       this.coastFrom(body, (turn) => {
+        // (Read here, not before: coastFrom rolls out a new vessel.)
+        const r = this.rocket;
         const R = body.radius;
         const s = body === this.home.earth ? PAD_S + 150 : 0;
         const radius = R + (altitude ?? body.railsHeight + 600);
@@ -656,6 +855,7 @@ export class Game {
     /** Stand the rocket on the Moon's near side (arc position s), as at the start of a Moon visit. */
     landOnMoon: (s?: number): void => {
       this.reset();
+      this.fleet.clear();
       // By default, the flat mare nearest the middle of the near side (facing Earth).
       this.rocket.standAt(this.home.moon, s ?? this.home.moonTerrain.flatMareSpot(0), this.time);
       this.launched = true;
@@ -664,6 +864,8 @@ export class Game {
     },
     /** Drop the rocket onto the grass from 120 m. */
     crash: (): void => {
+      this.reset();
+      this.fleet.clear();
       const r = this.rocket;
       const s = PAD_S + 220;
       const earth = this.home.earth;
@@ -686,19 +888,42 @@ export class Game {
       this.controls.throttle = 0;
     },
     /**
-     * Set universe time to t (s) and put the rocket back on the pad, for screenshots of a time
+     * Set universe time to t (s) and put a fresh prototype on the pad, alone, for screenshots of a time
      * of day: about 0 is sunrise at the launch site, 1,000 noon, 1,990 sunset, 3,000 midnight.
      */
     at: (t: number): void => {
       this.clock.time = t;
       this.clouds.rainEverywhere = false;
-      this.reset();
+      this.reset(PROTOTYPE);
+      this.fleet.clear();
+      this.vessels.setOpen(false);
       this.snapCamera();
     },
     map: (on = true): void => this.setMap(on),
     /** Creative mode's infinite fuel and power switch (off by default). */
     infiniteFuel: (on = true): void => {
-      this.rocket.infiniteFuel = on;
+      this.infiniteFuel = on;
+      for (const v of this.fleet.vessels) v.infiniteFuel = on;
+    },
+    /** Roll out a built-in design ('Prototype', 'Moon rocket') on the pad, alone in the world. */
+    rollOut: (name = 'Moon rocket'): void => {
+      const design = BUILT_IN_DESIGNS.find((d) => d.name === name);
+      if (!design) throw new Error(`No design called ${name}`);
+      this.reset(design);
+      this.fleet.clear();
+      this.snapCamera();
+    },
+    /** Fire the next stage now (as holding STAGE does). */
+    stage: (): void => this.stage(),
+    /** Fly the n-th vessel in the vessel list (0 = the active one). */
+    switchTo: (n: number): void => {
+      const row = this.vesselRows()[n];
+      if (row) this.switchTo(row.id);
+    },
+    /** Open or close the vessel list. */
+    vessels: (on = true): void => {
+      this.vessels.setOpen(on);
+      this.vessels.update(this.vesselRows(), BUILT_IN_DESIGNS.map((d) => d.name));
     },
     /** Centre the map on a body ('sun', 'earth', 'moon'), or on the rocket (null). */
     focus: (bodyId: string | null): void => {
@@ -734,6 +959,8 @@ export class Game {
       crashed: this.rocket.crashed,
       onRails: this.rocket.onRails,
       status: this.status()[0],
+      vessels: this.fleet.vessels.length,
+      name: this.rocket.name,
       zoom: this.renderer.cam.zoom,
       body: this.body.id,
       time: this.clock.time,

@@ -47,6 +47,8 @@
 | **Design library** | Saved designs. | Editor |
 | **Map** | Toggle from Surface or Flight. Tap a vessel or the astronaut to focus on it, then **Switch to** it. | back to Surface or Flight |
 | **Vessels** | Every vessel and the astronaut, with Switch to, Recover and Delete all debris. | Surface or Flight of the chosen one |
+
+*Built (step 10, `src/ui/vesselList.ts`):* VESSELS under RESET (V on the keyboard) opens a panel listing every vessel: name, what it's doing (landed, coasting, flying, finishing its flight) and where (the body, or the distance from the vessel being flown), with SWITCH and RECOVER; then DELETE ALL DEBRIS, and until the editor exists a ROLL OUT button per built-in design. The astronaut joins the list in step 20.
 | **☰ Menu** | Save slots, Export / Import, settings, creative settings (infinite fuel and power, auto-delete debris). | Save slots |
 
 ### Controls per screen (decided 2026-12-09)
@@ -55,14 +57,14 @@
 **Flight:**
 - Throttle bar on the right (from the prototype), with quick taps for 0 and max at its ends.
 - Rotate ◀ ▶ at the bottom left (from the prototype).
-- **STAGE:** hold for half a second to fire, so a thumb brush can't stage by accident (`stage_hold_time` in `../data/simulation.csv`). Shows the next stage's icon.
+- **STAGE:** hold for half a second to fire, so a thumb brush can't stage by accident (`stage_hold_time` in `../data/simulation.csv`). Shows the next stage's icon. *Built (step 10): a wide button above the rotate buttons that fills orange while held and says how many stages are left ("STAGE · 1 LEFT"); hidden when none are left or the vessel can't be flown. The icon comes with the editor's staging panel (step 15).*
 - **SAS:** tap to cycle Off → Hold → Prograde → Retrograde → Node.
 - **Readouts:** the prototype's (altitude, speed, vertical and horizontal speed, Ap, Pe), plus fuel and electricity in the current stage, Δv left, and battery and burn countdowns when relevant.
 - **Get out** appears when landed.
 
 **Map:** drag to pan, pinch to zoom; tap a body, vessel or the astronaut to focus on it; tap the predicted path to place a maneuver node and drag its two handles. Flight controls stay usable on the map.
 
-**Desktop keyboard** (for testing): the prototype's keys, plus Space to stage, T for SAS, M for the map, J to jump.
+**Desktop keyboard** (for testing): the prototype's keys, plus Space to stage, T for SAS, M for the map, J to jump. *Built so far: Space stages at once (no hold), V opens the vessel list.*
 
 ### The camera (decided 2026-12-09)
 Two views, switched with the Map button and joined by a short zoom animation.

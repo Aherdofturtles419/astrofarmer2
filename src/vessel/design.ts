@@ -131,3 +131,26 @@ export const PROTOTYPE: RocketDesign = {
     { part: 'fins', parent: 2, at: 'right', along: -0.05 },
   ],
 };
+
+/**
+ * A two-stage Moon rocket (milestone 1 step 10): the prototype's first stage, shortened, under a
+ * capsule on a short tank and a medium vacuum engine. Stage 1 drops the first stage and lights
+ * the vacuum engine; the upper stage has enough left after orbit to land on the Moon and come back.
+ */
+export const MOON_ROCKET: RocketDesign = {
+  name: 'Moon rocket',
+  parts: [
+    { part: 'capsule' },
+    { part: 'tank_medium_short', parent: 0, at: 'below' },
+    { part: 'engine_vacuum_medium', parent: 1, at: 'below', stage: 1 },
+    { part: 'decoupler_medium', parent: 2, at: 'below', stage: 1 },
+    { part: 'tank_medium_long', parent: 3, at: 'below' },
+    { part: 'tank_medium_short', parent: 4, at: 'below' },
+    { part: 'engine_launch_medium', parent: 5, at: 'below', stage: 0 },
+    { part: 'fins', parent: 5, at: 'left', along: -0.1 },
+    { part: 'fins', parent: 5, at: 'right', along: -0.1 },
+  ],
+};
+
+/** The designs the game can roll out until the editor exists (step 15). */
+export const BUILT_IN_DESIGNS: readonly RocketDesign[] = [PROTOTYPE, MOON_ROCKET];

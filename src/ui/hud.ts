@@ -76,6 +76,12 @@ export class Hud {
     dv: byId('fuel-dv'),
   };
   private lastFuel = -1;
+  private readonly stage = {
+    button: byId('b-stage'),
+    fill: byId('stage-fill'),
+    label: byId('stage-label'),
+  };
+  private lastStageFill = -1;
   private readonly time = {
     label: byId('time-label'),
     warp: byId('warp-label'),
@@ -112,6 +118,18 @@ export class Hud {
       this.fuel.fill.style.width = `${w / 10}%`;
       const cls = infinite ? '' : v.share <= 0.0005 ? 'empty' : v.share < 0.15 ? 'low' : '';
       if (this.fuel.fill.className !== cls) this.fuel.fill.className = cls;
+    }
+  }
+
+  /** The STAGE button: how many stages are left (hidden at 0), and how far the hold has got (0..1). */
+  setStage(left: number, progress: number): void {
+    const hide = left <= 0;
+    if (this.stage.button.classList.contains('hidden') !== hide) this.stage.button.classList.toggle('hidden', hide);
+    this.set(this.stage.label, `STAGE · ${left} LEFT`);
+    const w = Math.round(progress * 100);
+    if (w !== this.lastStageFill) {
+      this.lastStageFill = w;
+      this.stage.fill.style.width = `${w}%`;
     }
   }
 

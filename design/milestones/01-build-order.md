@@ -61,7 +61,7 @@ The order follows dependencies: the world's scale and clock first, because every
   Part definitions from `data/parts.csv`. A vessel's mass, centre of mass and inertia come from its parts and change as fuel drains. Engines with thrust and exhaust speed. The prototype rocket rebuilt as a fixed design made of parts. Infinite fuel and power switch. Fuel and Δv readouts.
   *Try it:* run out of fuel; see that orbit is reachable but the Moon isn't, without staging.
 
-- [ ] **10. Staging and many vessels.**
+- [x] **10. Staging and many vessels.** *Done 2026-12-09 (`src/sim/fleet.ts`, staging in `src/physics/rocket.ts`, `src/ui/vesselList.ts`): a two-stage Moon rocket joins the prototype as a built-in design (ROLL OUT in the vessel list). Other vessels are drawn in the world view but not yet on the map.*
   The stage list and hold-to-stage button; decouplers splitting vessels; the physics bubble; unwatched flying vessels finishing their flight at once; debris; the vessel list with switch, recover and delete all debris.
   *Try it:* a two-stage flight; watch the first stage fall; switch to it.
 

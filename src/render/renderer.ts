@@ -32,6 +32,10 @@ export interface Frame {
   /** The other bodies, placed in that frame. */
   others: readonly PlacedBody[];
   rocket: RocketView;
+  /** Other vessels near enough to draw (same body), in the surface frame. */
+  vessels: readonly RocketView[];
+  /** Size of the vessel rolled out last (m): the launch tower is built to fit it. */
+  pad: { height: number; radius: number };
   particles: Particles;
   /** The predicted path, one patch per sphere of influence, placed in the camera's frame. */
   paths: readonly Patch[];
@@ -183,7 +187,7 @@ export class Renderer {
         this.ground.drawTrees(w, cam, false);
         this.ground.drawBushes(w, cam);
         this.ground.drawGrass(w, cam);
-        this.site.draw(w, cam, f.time, f.liftoffAge, { height: f.rocket.height, radius: f.rocket.parts.stackRadius });
+        this.site.draw(w, cam, f.time, f.liftoffAge, f.pad);
         this.weather.drawClouds(w, cam, f.time);
       } else if (f.body.terrain instanceof MoonTerrain) {
         this.moonGround ??= new MoonGroundView(f.body.terrain);
@@ -200,6 +204,7 @@ export class Renderer {
 
     // The predicted path goes over the smoke and behind the rocket; its labels go on top of everything.
     f.paths.forEach((p, i) => drawTrajectory(ctx, cam, p, i));
+    for (const v of f.vessels) if (!v.crashed) drawRocket(ctx, cam, v, f.time, light.rocket(v));
     if (!f.rocket.crashed) drawRocket(ctx, cam, f.rocket, f.time, light.rocket(f.rocket));
     f.particles.drawFire(ctx, cam);
     f.paths.forEach((p, i) => drawMarkers(ctx, cam, p, i === 0));

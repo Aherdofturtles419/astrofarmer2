@@ -62,7 +62,7 @@ Not allowed offline (frozen): building only happens while the player is in the e
 
 Each part also names its **stage** (`stage`): 0 is lit at rollout (the launch engines), and the stage button fires 1, then 2, and so on (step 10). Laying out a design gives every part its place in the vessel's frame: metres right of the main axis, and up from the lowest point.
 
-Until the editor exists (step 15), the game launches one fixed design, `PROTOTYPE` (capsule, two long medium tanks, a medium launch engine and fins). RESET rolls out a fresh one, tanks full.
+Until the editor exists (step 15), the game launches built-in designs: `PROTOTYPE` (capsule, two long medium tanks, a medium launch engine and fins) and, from step 10, the two-stage `MOON_ROCKET`. RESET recovers the vessel being flown and rolls out a fresh one of the last design chosen, tanks full. ROLL OUT in the vessel list rolls out a design and leaves the vessel being flown where it is. Either way, a vessel standing on the pad is recovered first (`PAD_RANGE`), standing in for the "recover it or cancel" question until the editor exists. The launch tower is built to the height of the vessel rolled out last.
 
 ### What the prototype already does
 Built in milestone 0 (the one-planet prototype). Tuning values are in `src/config.ts` under the names given. Where a milestone 1 decision changes it, that is noted.

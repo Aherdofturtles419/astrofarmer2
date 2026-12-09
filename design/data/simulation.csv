@@ -5,3 +5,6 @@ background_flight_limit,600,s,"Universe time a vessel may fly in the background 
 autosave_interval,30,s,"Autosave timer while playing. The game also saves on leaving and on key moments (persistence.md)."
 stage_hold_time,0.5,s,"Hold the STAGE button this long to fire the next stage, so a thumb brush can't stage by accident."
 airless_rails_clearance,150,m,"On a body with no air (the Moon), a coasting vessel goes on rails this far above the tallest ground: clear of the rocket's own height (milestone 1 step 4). RAILS_CLEARANCE in src/config.ts."
+background_flight_max,7200,s,"An unwatched flight is followed step by step for at most this long; one that still hasn't ended (landed, on rails or destroyed) stops where it got to. BACKGROUND_FLIGHT_MAX in src/config.ts (milestone 1 step 10)."
+decouple_speed,1.5,m/s,"Speed at which a decoupler pushes the two pieces apart, shared so the lighter piece moves faster. DECOUPLE_SPEED in src/config.ts (milestone 1 step 9)."
+pad_range,40,m,"A vessel standing this close to the middle of the pad is on the pad: rolling out a new one recovers it. PAD_RANGE in src/config.ts (milestone 1 step 10)."

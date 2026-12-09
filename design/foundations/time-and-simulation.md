@@ -111,6 +111,7 @@ A flying vessel the player stops watching (it leaves the physics bubble, the pla
 - If the game is closed before that finishes, the catch-up on next open does it. The inputs are known, so the result is the same.
 - The same rule covers every vessel, crewed, probe or debris.
 - The result is known as soon as the vessel leaves the player's view, so the predicted timeline sent to the server ([0007](../decisions/0007-server-stores-saves-phone-simulates.md)) can include it ("Your rocket will crash in 3 m").
+- *Built (milestone 1 step 10, `src/sim/fleet.ts`):* the background flight runs with the vessel's throttle and turn input as they were; its engines shut down after `background_flight_limit` (600 s) and it gives up after `background_flight_max` (7,200 s), whichever state it is in (both in `../data/simulation.csv`). Until universe time reaches the result, the vessel is *finishing its flight* (not drawn, can't be switched to). A vessel whose result is a crash is then removed. The scheduled event and the catch-up come in step 14.
 
 ### What the prototype already does
 Built in milestone 0 (the one-planet prototype). Tuning values are in `src/config.ts` under the names given. Where a milestone 1 decision changes it, that is noted.

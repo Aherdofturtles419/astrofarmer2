@@ -1,4 +1,5 @@
 import {
+  DECOUPLE_SPEED,
   DRAG_REF_AREA_PER_KG,
   GROUND_BOUNCE,
   GROUND_FRICTION,
@@ -57,6 +58,12 @@ export function rocketPoint(
 export class Rocket implements StateVec {
   /** The body whose sphere of influence the rocket is in. */
   body: Body;
+  /** The vessel's name: its design's, with "debris" for pieces nobody can fly. */
+  name: string;
+  /** Universe time the vessel's state is at (kept by the fleet, src/sim/fleet.ts). */
+  time = 0;
+  /** The next stage the STAGE button fires (stage 0 is lit at rollout). */
+  nextStage = 1;
   x = 0;
   y = 0;
   vx = 0;
@@ -79,6 +86,8 @@ export class Rocket implements StateVec {
   touching = false;
   landed = true;
   crashed = false;
+  /** How hard it hit the ground when it crashed (m/s). */
+  crashSpeed = 0;
   /** True while coasting in space, when the position comes straight from Kepler's laws. */
   onRails = false;
   /** Things that happened since the game last read them. */
@@ -92,14 +101,112 @@ export class Rocket implements StateVec {
   private tippedTime = 0;
   private contactImpact = 0;
 
-  constructor(body: Body, design: RocketDesign = PROTOTYPE) {
+  constructor(body: Body, design: RocketDesign | Assembly = PROTOTYPE, name?: string) {
     this.body = body;
-    this.parts = Assembly.fromDesign(design);
+    if (design instanceof Assembly) {
+      this.parts = design;
+      this.name = name ?? 'Vessel';
+    } else {
+      this.parts = Assembly.fromDesign(design);
+      this.name = name ?? design.name;
+    }
   }
 
   /** Replace the vessel's parts with a fresh build of a design (full tanks). */
   rebuild(design: RocketDesign): void {
     this.parts = Assembly.fromDesign(design);
+    this.name = design.name;
+    this.nextStage = 1;
+  }
+
+  /** True if a crew capsule or probe core can fly it (otherwise it is debris). */
+  get controllable(): boolean {
+    return this.parts.controllable;
+  }
+
+  /** Stages left to fire. */
+  get stagesLeft(): number {
+    return Math.max(0, this.parts.lastStage - this.nextStage + 1);
+  }
+
+  /**
+   * Fire the next stage: light its engines and fire its decouplers. Each decoupler takes
+   * everything hanging below or beside it away as a new vessel, pushed apart along the line
+   * between the two pieces' centres of mass at DECOUPLE_SPEED. Returns the new vessels (none
+   * for a stage without decouplers). Deterministic: no randomness, so the same staging always
+   * gives the same pieces (they are world content).
+   */
+  fireStage(): Rocket[] {
+    const n = this.nextStage;
+    if (this.crashed || n > this.parts.lastStage) return [];
+    this.nextStage++;
+    for (const p of this.parts.parts) if (p.stage === n && p.def.kind === 'engine') p.lit = true;
+    const pieces: Rocket[] = [];
+    for (;;) {
+      const parts = this.parts.parts;
+      const k = parts.findIndex((p) => p.stage === n && (p.def.kind === 'decoupler' || p.def.kind === 'sideDecoupler'));
+      if (k < 0) break;
+      const take = this.parts.hanging(k);
+      if (take.length === parts.length) {
+        // A decoupler at the very top holds nothing above it: it just falls away with everything.
+        parts[k].stage = -1;
+        continue;
+      }
+      pieces.push(this.separate(take));
+    }
+    // The vessel's own engines may have changed (lit, or dropped with a stage).
+    this.parts.refresh();
+    return pieces;
+  }
+
+  /** Split off the parts at these positions as a new vessel. The one that can be flown keeps this name. */
+  private separate(take: number[]): Rocket {
+    const before = { x: this.x, y: this.y, a: this.parts.comA, b: this.parts.comB };
+    const gone = this.parts.split(take);
+    // This vessel keeps its parts where they are; its centre of mass moves among them.
+    const da = this.parts.comA - before.a;
+    const db = this.parts.comB - before.b;
+    const sa = Math.sin(this.angle);
+    const ca = Math.cos(this.angle);
+    this.x = before.x + da * sa + db * ca;
+    this.y = before.y - da * ca + db * sa;
+    const [px, py] = rocketPoint(before.x, before.y, this.angle, gone.comA, gone.comB, before.a, before.b);
+    const piece = new Rocket(this.body, gone, gone.controllable ? this.name : `${this.name} debris`);
+    piece.x = px;
+    piece.y = py;
+    // Both pieces carry on with the velocity of their own point of the spinning vessel...
+    const w = this.spin;
+    piece.vx = this.vx - w * (py - before.y);
+    piece.vy = this.vy + w * (px - before.x);
+    const vx = this.vx - w * (this.y - before.y);
+    const vy = this.vy + w * (this.x - before.x);
+    // ...pushed apart along the line between them, the lighter piece faster.
+    let nx = px - this.x;
+    let ny = py - this.y;
+    const len = Math.hypot(nx, ny) || 1;
+    nx /= len;
+    ny /= len;
+    const m1 = this.parts.mass;
+    const m2 = gone.mass;
+    const k1 = (DECOUPLE_SPEED * m2) / (m1 + m2);
+    const k2 = (DECOUPLE_SPEED * m1) / (m1 + m2);
+    this.vx = vx - nx * k1;
+    this.vy = vy - ny * k1;
+    piece.vx += nx * k2;
+    piece.vy += ny * k2;
+    piece.angle = this.angle;
+    piece.spin = this.spin;
+    piece.time = this.time;
+    piece.touching = this.touching;
+    piece.landed = false;
+    this.landed = false;
+    piece.nextStage = this.nextStage;
+    piece.infiniteFuel = this.infiniteFuel;
+    // On rails the two pieces now follow new orbits.
+    if (this.onRails) {
+      this.onRails = false;
+    }
+    return piece;
   }
 
   /** True when the throttle is up and a lit engine has fuel: the engines are pushing. */
@@ -197,6 +304,8 @@ export class Rocket implements StateVec {
     }
     // Standing still on the ground with not enough thrust to lift off: just turn with the ground.
     if (this.landed && this.thrustAccel < this.weight * 0.98) {
+      // An engine running on the ground still burns fuel.
+      if (this.thrusting) this.burn(this.body.air ? this.body.air.density(this.altitude) : 0, dt);
       this.ride(dt);
       this.onRails = false;
       return;
@@ -313,6 +422,7 @@ export class Rocket implements StateVec {
 
   private updateSpin(dt: number): void {
     if (this.touching) return; // reaction wheels can't twist a rocket that is standing on the ground
+    if (!this.controllable) return; // nothing aboard to steer it or hold it still: it tumbles
     if (this.turn !== 0) {
       this.spin = clamp(this.spin + this.turn * TURN_ACCEL * dt, -MAX_TURN_RATE, MAX_TURN_RATE);
     } else {
@@ -535,6 +645,7 @@ export class Rocket implements StateVec {
 
   private crash(speed: number): void {
     this.crashed = true;
+    this.crashSpeed = speed;
     this.onRails = false;
     this.throttle = 0;
     this.thrust = 0;

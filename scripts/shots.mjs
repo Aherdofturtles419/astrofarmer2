@@ -49,6 +49,7 @@ await page.waitForFunction(() => window.__game?.ready === true, null, { timeout:
 console.log(`game ready after ${Date.now() - t0} ms`);
 await page.evaluate(() => window.__game.debug.paintAllClouds());
 
+
 // Each shot starts at a set universe time, so its light is the same every run: by default
 // mid-morning at the launch site (see debug.at in src/game.ts for the times of day).
 const shot = async (name, setup, time = 400) => {
@@ -93,6 +94,53 @@ await shot('flameout', () => {
   for (let i = 0; i < 60 * 45 && g.rocket.parts.reachableFuel > 0; i++) g.update(1 / 60);
   d.advance(1.5);
 });
+await shot('moon-rocket-pad', () => {
+  window.__game.debug.rollOut('Moon rocket');
+  window.__game.debug.advance(2);
+});
+// The two-stage Moon rocket: climb with a gentle lean until the first stage runs dry, then stage.
+const climbAndStage = () => {
+  const d = window.__game.debug;
+  const g = window.__game.game;
+  d.rollOut('Moon rocket');
+  d.setThrottle(1);
+  for (let i = 0; i < 60 * 90 && g.rocket.parts.reachableFuel > 0; i++) {
+    const r = g.rocket;
+    const up = Math.atan2(r.y, r.x);
+    const err = up - Math.min(1, Math.max(0, (r.altitude - 300) / 1700)) * 1.1 - r.angle;
+    g.controls.held.delete('left');
+    g.controls.held.delete('right');
+    if (err > 0.03) g.controls.held.add('left');
+    if (err < -0.03) g.controls.held.add('right');
+    g.update(1 / 60);
+  }
+  g.controls.held.clear();
+  d.stage();
+};
+await page.evaluate((src) => (window.__shots = { climbAndStage: src }), climbAndStage.toString());
+await shot('staged', () => {
+  const d = window.__game.debug;
+  (0, eval)(`(${window.__shots.climbAndStage})`)();
+  d.zoom(40);
+  d.advance(2);
+});
+await shot('dropped-stage', () => {
+  const d = window.__game.debug;
+  (0, eval)(`(${window.__shots.climbAndStage})`)();
+  d.advance(3);
+  // Fly the dropped first stage (second in the list) and watch it fall.
+  d.switchTo(1);
+  d.zoom(40);
+  d.advance(4);
+});
+await shot('vessels', () => {
+  const d = window.__game.debug;
+  (0, eval)(`(${window.__shots.climbAndStage})`)();
+  d.advance(1);
+  d.vessels(true);
+  d.advance(0.5);
+});
+
 await shot('orbit', () => {
   window.__game.debug.orbit();
   window.__game.debug.advance(1.5);
@@ -231,6 +279,28 @@ if (!only.length || only.includes('controls')) {
   await page.waitForTimeout(300);
   const after = await state();
   if (!after.landed || after.status !== 'READY') problems.push(`RESET did not put the rocket back: ${JSON.stringify(after)}`);
+
+  // STAGE: a quick tap does nothing; holding it half a second fires the stage. (The Moon rocket's
+  // first stage hangs below a decoupler, so staging on the pad drops it as a second vessel.)
+  await page.evaluate(() => window.__game.debug.rollOut('Moon rocket'));
+  await page.locator('#b-stage').tap();
+  await page.waitForTimeout(700);
+  if ((await state()).vessels !== 1) problems.push('a quick tap on STAGE fired the stage');
+  const sb = await page.locator('#b-stage').boundingBox();
+  await page.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(800);
+  await page.mouse.up();
+  if ((await state()).vessels !== 2) problems.push(`holding STAGE did not split the vessel: ${(await state()).vessels} vessel(s)`);
+  await page.keyboard.press('KeyV');
+  await page.waitForTimeout(700);
+  if ((await page.locator('#vessels .vessel').count()) !== 2) problems.push('V did not open the vessel list with both vessels');
+  await page.locator('#vessels button', { hasText: 'DELETE ALL DEBRIS' }).tap();
+  await page.waitForTimeout(700);
+  if ((await state()).vessels !== 1) problems.push('DELETE ALL DEBRIS left the dropped stage');
+  await page.locator('#vessels button', { hasText: 'CLOSE' }).tap();
+  await page.locator('#b-reset').tap();
+  await page.waitForTimeout(300);
 
   // The time bar: pause, warp and skip, by touch and by keyboard.
   await page.locator('#b-pause').tap();
