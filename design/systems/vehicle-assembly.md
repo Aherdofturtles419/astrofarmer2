@@ -29,6 +29,18 @@
 - The astronaut **walks into the VAB** at the launch site to open the rocket editor.
 - **Creative mode** also has an editor button usable from anywhere.
 
+### Staging (decided 2026-12-09)
+- The staging panel lists stages **bottom-up in firing order** (the next stage to fire at the bottom). Each shows its parts as icons, with its Δv, thrust-to-weight and burn time.
+- **Automatic by default:** engines, decouplers and parachutes are put in a sensible order while building (lowest engine first, then its decoupler, and so on).
+- **Changing it:** long-press a part icon and drag it to another stage or a new one; stages are reordered the same way.
+- **Warnings** for likely mistakes, such as "Stage 2 has no engine" or a parachute opening with the first engine.
+
+### Designs and the design library (decided 2026-12-09)
+- Designs **save automatically** while editing.
+- The **design library** (the editor's back button) shows each design's name, a small picture and its Δv, with New, Open, Rename, Copy and Delete.
+- **Designs are shared across all save slots**: the library is stored outside any slot. Each slot stores the parts of every vessel already built, so deleting or changing a design never changes a vessel that exists.
+- **Export / Import** a single design as a file.
+
 ### Rollout, the pad and recovering (decided 2026-12-08)
 - In the editor, **Launch** rolls the design out to the pad as a new vessel, with the astronaut inside if it has a crew capsule.
 - **Only one vessel can be on the pad.** If one is there, the player is asked to recover it or cancel.

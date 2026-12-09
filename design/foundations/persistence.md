@@ -26,7 +26,7 @@
 - The astronaut: their surface position on a body, or which vessel they are inside.
 - Every vessel: its parts (with fuel left and which stages are used up), its state and position (landed angle and height, orbit elements, or the full physics state if flying), and its controls (throttle, SAS).
 - The event queue.
-- Saved rocket designs, each with its paint colours.
+- Every vessel's own parts and paint (copied from its design at launch, so later design changes don't touch it).
 - Creative-mode settings: infinite fuel and power, auto-delete debris.
 - Each vessel's stored electricity (part of its parts' state).
 - Each vessel's maneuver nodes.
@@ -40,6 +40,9 @@
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
 ### Where saves live (milestone 1)
 No server in milestone 1 ([0010](../decisions/0010-no-server-in-milestone-1.md)). The save is a versioned JSON file kept in the browser's storage (IndexedDB) on the device. **Export** and **Import** buttons write it to a file and read it back, for backups and for moving saves between the desktop and the phone. The same file is uploaded once the server exists ([0007](../decisions/0007-server-stores-saves-phone-simulates.md)).
+
+### The design library
+Rocket designs (with their paint colours) are stored **outside the save slots**, in one design library shared by all slots, in the same device storage. It has its own format version, and Export / Import works on single designs (`systems/vehicle-assembly.md`).
 
 ### Save slots
 Several named save slots, picked from a save-picker screen. Each slot is its own universe, with its own seed and epoch. **A slot that isn't loaded keeps running in real time:** when it is loaded, catch-up runs from its last save to now, as for any return. Creative mode's pause is per slot. Export / Import works on one slot at a time.

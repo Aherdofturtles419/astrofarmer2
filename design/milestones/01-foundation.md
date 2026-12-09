@@ -143,8 +143,10 @@ Each item is a question that must be answered before this milestone can be built
   → **Answered 2026-12-09:** top bar, readouts, canvas, part tray with category tabs, pull-up staging panel; drag to add, long-press to move (with what's below), drag to tray to remove, tap for info, undo/redo. In `systems/vehicle-assembly.md`.
 - [x] **Readouts:** Δv per stage, thrust-to-weight ratio, total mass.
   → **Answered 2026-12-09:** total Δv (vacuum and at launch), thrust-to-weight at launch, total mass; per stage in the staging panel; centre-of-mass/thrust overlay.
-- [ ] **Staging editor:** how the player orders stages.
-- [ ] **Designs:** save, name, load and copy rocket designs.
+- [x] **Staging editor:** how the player orders stages.
+  → **Answered 2026-12-09:** bottom-up stage list with per-stage Δv, TWR and burn time; automatic order by default, drag to change; warnings.
+- [x] **Designs:** save, name, load and copy rocket designs.
+  → **Answered 2026-12-09:** autosaved; a design library with New, Open, Rename, Copy, Delete, shared by all save slots; Export / Import per design.
 - [x] **Rollout:** how a design gets to the pad, whether only one vessel can sit on the pad, and how vessels are removed (recover or delete).
   → **Answered 2026-12-08:** Launch rolls the design to the pad; one vessel on the pad (recover it or cancel); recover any vessel from the vessel list in creative.
 
