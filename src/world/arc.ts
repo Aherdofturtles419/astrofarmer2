@@ -3,8 +3,16 @@ import { wrap, wrapDelta } from '../math/util';
 
 // Positions on the planet use an "arc position" s: the distance along the surface
 // (at the base radius) measured clockwise from the top of the planet. s and
-// s + CIRCUMFERENCE are the same place. World coordinates have the planet's centre
-// at (0, 0) with y pointing up, so s = 0 is the point (0, PLANET_RADIUS).
+// s + CIRCUMFERENCE are the same place.
+//
+// Two frames of reference, both with the planet's centre at (0, 0) and y pointing up:
+// - The SURFACE frame turns with the ground. In it the ground never moves, so s = 0 is
+//   always the point (0, PLANET_RADIUS). All drawing happens in this frame, and the
+//   functions below that take s work in it.
+// - The SPACE frame doesn't turn (it is fixed against the stars). Physics and orbits
+//   live in it. Earth spins clockwise in it, once an hour: after universe time t the
+//   ground has turned clockwise by the angle planet.turnAt(t).
+// toSurface / fromSurface convert between them; `turn` is that angle.
 
 /** A stretch of the surface: [s0, s1], or the whole planet. */
 export interface Arc {
@@ -62,4 +70,26 @@ export function forEachInArc<T extends { s: number }>(
     const end2 = end - CIRCUMFERENCE;
     for (let i = 0; i < items.length && items[i].s <= end2; i++) fn(items[i]);
   }
+}
+
+/** Space-frame point → surface frame, when the ground has turned clockwise by `turn` (rad). */
+export function toSurface(x: number, y: number, turn: number): [number, number] {
+  const c = Math.cos(turn);
+  const s = Math.sin(turn);
+  return [x * c - y * s, x * s + y * c];
+}
+
+/** Surface-frame point (or direction) → space frame. The reverse of toSurface. */
+export function fromSurface(x: number, y: number, turn: number): [number, number] {
+  const c = Math.cos(turn);
+  const s = Math.sin(turn);
+  return [x * c + y * s, -x * s + y * c];
+}
+
+/**
+ * Velocity (space frame) of the ground, or of the air, which turns with it, at space-frame
+ * point (x, y). turnRate is the planet's clockwise spin in rad/s.
+ */
+export function groundVelocity(x: number, y: number, turnRate: number): [number, number] {
+  return [turnRate * y, -turnRate * x];
 }

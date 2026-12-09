@@ -2,6 +2,8 @@
 
 A portrait 2D rocket game prototype: one round planet, a rocket you fly with real 2D gravity and orbital mechanics, and a world drawn to match `reference_material/planet_concept.png`. It's built with TypeScript, HTML Canvas 2D and Vite, with no game engine, as `reference_material/handoff.md` describes.
 
+Milestone 1 (creative mode) is being built on top of it, in the order in `design/milestones/01-build-order.md`. Done so far: Earth at its new size (30 km), the universe clock with pause, warp and skip, and Earth spinning once an hour.
+
 ## Run it
 
 ```
@@ -33,6 +35,12 @@ If VS Code says `npm` is not recognized, close VS Code completely and open it ag
 | Map view on / off | M | MAP button |
 | Reset to the pad | R | RESET button |
 | Zoom | + / −, mouse wheel | Pinch |
+| Pause / unpause | P | II button (top left) |
+| Warp faster / slower | . / , (full stop / comma) | » / « buttons |
+| Back to normal speed | / | « until 1× |
+| Skip ahead | | SKIP, then +10 min, +1 h, +6 h or +1 d |
+
+**Time tools (creative mode):** warp up to 1,000× works while coasting above the air with the engine off, or while landed; it drops back to 1× if you throttle up or the path dips into the air. In the air or under power the warp goes up to 4× instead (shown in amber). Skip has the same rule as the fast warp. The clock under the buttons shows universe time since the game started.
 
 When you let go of a rotate key, the rocket stops turning and holds that direction. The round dial at the bottom shows the nose against the horizon: the upper half is sky, the lower half is ground. The ring marks the direction you are moving.
 
@@ -42,22 +50,25 @@ What the top panel shows:
 
 - **ALTITUDE** is measured from sea level to the rocket's middle, as in KSP, so it reads 48 m on the pad.
 - **APOAPSIS** and **PERIAPSIS** are the highest and lowest points of the path you're on.
-- The air ends at **380 m**. An orbit has to stay above that, or drag pulls it down.
+- **SURFACE SPEED** while in the air is your speed over the ground, which turns; above the air it changes to **ORBIT SPEED**, your speed against the stars. The ring on the round dial follows the same rule.
+- The air ends at **3,000 m**. An orbit has to stay above that, or drag pulls it down.
 
 The steps:
 
 1. Press **Z** for full throttle. The rocket climbs straight up.
-2. Once the altitude passes about 100 m, lean right with short taps of **D**. Aim for halfway to flat (45°) by 200 m and about 75° by 300 m.
-3. When APOAPSIS reads about 550 m, press **X** to cut the engine.
+2. Once the altitude passes about 300 m, lean right (east, the way Earth spins) with short taps of **D**. Aim for halfway to flat (45°) by 1,500 m and about 75° by 2,500 m.
+3. When APOAPSIS reads about 4,500 m, press **X** to cut the engine.
 4. Turn the nose flat along the horizon, pointing the way you're moving, and coast.
-5. When VERTICAL has dropped to about +10 m/s, just before the top, press **Z** again. Burn until PERIAPSIS reads more than 400 m, then press **X**. The status shows **ORBIT**.
+5. When VERTICAL has dropped to about +60 m/s, well before the top, press **Z** again. Burn until PERIAPSIS reads more than 3,200 m, then press **X**. The status shows **ORBIT**, about 65 seconds after liftoff.
 
-This recipe is checked by a test that flies it with key presses only (`src/physics/rocket.test.ts`). It ends in an orbit of about 580 × 420 m. It is forgiving:
+This recipe is checked by a test that flies it with key presses only (`src/physics/rocket.test.ts`). It is forgiving:
 
 - Leaning half or one and a half times as much as above still works.
-- So does cutting the engine anywhere from 450 to 800 m.
+- So does cutting the engine anywhere from 4,000 to 6,000 m.
 
-Start the last burn on time. If you start it after the rocket has begun to fall, you have to burn much longer and can end up on an escape path. If APOAPSIS starts shooting up, stop. The status shows **ESCAPE** when the path leaves the planet for good.
+Start the last burn on time: it takes a while, and if you start it after the rocket has begun to fall you have to burn much longer and can end up on an escape path. If APOAPSIS starts shooting up, stop. The status shows **ESCAPE** when the path leaves the planet for good.
+
+Leaning left (west, against Earth's spin) works too, but costs about 100 m/s more.
 
 **Landing:** come down slowly and upright. The rocket explodes if any of these happens:
 
@@ -70,24 +81,24 @@ After a crash the game resets to the pad 3 seconds later. Fuel is unlimited.
 ## What's in the prototype
 
 - **Planet:**
-  - Radius 2,200 m and an atmosphere 380 m thick (the concept art's numbers), with surface gravity 7 m/s².
-  - Seeded terrain that is the same every time and flat around the launch site.
+  - Earth: radius 30 km and an atmosphere 3 km thick, with surface gravity 7 m/s² (`design/data/bodies.csv`). It spins clockwise once an hour, so the launch site, a landed rocket and the air all move at about 52 m/s.
+  - Seeded terrain that is the same every time: the prototype's hills and lakes on broad rolling land, flat around the launch site.
   - Crust bands, grass with flowers, round trees, conifers (more of them on higher ground), bushes, and lakes with reeds.
 - **Sky:** the atmosphere gradient from the brief, stars and a Milky Way band that fade in as the air thins. Clouds drift slowly, some one way and some the other. Now and then a cloud turns grey and rains for a while, then clears up again.
 - **Launch site:** the pad with its red tower, swing arms that pull back at liftoff, floodlights and tanks, plus the VAB and the road between them.
 - **Physics:**
   - Inverse-square gravity, thrust (twice the rocket's weight) and air drag, simulated in fixed steps of 1/120 s.
-  - Above the air with the engine off, the rocket moves "on rails": its position comes straight from Kepler's equations, so orbits never drift.
-  - The predicted path is drawn ahead of the rocket, with Ap/Pe markers and a red ✕ where it would hit the ground.
-- **Camera:** it follows the rocket and zooms out as you climb. MAP view shows the whole planet and your orbit.
+  - Above the air with the engine off, the rocket moves "on rails": its position comes straight from Kepler's equations, so orbits never drift and time warp costs nothing.
+  - The predicted path is drawn ahead of the rocket, with Ap/Pe markers and a red ✕ where it would hit the ground (allowing for the ground turning while you fly).
+- **Camera:** it follows the rocket and zooms out as you climb. MAP view shows the whole planet and your orbit, north up against the stars: the orbit stays still and Earth turns under it.
 
 ## Tests and checks
 
 | Command | What it does |
 |---|---|
-| `npm test` | Unit tests: orbit math, rocket physics (lift-off, landing, crashing, reaching orbit), the predicted path, and terrain. |
+| `npm test` | Unit tests: orbit math, rocket physics (lift-off, landing, crashing, reaching orbit, east vs west), warp and skip, the clock, the predicted path, and terrain. |
 | `npm run check` | TypeScript type check. |
-| `npm run shots` | Opens the game in a hidden browser at S23 size (360×780 at 3× density) and saves screenshots of 8 situations to `screenshots/`. It also tests the keyboard and touch controls and reports any browser console errors. Needs Chrome or Edge. |
+| `npm run shots` | Opens the game in a hidden browser at S23 size (360×780 at 3× density) and saves screenshots of 9 situations to `screenshots/`. It also tests the keyboard and touch controls (including the time bar) and reports any browser console errors. Needs Chrome or Edge (or set `PHONE_BROWSER` to a Chrome binary). |
 | `npm run build` | Builds the finished site into `dist/` (plain files that can be hosted anywhere). |
 
 ## Where things are
@@ -96,10 +107,13 @@ After a crash the game resets to the pad 3 seconds later. Fuel is unlimited.
 src/
   main.ts          start-up and the frame loop
   game.ts          the game itself: world, rocket, camera, events, HUD updates
-  config.ts        tuning numbers: planet size, gravity, thrust, crash speeds, launch site layout
+  config.ts        tuning numbers: the Sun, Earth and Moon, thrust, crash speeds, warp speeds, launch site layout
+  sim/             clock.ts (universe time, pause, warp, skip)
   physics/         rocket.ts (forces, ground contact, crashes, rails), orbit.ts (Kepler), trajectory.ts (predicted path)
-  world/           planet.ts (terrain, lakes), vegetation.ts, clouds.ts (drift and rain timing), cloudImage.ts
-  render/          renderer.ts (draw order), camera.ts, sky.ts, ground.ts, launchSite.ts, rocketDraw.ts,
+  world/           body.ts (the body format), planet.ts (terrain, lakes, spin), arc.ts (surface and space frames),
+                   vegetation.ts, clouds.ts (drift and rain timing), cloudImage.ts
+  render/          renderer.ts (draw order), camera.ts, rocketView.ts (the rocket on the turning ground), sky.ts,
+                   ground.ts, launchSite.ts, rocketDraw.ts,
                    weather.ts (clouds, rain), particles.ts (exhaust, explosion), overlay.ts (path, markers, dial)
   ui/              controls.ts, hud.ts, viewport.ts (window and phone sizing)
   math/            seeded random numbers, noise, small helpers

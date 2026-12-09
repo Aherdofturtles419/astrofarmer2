@@ -1,6 +1,6 @@
 import { ATMOSPHERE_HEIGHT } from '../config';
 import { mix, rgb, smoothstep, type RGB } from '../math/util';
-import type { Rocket } from '../physics/rocket';
+import type { RocketView } from './rocketView';
 import type { Camera } from './camera';
 import { disc, line, poly, rect, type Ctx } from './shapes';
 
@@ -100,7 +100,7 @@ function drawFlame(ctx: Ctx, throttle: number, altitude: number, time: number): 
   ctx.fill();
 }
 
-export function drawRocket(ctx: Ctx, cam: Camera, rocket: Rocket, time: number): void {
+export function drawRocket(ctx: Ctx, cam: Camera, rocket: RocketView, time: number): void {
   const [x, y] = rocket.pointAt(0, 0);
   cam.applyLocal(ctx, x, y, rocket.angle);
   if (rocket.throttle > 0.001) drawFlame(ctx, rocket.throttle, rocket.altitude, time);

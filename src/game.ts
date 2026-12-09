@@ -13,13 +13,14 @@ import { clamp, mix, smoothstep, wrapAngle, wrapDelta } from './math/util';
 import { orbitFromState } from './physics/orbit';
 import { Rocket } from './physics/rocket';
 import { formatDuration, formatUniverseTime, UniverseClock } from './sim/clock';
-import { predictTrajectory, type Trajectory } from './physics/trajectory';
+import { pathInSurfaceFrame, predictTrajectory, type Trajectory } from './physics/trajectory';
 import { Particles } from './render/particles';
 import { Renderer } from './render/renderer';
+import { RocketView } from './render/rocketView';
 import { Controls } from './ui/controls';
 import { Hud } from './ui/hud';
 import { Viewport } from './ui/viewport';
-import { arcOf } from './world/arc';
+import { arcOf, fromSurface, groundVelocity } from './world/arc';
 import { CloudField } from './world/clouds';
 import { Planet } from './world/planet';
 import { Vegetation } from './world/vegetation';
@@ -42,7 +43,10 @@ export class Game {
   readonly planet: Planet;
   readonly vegetation: Vegetation;
   readonly clouds: CloudField;
+  /** The rocket in the space frame (physics). */
   readonly rocket = new Rocket();
+  /** The same rocket in the surface frame, which turns with the ground (drawing and camera). */
+  readonly view = new RocketView();
   readonly particles = new Particles();
   readonly renderer: Renderer;
   readonly controls: Controls;
@@ -62,7 +66,10 @@ export class Game {
   /** True once the rocket has left the pad since the last reset. */
   private launched = false;
   private orbitAnnounced = false;
+  /** The predicted path in the space frame... */
   private trajectory: Trajectory | null = null;
+  /** ...and as drawn, in the surface frame. */
+  private viewPath: Trajectory | null = null;
 
   constructor(canvas: HTMLCanvasElement, phone: HTMLElement) {
     this.planet = new Planet(WORLD_SEED);
@@ -86,7 +93,8 @@ export class Game {
     this.viewport = new Viewport(phone, (size) => this.renderer.resize(size.width, size.height, size.dpr));
     this.viewport.update();
 
-    this.rocket.placeOnPad(this.planet);
+    this.rocket.placeOnPad(this.planet, this.time);
+    this.syncView();
     this.snapCamera();
     this.hud.setStamp(`build ${__BUILD_HASH__} · ${new Date(__BUILD_TIME__).toLocaleString()}`);
 
@@ -123,10 +131,11 @@ export class Game {
       this.hud.showMessage('CAN\'T SKIP NOW\ncoast in space or land first', 'bad', 2.5);
       return;
     }
-    const done = r.jump(seconds);
+    const done = r.jump(seconds, this.planet);
     this.clock.skip(done);
     this.clouds.update(done);
     this.accumulator = 0;
+    this.syncView();
     if (done < seconds - 1e-6) {
       this.hud.showMessage(`SKIPPED ${formatDuration(done)}\nstopped at the edge of the air`, 'good', 3);
     } else {
@@ -202,6 +211,9 @@ export class Game {
 
   /** After the warm-up scenes: back on the pad as if nothing had happened. */
   endWarmUp(): void {
+    // The warm-up scenes ran the clock; a new game starts at universe time 0 (the epoch).
+    this.clock.time = 0;
+    this.clock.setPaused(false);
     this.reset();
     this.hud.clearMessage(true);
     this.snapCamera();
@@ -219,8 +231,18 @@ export class Game {
     this.hud.setMapActive(on);
   }
 
+  /** How far the ground has turned at the moment the physics has reached. */
+  private get turn(): number {
+    return this.planet.turnAt(this.time - this.accumulator);
+  }
+
+  /** Copy the rocket into the surface frame for drawing. */
+  private syncView(): void {
+    this.view.update(this.rocket, this.planet, this.turn);
+  }
+
   reset(): void {
-    this.rocket.placeOnPad(this.planet);
+    this.rocket.placeOnPad(this.planet, this.time);
     this.particles.clear();
     this.controls.throttle = 0;
     this.resetTimer = -1;
@@ -229,7 +251,10 @@ export class Game {
     this.orbitAnnounced = false;
     this.accumulator = 0;
     this.trajectory = null;
+    this.viewPath = null;
     this.clock.stopWarp();
+    this.hud.showSkipMenu(false);
+    this.syncView();
     this.hud.clearMessage();
     this.setMap(false);
   }
@@ -259,7 +284,7 @@ export class Game {
 
     if (clock.warping && clock.warpKind === 'rails') {
       // On rails, jump straight to the new time instead of stepping the physics.
-      const done = r.jump(udt);
+      const done = r.jump(udt, this.planet);
       if (done < udt - 1e-9) {
         clock.giveBack(udt - done);
         clock.stopWarp();
@@ -272,8 +297,8 @@ export class Game {
       this.accumulator += udt;
       let steps = 0;
       while (this.accumulator >= PHYSICS_DT && steps < MAX_STEPS) {
-        r.step(PHYSICS_DT, this.planet);
         this.accumulator -= PHYSICS_DT;
+        r.step(PHYSICS_DT, this.planet, clock.time - this.accumulator);
         steps++;
       }
       if (steps === MAX_STEPS) {
@@ -282,9 +307,10 @@ export class Game {
         this.accumulator = 0;
       }
     }
+    this.syncView();
     this.handleEvents();
 
-    if (!r.crashed) this.particles.emitExhaust(r, udt);
+    if (!r.crashed) this.particles.emitExhaust(this.view, udt);
     this.particles.update(udt, this.planet);
     this.clouds.update(udt);
     const cam = this.renderer.cam;
@@ -296,7 +322,12 @@ export class Game {
     }
 
     const flying = !r.landed && !r.crashed;
-    this.trajectory = flying ? predictTrajectory(r, (s) => this.planet.groundHeight(s)) : null;
+    const turn = this.turn;
+    const rate = this.planet.turnRate;
+    this.trajectory = flying ? predictTrajectory(r, (s) => this.planet.groundHeight(s), turn, rate) : null;
+    // Near the ground the path is drawn over the ground the rocket will fly over; on the map,
+    // as the orbit is in space.
+    this.viewPath = this.trajectory && pathInSurfaceFrame(this.trajectory, turn, rate, this.mapBlend < 0.5);
     this.updateCamera(dt);
     this.updateHud(dt);
   }
@@ -305,9 +336,9 @@ export class Game {
     const r = this.rocket;
     this.renderer.draw({
       time: this.time,
-      rocket: r,
+      rocket: this.view,
       particles: this.particles,
-      trajectory: this.trajectory,
+      trajectory: this.viewPath,
       liftoffAge: this.liftoffTime < 0 ? -1 : this.time - this.liftoffTime,
       safeBottom: this.viewport.safeBottom,
       flying: !r.landed && !r.crashed,
@@ -327,7 +358,7 @@ export class Game {
         this.orbitAnnounced = false;
         this.hud.showMessage(`TOUCHDOWN\n${e.speed.toFixed(1)} m/s`, 'good', 2.5);
       } else {
-        this.particles.explode(r);
+        this.particles.explode(this.view);
         this.controls.throttle = 0;
         this.resetTimer = RESET_DELAY;
         this.hud.showMessage(`CRASHED\nhit the ground at ${e.speed.toFixed(0)} m/s`, 'bad', RESET_DELAY);
@@ -349,15 +380,18 @@ export class Game {
 
   private updateHud(dt: number): void {
     const r = this.rocket;
-    const radius = r.radius;
+    const v = this.view;
+    const radius = v.radius;
     // A wrecked rocket isn't going anywhere.
     const k = r.crashed ? 0 : 1;
-    const vertical = (k * (r.x * r.vx + r.y * r.vy)) / radius;
-    const horizontal = (k * Math.abs(r.x * r.vy - r.y * r.vx)) / radius;
+    // Speeds as the dial shows them: relative to the ground in the air, to the stars above it.
+    const vertical = (k * (v.x * v.navVx + v.y * v.navVy)) / radius;
+    const horizontal = (k * Math.abs(v.x * v.navVy - v.y * v.navVx)) / radius;
     const o = this.trajectory?.orbit;
     this.hud.update({
       altitude: r.altitude,
-      speed: k * Math.hypot(r.vx, r.vy),
+      speed: k * Math.hypot(v.navVx, v.navVy),
+      orbital: v.navOrbital,
       vertical,
       horizontal,
       apoapsis: o ? (o.bound ? o.apoapsis - R : Infinity) : null,
@@ -383,7 +417,7 @@ export class Game {
 
   private updateCamera(dt: number): void {
     const cam = this.renderer.cam;
-    const r = this.rocket;
+    const r = this.view;
     const s = arcOf(r.x, r.y);
     // Height of the rocket's base above the ground below it.
     const clearance = r.radius - (R + this.planet.groundHeight(s)) - ROCKET_COM;
@@ -408,14 +442,17 @@ export class Game {
     const mapZoom = (Math.min(cam.width, cam.height) * 0.47) / extent;
     this.mapZoomLog += (Math.log(mapZoom) - this.mapZoomLog) * k;
 
-    // Map view: blend to a view of the whole planet, north up.
+    // Map view: blend to a view of the whole planet, north up in space: the map turns with the
+    // stars, so orbits stay still on screen and the planet turns under them.
     this.mapBlend += ((this.mapMode ? 1 : 0) - this.mapBlend) * (1 - Math.exp(-dt * 4));
     const b = smoothstep(0, 1, this.mapBlend);
+    const turn = this.turn;
     cam.x = mix(tx, 0, b);
     cam.y = mix(ty, 0, b);
     cam.zoom = clamp(Math.exp(mix(Math.log(followZoom), this.mapZoomLog + Math.log(this.userZoom), b)), 1e-6, 12);
     const followUp = Math.atan2(ty, tx);
-    cam.up = followUp + wrapAngle(Math.PI / 2 - followUp) * b;
+    cam.up = followUp + wrapAngle(Math.PI / 2 + turn - followUp) * b;
+    cam.skyTurn = turn;
     cam.anchor = mix(mix(0.6, 0.5, smoothstep(50, 500, clearance)), 0.5, b);
     const shake = this.particles.shake;
     cam.shakeX = (Math.random() - 0.5) * 2 * shake;
@@ -428,19 +465,19 @@ export class Game {
     setThrottle: (v: number): void => {
       this.controls.throttle = clamp(v, 0, 1);
     },
-    /** Put the rocket in a circular orbit at this height (m), moving clockwise. */
+    /** Put the rocket in a circular orbit at this height (m), moving clockwise, above the launch site. */
     orbit: (altitude = ATMOSPHERE_HEIGHT + 600): void => {
       const r = this.rocket;
       const s = PAD_S + 150;
       const radius = R + altitude;
       const v = Math.sqrt(MU / radius);
       const phi = s / R;
-      r.placeOnPad(this.planet);
-      r.x = radius * Math.sin(phi);
-      r.y = radius * Math.cos(phi);
-      r.vx = v * Math.cos(phi);
-      r.vy = -v * Math.sin(phi);
+      const turn = this.turn;
+      r.placeOnPad(this.planet, this.time);
+      [r.x, r.y] = fromSurface(radius * Math.sin(phi), radius * Math.cos(phi), turn);
+      [r.vx, r.vy] = fromSurface(v * Math.cos(phi), -v * Math.sin(phi), turn);
       r.angle = Math.atan2(r.vy, r.vx);
+      r.spin = 0;
       r.touching = false;
       r.landed = false;
       this.launched = true;
@@ -452,14 +489,17 @@ export class Game {
     crash: (): void => {
       const r = this.rocket;
       const s = PAD_S + 220;
-      r.placeOnPad(this.planet);
+      const turn = this.turn;
+      r.placeOnPad(this.planet, this.time);
       const radius = R + this.planet.groundHeight(s) + ROCKET_COM + 120;
       const phi = s / R;
-      r.x = radius * Math.sin(phi);
-      r.y = radius * Math.cos(phi);
-      r.vx = -30 * Math.sin(phi);
-      r.vy = -30 * Math.cos(phi);
-      r.angle = Math.PI / 2 - phi;
+      [r.x, r.y] = fromSurface(radius * Math.sin(phi), radius * Math.cos(phi), turn);
+      // Falling at 30 m/s, and moving along with the turning ground and air.
+      const [gx, gy] = groundVelocity(r.x, r.y, this.planet.turnRate);
+      const [fx, fy] = fromSurface(-30 * Math.sin(phi), -30 * Math.cos(phi), turn);
+      r.vx = gx + fx;
+      r.vy = gy + fy;
+      r.angle = Math.PI / 2 - phi - turn;
       r.touching = false;
       r.landed = false;
       this.launched = true;

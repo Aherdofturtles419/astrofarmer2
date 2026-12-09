@@ -182,7 +182,7 @@ export class Sky {
       ctx.fillRect(0, 0, cam.width, cam.height);
       return;
     }
-    const rho = cam.up - Math.PI / 2;
+    const rho = cam.up - cam.skyTurn - Math.PI / 2;
     const c = Math.cos(rho) * cam.dpr;
     const s = Math.sin(rho) * cam.dpr;
     ctx.setTransform(c, s, -s, c, (cam.width / 2) * cam.dpr, (cam.height / 2) * cam.dpr);

@@ -1,6 +1,7 @@
 import { MU, PLANET_RADIUS } from '../config';
 import { mix, TAU } from '../math/util';
-import { airDensity, type Rocket } from '../physics/rocket';
+import { airDensity } from '../physics/rocket';
+import type { RocketView } from './rocketView';
 import { arcOf } from '../world/arc';
 import type { Planet } from '../world/planet';
 import type { Camera } from './camera';
@@ -82,7 +83,7 @@ export class Particles {
   }
 
   /** Smoke from the engine while it burns in the lower atmosphere. */
-  emitExhaust(rocket: Rocket, dt: number): void {
+  emitExhaust(rocket: RocketView, dt: number): void {
     const density = airDensity(rocket.altitude);
     if (rocket.throttle <= 0.01 || density < 0.03) {
       this.emitDebt = 0;
@@ -109,7 +110,7 @@ export class Particles {
     }
   }
 
-  explode(rocket: Rocket): void {
+  explode(rocket: RocketView): void {
     const { x, y, vx, vy } = rocket;
     this.flash = 1;
     this.flashX = x;

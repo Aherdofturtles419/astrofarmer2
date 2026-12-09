@@ -79,7 +79,7 @@ Two views, switched with the Map button and joined by a short zoom animation.
 - Fixed orientation (doesn't turn with Earth).
 - Centred on the focused object (tap to change); its path stays in view.
 
-Surface and Flight both show **Map**, **Vessels** and **☰ Menu** buttons. In creative mode a small **time bar** is always visible: Pause, warp ◀ ▶ with the current speed, and Skip.
+Surface and Flight both show **Map**, **Vessels** and **☰ Menu** buttons. In creative mode a small **time bar** is always visible: Pause, warp ◀ ▶ with the current speed, and Skip. *Built (milestone 1 step 2): top left, under the flight numbers, with the universe time below it; SKIP opens a row of presets.*
 
 
 ## Edge cases and failure modes

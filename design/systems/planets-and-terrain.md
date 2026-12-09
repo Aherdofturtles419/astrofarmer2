@@ -61,6 +61,14 @@ Code: `src/world/planet.ts`, `vegetation.ts`, `src/render/ground.ts`. All of it 
 - **Crust cross-section:** colour bands by depth below the local surface (bright grass, soil, darker rock, near-black deep down), with a ragged grass-to-soil edge, buried stones and a grain texture.
 - **Plants:** conifers (more common on higher ground) and round trees, with a back row drawn darker and bluer; bushes and grass blades. A forest-density noise sets meadows and forests. No trees or grass on the launch site's roads and concrete.
 
+### Built in milestone 1 so far
+Step 1 of [the build order](../milestones/01-build-order.md), 2026-12-09.
+
+- **The body format** is `BodyDef` in `src/world/body.ts` (the five groups above). The Sun, Earth and Moon are filled in from `../data/bodies.csv` as `SUN`, `EARTH` and `MOON` in `src/config.ts`. Where Earth and the Moon start on their orbits is still 0, to be chosen in step 4.
+- **Earth at 30 km:** the prototype's hills and lakes are kept as they were (they are sized for the view from the ground) and sit on a new layer of broad rolling land (placeholders in `../data/terrain.csv`), flat around the launch site. About 50 lakes. The height table (about 750,000 heights) builds in about 0.25 s in Node, so it is still built all at once at start.
+- **Clouds:** one per ~690 m of surface (about 270), heights measured from the broad land below. Pictures are painted only for clouds within 8 km of the camera and forgotten past 12 km, to keep memory low.
+- **Not yet:** the map draws Earth as a black disc with its blue rim (the crust's deep colours); the map is redone in step 5.
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 

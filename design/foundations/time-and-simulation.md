@@ -119,6 +119,17 @@ Built in milestone 0 (the one-planet prototype). Tuning values are in `src/confi
 - **Switching onto rails:** when the rocket is above the atmosphere, not touching the ground and its engine is off, it switches from step-by-step physics to an exact Kepler orbit (universal-variable propagation in `src/physics/orbit.ts`), and back again when the engine fires or it drops into the air. This is the *on rails* state.
 - **Not yet in the prototype:** a universe clock, catch-up, saving, the event queue, more than one body.
 
+### Built in milestone 1 so far
+Phase A of [the build order](../milestones/01-build-order.md) (steps 2 and 3), 2026-12-09.
+
+- **The clock:** `src/sim/clock.ts` (`UniverseClock`, browser-free). A new game starts at universe time 0. While the game is open, universe time moves on with each frame by the frame's real time × the warp speed, so the offset from real time only changes through warp, skip and pause (`offsetFrom(now())` gives it, for saving in step 13). `now()` is the one function that reads the device clock.
+- **Until catch-up exists (step 14):** time the game can't simulate (a hidden browser tab, a phone too slow for 64 physics steps in a frame) is given back to the clock, so the world runs a little behind rather than jumping. Step 14 replaces this with catch-up.
+- **On-rails warp** jumps the vessel straight to the new time (`Rocket.jump`). If the path dips into the air, the jump stops just above the air, the warp drops to 1× and the physics takes over. Turning the engine on also drops rails warp to 1×.
+- **Physics warp** runs 2–4 physics steps per real step; allowed anywhere, as in KSP.
+- **Time skip** uses the same jump, with the same stop at the edge of the air ("stopped at the edge of the air"). In step 14 it becomes the full catch-up.
+- **The time bar:** pause, warp « », the speed (amber for physics warp), SKIP with the presets, and the universe time ("T+ 1:02:03"). Keys: P pause, comma / full stop slower / faster, slash back to 1×.
+- **The spinning ground:** see `systems/orbits-and-flight.md`, "Built in milestone 1 so far".
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 

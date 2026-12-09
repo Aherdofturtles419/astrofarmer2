@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MU, PLANET_RADIUS } from '../config';
-import { predictTrajectory } from './trajectory';
+import { groundVelocity } from '../world/arc';
+import { pathInSurfaceFrame, predictTrajectory } from './trajectory';
 
 const flat = (): number => 0;
 const R = PLANET_RADIUS;
@@ -50,5 +51,19 @@ describe('predicted path', () => {
     expect(t.periapsis?.altitude).toBeCloseTo(600, 3);
     const n = t.points.length;
     expect(Math.hypot(t.points[n - 2], t.points[n - 1])).toBeGreaterThan(4 * R);
+  });
+
+  it('lands back near the launch spot after a straight-up hop from the turning ground', () => {
+    const rate = (2 * Math.PI) / 3600; // Earth's spin
+    const r = R + 100;
+    const [gx, gy] = groundVelocity(0, r, rate);
+    const t = predictTrajectory({ x: 0, y: r, vx: gx, vy: gy + 60 }, flat, 0, rate);
+    expect(t.impact).not.toBeNull();
+    // In space the rocket lands well to the east (it kept the ground's sideways speed)...
+    expect(t.impact!.x).toBeGreaterThan(200);
+    // ...but the ground moved too, so on the ground it is back within a few metres (the
+    // Coriolis effect: it lands about 10 m west).
+    const onGround = pathInSurfaceFrame(t, 0, rate, true).impact!;
+    expect(Math.abs(Math.atan2(onGround.x, onGround.y) * R)).toBeLessThan(20);
   });
 });

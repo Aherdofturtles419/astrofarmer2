@@ -110,6 +110,15 @@ Code: `src/physics/rocket.ts`, `orbit.ts`, `trajectory.ts`, `src/render/overlay.
 - **Predicted path:** the coasting path is worked out from the current orbit and drawn with Ap and Pe markers and an impact cross; escape paths are cut off at 5 planet radii. *Milestone 1: patches across spheres of influence, ghosts, maneuver nodes.*
 - **On screen:** readouts (altitude, speed, vertical and horizontal speed, Ap, Pe), an attitude dial (sky/ground, nose direction, direction of travel), an arrow marking the rocket when it is too small to see, engine smoke in the lower air, and an explosion with flying pieces and camera shake.
 
+### Built in milestone 1 so far
+Phase A of [the build order](../milestones/01-build-order.md), 2026-12-09.
+
+- **Earth at 30 km** (step 1): the prototype rocket keeps a thrust-to-weight of 2; the air (3 km, scale height 550 m, sea-level terminal speed 160 m/s, `EARTH` in `src/config.ts`) is tuned so a gravity turn reaches orbit in about 61 s. Δv to a 3.1 km orbit: about 630 m/s launching east, 727 m/s west (checked by a test).
+- **Two frames** (step 3, `src/world/arc.ts`): physics and orbits live in the *space frame*, fixed against the stars; the ground, the air and everything drawn live in the *surface frame*, which turns clockwise with Earth once an hour (`Planet.turnAt(t)`, worked out from universe time). Clockwise is "east": the way rockets lean after launch.
+- **Landed** rockets turn with the ground exactly (`Rocket.ride`), whether stepped, warped or skipped. Ground contact, friction and the landed check all measure speeds against the moving ground; drag is measured against the air, which turns with the ground.
+- **The predicted path** checks for impact against the ground where it will be when the rocket gets there. In flight it is drawn over the ground the rocket will pass over, so the ✕ is the real landing spot; on the map it is drawn as the orbit is in space, and the map turns with the stars, so the orbit stays still and Earth turns under it.
+- **Readouts:** like KSP's navball, speeds and the direction-of-travel ring are relative to the ground in the air and relative to the stars above it (the label reads SURFACE SPEED or ORBIT SPEED).
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
 

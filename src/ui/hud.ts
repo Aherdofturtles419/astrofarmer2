@@ -23,6 +23,8 @@ const MESSAGE_FADE = 0.35;
 export interface HudValues {
   altitude: number;
   speed: number;
+  /** True when speed and horizontal are relative to the stars (in orbit), false when relative to the ground. */
+  orbital: boolean;
   vertical: number;
   horizontal: number;
   /** Heights of the high and low points above the base radius, or null when not flying. */
@@ -47,6 +49,7 @@ export class Hud {
   private readonly fields = {
     alt: byId('h-alt'),
     spd: byId('h-spd'),
+    spdKey: byId('h-spd-k'),
     vs: byId('h-vs'),
     ap: byId('h-ap'),
     pe: byId('h-pe'),
@@ -78,6 +81,7 @@ export class Hud {
   update(v: HudValues): void {
     this.set(this.fields.alt, formatDistance(v.altitude));
     this.set(this.fields.spd, formatSpeed(v.speed));
+    this.set(this.fields.spdKey, v.orbital ? 'ORBIT SPEED' : 'SURFACE SPEED');
     this.set(this.fields.vs, formatSpeed(v.vertical, true));
     this.set(this.fields.hs, formatSpeed(v.horizontal));
     this.set(this.fields.ap, v.apoapsis === null ? '—' : formatDistance(v.apoapsis));

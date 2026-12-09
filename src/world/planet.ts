@@ -1,5 +1,6 @@
 import {
   CIRCUMFERENCE,
+  EARTH,
   LAKE_COUNT,
   LAKE_SPACING,
   PAD_MOUNT_HALF,
@@ -104,6 +105,8 @@ export class Planet {
   /** Terrain height above the base radius, every TERRAIN_STEP metres around the planet. */
   readonly heights = new Float32Array(SAMPLES);
   readonly lakes: Lake[] = [];
+  /** How fast the ground turns, clockwise, in rad/s (Earth: once an hour, decision 0008). */
+  readonly turnRate: number;
   /** Highest and lowest terrain heights anywhere on the planet. */
   readonly maxHeight: number;
   readonly minHeight: number;
@@ -118,6 +121,8 @@ export class Planet {
     this.heights.set(raw);
     this.carveLakes(new Rng(seed + 5), raw);
     this.forestNoise = new Perlin(seed + 23);
+    const period = EARTH.body.rotationPeriod;
+    this.turnRate = typeof period === 'number' && period !== 0 ? (2 * Math.PI) / period : 0;
     let lo = Infinity;
     let hi = -Infinity;
     for (const v of this.heights) {
@@ -126,6 +131,17 @@ export class Planet {
     }
     this.maxHeight = hi;
     this.minHeight = lo;
+  }
+
+  /**
+   * How far the ground has turned (clockwise, rad, 0 to 2π) at universe time t. Worked out
+   * from the time alone, so it is the same however the time was reached (pillar 6).
+   */
+  turnAt(t: number): number {
+    if (this.turnRate === 0) return 0;
+    const period = (2 * Math.PI) / this.turnRate;
+    // Wrap the time first, so the angle stays precise even after months of universe time.
+    return (((t % period) + period) % period) * this.turnRate;
   }
 
   /** The broad rolling land at s, without the smaller hills: a smooth "local sea level". */

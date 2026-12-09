@@ -1,5 +1,5 @@
 import { ATMOSPHERE_HEIGHT, PLANET_RADIUS, WORLD_SEED } from '../config';
-import type { Rocket } from '../physics/rocket';
+import type { RocketView } from './rocketView';
 import type { Trajectory } from '../physics/trajectory';
 import type { CloudField } from '../world/clouds';
 import type { Planet } from '../world/planet';
@@ -17,7 +17,7 @@ import { WeatherView } from './weather';
 /** Everything the renderer needs to know about the current moment. */
 export interface Frame {
   time: number;
-  rocket: Rocket;
+  rocket: RocketView;
   particles: Particles;
   trajectory: Trajectory | null;
   /** Seconds since the rocket left the pad, or −1 while it stands on it. */

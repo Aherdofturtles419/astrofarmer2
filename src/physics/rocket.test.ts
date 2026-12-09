@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ATMOSPHERE_HEIGHT, MAX_THRUST_ACCEL, MU, PHYSICS_DT, PLANET_RADIUS, WORLD_SEED } from '../config';
 import { clamp, wrapAngle } from '../math/util';
+import { groundVelocity, toSurface } from '../world/arc';
 import { Planet } from '../world/planet';
 import { orbitFromState } from './orbit';
 import { Rocket } from './rocket';
@@ -9,12 +10,23 @@ const planet = new Planet(WORLD_SEED);
 
 type Pilot = (r: Rocket, t: number) => void;
 
+/** Universe time each test rocket has reached (they all start at 0, on the pad as it is then). */
+const clocks = new WeakMap<Rocket, number>();
+const timeOf = (r: Rocket): number => clocks.get(r) ?? 0;
+
 function run(rocket: Rocket, seconds: number, pilot?: Pilot): void {
   const steps = Math.round(seconds / PHYSICS_DT);
   for (let i = 0; i < steps && !rocket.crashed; i++) {
     pilot?.(rocket, i * PHYSICS_DT);
-    rocket.step(PHYSICS_DT, planet);
+    const t = timeOf(rocket) + PHYSICS_DT;
+    clocks.set(rocket, t);
+    rocket.step(PHYSICS_DT, planet, t);
   }
+}
+
+/** Where the rocket is in the surface frame (on the turning ground). */
+function onGround(r: Rocket): [number, number] {
+  return toSurface(r.x, r.y, planet.turnAt(timeOf(r)));
 }
 
 /** Steer the nose towards a world angle, like a player tapping the rotate buttons. */
@@ -34,10 +46,10 @@ describe('rocket on the ground', () => {
   it('sits still on the pad', () => {
     const r = new Rocket();
     r.placeOnPad(planet);
-    const x0 = r.x;
-    const y0 = r.y;
+    const [x0, y0] = onGround(r);
     run(r, 10);
-    expect(Math.hypot(r.x - x0, r.y - y0)).toBeLessThan(0.05);
+    const [x1, y1] = onGround(r);
+    expect(Math.hypot(x1 - x0, y1 - y0)).toBeLessThan(0.05);
     expect(r.landed).toBe(true);
     expect(r.crashed).toBe(false);
     expect(r.events).toHaveLength(0);
@@ -66,8 +78,10 @@ describe('rocket on the ground', () => {
     r.placeOnPad(planet);
     lift(r, 25);
     const up = r.localUp;
-    r.vx = -4 * Math.cos(up);
-    r.vy = -4 * Math.sin(up);
+    // Coming straight down at 4 m/s onto the turning ground (so also moving along with it).
+    const [gx, gy] = groundVelocity(r.x, r.y, planet.turnRate);
+    r.vx = gx - 4 * Math.cos(up);
+    r.vy = gy - 4 * Math.sin(up);
     // Hover throttle keeps the descent speed roughly constant.
     run(r, 15, (rk) => {
       const g = MU / rk.radius ** 2;
@@ -224,14 +238,14 @@ describe('jumping ahead on rails (warp and skip)', () => {
     const a = inOrbit(ATMOSPHERE_HEIGHT + 500, ATMOSPHERE_HEIGHT + 2000);
     const b = inOrbit(ATMOSPHERE_HEIGHT + 500, ATMOSPHERE_HEIGHT + 2000);
     expect(a.canJump).toBe(true);
-    expect(a.jump(1234.5)).toBe(1234.5);
+    expect(a.jump(1234.5, planet)).toBe(1234.5);
     run(b, 1234.5);
     expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(1e-3);
   });
 
   it('stops at the edge of the air when the path dips into it', () => {
     const r = inOrbit(ATMOSPHERE_HEIGHT - 800, ATMOSPHERE_HEIGHT + 2000);
-    const done = r.jump(86400);
+    const done = r.jump(86400, planet);
     expect(done).toBeGreaterThan(10);
     expect(done).toBeLessThan(orbitFromState(r, MU).period);
     expect(r.altitude).toBeGreaterThan(ATMOSPHERE_HEIGHT);
@@ -245,6 +259,68 @@ describe('jumping ahead on rails (warp and skip)', () => {
     const r = inOrbit(ATMOSPHERE_HEIGHT + 500, ATMOSPHERE_HEIGHT + 2000);
     r.throttle = 0.5;
     expect(r.canJump).toBe(false);
-    expect(r.jump(100)).toBe(0);
+    expect(r.jump(100, planet)).toBe(0);
+  });
+});
+
+describe('Earth spins (once an hour)', () => {
+  it('turns the landed rocket with the ground, whether stepped or jumped', () => {
+    const r = new Rocket();
+    r.placeOnPad(planet);
+    const [x0, y0] = onGround(r);
+    const a0 = r.angle;
+    run(r, 60);
+    expect(r.jump(1800, planet)).toBe(1800);
+    clocks.set(r, timeOf(r) + 1800);
+    const [x1, y1] = onGround(r);
+    expect(Math.hypot(x1 - x0, y1 - y0)).toBeLessThan(0.05);
+    // In space it has gone more than half way round: the ground turns 1/60 of a turn per minute.
+    expect(wrapAngle(r.angle - a0)).toBeCloseTo(wrapAngle(-planet.turnAt(1860)), 6);
+    expect(r.landed).toBe(true);
+    // ...and it still lifts off from there.
+    r.throttle = 1;
+    run(r, 3);
+    expect(r.landed).toBe(false);
+  });
+
+  it('needs less to reach orbit launching east (with the spin) than west', () => {
+    const deltaV = (dir: 1 | -1): number => {
+      const r = new Rocket();
+      r.placeOnPad(planet);
+      let dv = 0;
+      let phase: 'ascent' | 'coast' | 'circularise' | 'done' = 'ascent';
+      run(r, 400, (rk) => {
+        const up = rk.localUp;
+        const o = orbitFromState(rk, MU);
+        const vr = (rk.x * rk.vx + rk.y * rk.vy) / rk.radius;
+        const vh = Math.abs(rk.x * rk.vy - rk.y * rk.vx) / rk.radius;
+        const g = MU / rk.radius ** 2;
+        if (phase === 'ascent') {
+          steer(rk, up - dir * Math.min(1, Math.max(0, (rk.altitude - 300) / 1700)) * 1.4);
+          rk.throttle = 1;
+          if (o.apoapsis - PLANET_RADIUS > 1.3 * ATMOSPHERE_HEIGHT) phase = 'coast';
+        } else if (phase === 'coast') {
+          steer(rk, up - (dir * Math.PI) / 2);
+          rk.throttle = 0;
+          const burnTime = Math.max(0, Math.sqrt(MU / o.apoapsis) - vh) / MAX_THRUST_ACCEL;
+          if (o.apoapsis - PLANET_RADIUS < 1.25 * ATMOSPHERE_HEIGHT) phase = 'ascent';
+          else if (vr < 0.5 * g * burnTime + 1 && rk.altitude > 0.8 * ATMOSPHERE_HEIGHT) phase = 'circularise';
+        } else if (phase === 'circularise') {
+          steer(rk, up - dir * (Math.PI / 2 - Math.min(0.5, Math.max(0, -vr * 0.03))));
+          rk.throttle = 1;
+          if (o.periapsis - PLANET_RADIUS > ATMOSPHERE_HEIGHT + 100) phase = 'done';
+        } else {
+          rk.throttle = 0;
+        }
+        dv += rk.throttle * MAX_THRUST_ACCEL * PHYSICS_DT;
+      });
+      expect(phase).toBe('done');
+      return dv;
+    };
+    const east = deltaV(1);
+    const west = deltaV(-1);
+    console.log(`delta-v to orbit: east ${east.toFixed(0)} m/s, west ${west.toFixed(0)} m/s`);
+    // The ground moves at about 52 m/s, so the difference should be about twice that.
+    expect(west - east).toBeGreaterThan(70);
   });
 });

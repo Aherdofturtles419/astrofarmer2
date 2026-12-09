@@ -17,11 +17,11 @@ The order follows dependencies: the world's scale and clock first, because every
   *Risk:* the terrain table goes from 55,000 to about 750,000 heights. If building it all at start is too slow or too big, generate it in pieces as the camera needs them.
   *Try it:* launch to orbit in about a minute; orbit in about 8 minutes.
 
-- [ ] **2. The universe clock, and creative time tools.**
+- [x] **2. The universe clock, and creative time tools.** *Done 2026-12-09 (`src/sim/clock.ts`). Until step 14, time skip stops at the edge of the air instead of running catch-up.*
   Universe time as real time plus an offset, read through one `now()`. Pause, on-rails warp (up to 1,000×), physics warp (up to 4×) and time skip, with the KSP-style limits. A small time bar on screen.
   *Try it:* coast in orbit at 1,000×; pause; skip an hour.
 
-- [ ] **3. Earth spins.**
+- [x] **3. Earth spins.** *Done 2026-12-09: Δv to orbit about 630 m/s east, 727 m/s west. Physics in the space frame, drawing in the surface frame (`src/world/arc.ts`).*
   The surface frame turns once an hour. The launch site, the landed rocket and the ground ride along; the air turns with the ground, so drag is measured against moving air.
   *Try it:* watch the launch site turn under the sky from orbit; launching east needs less Δv than west.
 

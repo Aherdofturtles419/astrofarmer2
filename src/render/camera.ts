@@ -21,6 +21,11 @@ export class Camera {
   dpr = 1;
   /** Where on the screen (fraction of its height from the top) the camera point appears. */
   anchor = 0.6;
+  /**
+   * How far the ground has turned (clockwise, rad). The camera works in the surface frame,
+   * which turns with the ground; the stars are fixed in space, so they turn the other way.
+   */
+  skyTurn = 0;
   shakeX = 0;
   shakeY = 0;
   private sinU = 1;

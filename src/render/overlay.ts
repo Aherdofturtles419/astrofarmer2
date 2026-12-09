@@ -1,6 +1,6 @@
 import { ROCKET_HEIGHT } from '../config';
 import { TAU } from '../math/util';
-import type { Rocket } from '../physics/rocket';
+import type { RocketView } from './rocketView';
 import type { Trajectory } from '../physics/trajectory';
 import type { Camera } from './camera';
 import { context2d, makeCanvas, type Ctx } from './shapes';
@@ -97,7 +97,7 @@ export function drawMarkers(ctx: Ctx, cam: Camera, traj: Trajectory): void {
 }
 
 /** When the rocket is too small to see, mark it with an arrow pointing where its nose points. */
-export function drawRocketMarker(ctx: Ctx, cam: Camera, rocket: Rocket): void {
+export function drawRocketMarker(ctx: Ctx, cam: Camera, rocket: RocketView): void {
   if (ROCKET_HEIGHT * cam.zoom > 18 || rocket.crashed) return;
   const [x, y] = cam.toScreen(rocket.x, rocket.y);
   const rel = rocket.angle - cam.up;
@@ -121,7 +121,7 @@ export function drawRocketMarker(ctx: Ctx, cam: Camera, rocket: Rocket): void {
  * The attitude dial at the bottom of the screen: sky above and ground below the local
  * horizon, the rocket's nose direction, and a ring marking the direction of travel.
  */
-export function drawDial(ctx: Ctx, cam: Camera, rocket: Rocket, safeBottom: number, flying: boolean): void {
+export function drawDial(ctx: Ctx, cam: Camera, rocket: RocketView, safeBottom: number, flying: boolean): void {
   const r = 31;
   const cx = cam.width / 2 + 42;
   const cy = cam.height - safeBottom - 51;
@@ -145,10 +145,11 @@ export function drawDial(ctx: Ctx, cam: Camera, rocket: Rocket, safeBottom: numb
   ctx.stroke();
 
   const up = rocket.localUp;
-  // Direction of travel (prograde), as a small ring with three ticks.
-  const speed = Math.hypot(rocket.vx, rocket.vy);
+  // Direction of travel (prograde), as a small ring with three ticks: relative to the ground
+  // in the air, relative to the stars (the orbit) above it.
+  const speed = Math.hypot(rocket.navVx, rocket.navVy);
   if (flying && speed > 0.5) {
-    const rel = Math.atan2(rocket.vy, rocket.vx) - up;
+    const rel = Math.atan2(rocket.navVy, rocket.navVx) - up;
     const px = cx - Math.sin(rel) * r * 0.72;
     const py = cy - Math.cos(rel) * r * 0.72;
     ctx.strokeStyle = '#b6ff6b';
