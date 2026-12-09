@@ -18,6 +18,7 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Epoch | Universe time 0: the moment a save's new game was created. | `foundations/time-and-simulation.md` |
 | EVA | Extra-vehicular activity: the astronaut outside a vessel. In milestone 1 only on a surface, after leaving a landed vessel; EVA in space comes later. | `systems/astronaut.md` |
 | Flying | Vessel state: engines on, in the air, or moving while touching the ground. Moved by step-by-step physics, only inside the physics bubble. | `foundations/time-and-simulation.md` |
+| Fuel group | Parts of a vessel joined without a decoupler between them. An engine burns fuel only from tanks in its own fuel group, so each stage burns its own tanks. | `systems/rocket-parts.md` |
 | Ghost | A faint drawing of a body where it will be at a future moment on the predicted path (an encounter, or the closest pass to its orbital path). | `systems/orbits-and-flight.md` |
 | Highlands | The light grey, heavily cratered, hilly and mountainous ground of a moon, between its maria. | `systems/planets-and-terrain.md` |
 | Interstellar space | Outside every star's system edge. Nothing pulls on a ship there, so a coasting ship moves in a straight line. | `foundations/time-and-simulation.md` |

@@ -1,20 +1,27 @@
 import { surfaceLight } from '../world/light';
 import { mix, rgb, type RGB } from '../math/util';
+import type { LivePart } from '../vessel/assembly';
+import { radiusAt } from '../vessel/design';
 import type { RocketLight } from './light';
 import type { RocketView } from './rocketView';
 import type { Camera } from './camera';
 import { disc, line, poly, rect, type Ctx } from './shapes';
 
-// The rocket from the concept art, in its own frame: a = metres to the right of the
-// rocket's axis, b = metres up from the fin tips. (render.py drew it 9 m higher, on the pad.)
+// Vessels drawn part by part in the prototype's house style (design/systems/rocket-parts.md):
+// white bodies with black roll-pattern bands, dark engine bells, a silver-grey capsule, red fins.
+// Each part is drawn in the vessel's own frame: a = metres to the right of its axis, b = metres
+// up from its lowest point.
 
 const WHITE: RGB = [236, 236, 233];
 const DARK: RGB = [44, 46, 52];
 const ORANGE: RGB = [232, 120, 40];
 const FIN: RGB = [214, 78, 42];
-const W1 = 8.5;
-const W2 = 7.0;
-const B0 = 1;
+const BELL: RGB = [70, 72, 78];
+const CAPSULE: RGB = [92, 96, 108];
+const WINDOW: RGB = [160, 218, 245];
+const GOLD: RGB = [214, 170, 70];
+const PANEL: RGB = [40, 70, 140];
+const LEG: RGB = [150, 152, 158];
 
 /**
  * Colours the rocket by the light: `u` is where a surface faces, from −1 (its left edge) to +1
@@ -35,50 +42,164 @@ function shader(light: RocketLight): Shade {
 function cyl(ctx: Ctx, sh: Shade, a0: number, a1: number, b0: number, b1: number, base: RGB): void {
   const w = a1 - a0;
   for (let i = 0; i < 5; i++) {
-    const u = (i + 0.5) / 5 * 2 - 1;
+    const u = ((i + 0.5) / 5) * 2 - 1;
     // Overlap the strips slightly so no gaps show between them.
-    rect(ctx, a0 + (w * i) / 5, b0, a0 + (w * (i + 1)) / 5 + (i < 4 ? 0.05 : 0), b1, sh(base, u));
+    rect(ctx, a0 + (w * i) / 5, b0, a0 + (w * (i + 1)) / 5 + (i < 4 ? 0.02 * w : 0), b1, sh(base, u));
   }
 }
 
-const BELL: RGB = [70, 72, 78];
-const CAPSULE: RGB = [92, 96, 108];
-const WINDOW: RGB = [160, 218, 245];
-const TOWER: RGB = [205, 64, 44];
+/** A section that narrows or widens from radius r0 at b0 to r1 at b1 (a cone or frustum), in five strips. */
+function cone(ctx: Ctx, sh: Shade, a: number, b0: number, b1: number, r0: number, r1: number, base: RGB): void {
+  for (let i = 0; i < 5; i++) {
+    const t0 = (i / 5) * 2 - 1;
+    const t1 = ((i + 1) / 5) * 2 - 1 + (i < 4 ? 0.02 : 0);
+    const u = (t0 + t1) / 2;
+    poly(ctx, [a + t0 * r0, b0, a + t1 * r0, b0, a + t1 * r1, b1, a + t0 * r1, b1], sh(base, u));
+  }
+}
 
-function drawBody(ctx: Ctx, sh: Shade): void {
-  poly(ctx, [-4.6, B0 + 7, 0, B0 + 7, 0, B0, -6.6, B0], sh(BELL, -0.6)); // engine bell
-  poly(ctx, [0, B0 + 7, 4.6, B0 + 7, 6.6, B0, 0, B0], sh(BELL, 0.6));
-  cyl(ctx, sh, -W1, W1, B0 + 7, B0 + 54, WHITE);
-  cyl(ctx, sh, -W1, 0, B0 + 38, B0 + 47, DARK);
-  cyl(ctx, sh, 0, W1, B0 + 29, B0 + 38, DARK);
-  cyl(ctx, sh, -W1, W1, B0 + 13, B0 + 16, ORANGE);
-  poly(ctx, [-W1, B0 + 23, -W1 - 8.5, B0 + 5, -W1 - 8.5, B0 - 1, -W1, B0 + 7], sh(FIN, -1));
-  poly(ctx, [W1, B0 + 23, W1 + 8.5, B0 + 5, W1 + 8.5, B0 - 1, W1, B0 + 7], sh(FIN, 1));
-  poly(ctx, [-1.2, B0 + 20, 1.2, B0 + 20, 1.2, B0 + 1, -1.2, B0 + 1], sh(FIN, 0, 0.9));
-  cyl(ctx, sh, -W1 - 0.5, W1 + 0.5, B0 + 54, B0 + 57, DARK);
-  cyl(ctx, sh, -W2, W2, B0 + 57, B0 + 76, WHITE);
-  cyl(ctx, sh, -W2, W2, B0 + 66, B0 + 68, DARK);
-  poly(ctx, [-W2, B0 + 76, 0, B0 + 76, 0, B0 + 90, -3.0, B0 + 90], sh(CAPSULE, -0.6)); // capsule
-  poly(ctx, [0, B0 + 76, W2, B0 + 76, 3.0, B0 + 90, 0, B0 + 90], sh(CAPSULE, 0.6));
-  disc(ctx, -1.6, B0 + 81.5, 1.7, sh(WINDOW, -0.3)); // window
-  rect(ctx, -1.7, B0 + 90, 1.7, B0 + 92.5, sh(DARK));
-  line(ctx, [0, B0 + 92.5, 0, B0 + 101], sh(TOWER), 1.0); // escape tower
-  poly(ctx, [-1.3, B0 + 99, 1.3, B0 + 99, 0, B0 + 104], sh(TOWER));
+/** A thin dark line where two parts meet, so a stack reads as separate parts. */
+function seam(ctx: Ctx, sh: Shade, a: number, b: number, r: number): void {
+  const t = Math.min(0.12, 0.04 * r + 0.03);
+  rect(ctx, a - r, b - t / 2, a + r, b + t / 2, sh(DARK, 0, 0.8));
+}
+
+/** Tanks carry roll-pattern bands; which pattern depends on the part's place, so a stack varies. */
+function drawTank(ctx: Ctx, sh: Shade, p: LivePart, lowest: boolean): void {
+  const r = p.def.diameterBottom / 2;
+  const { a, b0, b1 } = p;
+  const h = b1 - b0;
+  cyl(ctx, sh, a - r, a + r, b0, b1, WHITE);
+  if (h >= 3) {
+    // The checker of the prototype: one dark quarter on the left, one lower down on the right.
+    const q = h * 0.17;
+    const top = b1 - h * 0.18;
+    cyl(ctx, sh, a - r, a, top - q, top, DARK);
+    cyl(ctx, sh, a, a + r, top - 2 * q, top - q, DARK);
+  }
+  cyl(ctx, sh, a - r, a + r, b1 - Math.min(0.35, h * 0.06), b1, DARK);
+  if (lowest) cyl(ctx, sh, a - r, a + r, b0 + h * 0.12, b0 + h * 0.12 + Math.max(0.2, h * 0.05), ORANGE);
+}
+
+function drawEngine(ctx: Ctx, sh: Shade, p: LivePart): void {
+  const r = p.def.diameterBottom / 2;
+  const { a, b0, b1 } = p;
+  const h = b1 - b0;
+  const mount = b1 - h * 0.3;
+  cone(ctx, sh, a, mount, b1, r * 0.55, r, DARK); // thrust structure
+  cone(ctx, sh, a, b0, mount, r * 0.85, r * 0.3, BELL); // the bell, widest at the bottom
+  // A vacuum engine's bell is longer and thinner-walled: a light rim at its lip.
+  if (p.def.veSeaLevel < p.def.veVacuum * 0.6) rect(ctx, a - r * 0.85, b0, a + r * 0.85, b0 + h * 0.05, sh(LEG, 0, 0.9));
+}
+
+function drawCapsule(ctx: Ctx, sh: Shade, p: LivePart): void {
+  const r = p.def.diameterBottom / 2;
+  const { a, b0, b1 } = p;
+  const h = b1 - b0;
+  cone(ctx, sh, a, b0, b1 - h * 0.12, r, r * 0.42, CAPSULE);
+  rect(ctx, a - r * 0.42, b1 - h * 0.12, a + r * 0.42, b1, sh(DARK));
+  disc(ctx, a - r * 0.3, b0 + h * 0.42, r * 0.22, sh(WINDOW, -0.3));
+}
+
+function drawProbe(ctx: Ctx, sh: Shade, p: LivePart): void {
+  const r = p.def.diameterBottom / 2;
+  const { a, b0, b1 } = p;
+  cyl(ctx, sh, a - r, a + r, b0, b1, CAPSULE);
+  cyl(ctx, sh, a - r, a + r, b0 + (b1 - b0) * 0.35, b0 + (b1 - b0) * 0.65, GOLD);
+  disc(ctx, a, b1 - (b1 - b0) * 0.18, Math.min(0.12, r * 0.1), 'rgb(120,255,140)');
+}
+
+function drawSidePart(ctx: Ctx, sh: Shade, p: LivePart): void {
+  const s = p.side;
+  const { a, b0, b1 } = p;
+  const h = b1 - b0;
+  const reach = p.def.reach;
+  const tip = a + s * reach;
+  switch (p.def.kind) {
+    case 'fins':
+      // Swept back, like the prototype's: root along the body, tip lower down.
+      poly(ctx, [a, b1, tip, b0 + h * 0.25, tip, b0, a, b0 + h * 0.15], sh(FIN, s));
+      break;
+    case 'legs':
+      line(ctx, [a, b1, tip, b0 + 0.15], sh(LEG, s), Math.max(0.12, reach * 0.12));
+      line(ctx, [a, b0 + h * 0.45, tip, b0 + 0.15], sh(LEG, s, 0.8), Math.max(0.08, reach * 0.07));
+      rect(ctx, tip - 0.35, b0, tip + 0.35, b0 + 0.15, sh(DARK));
+      break;
+    case 'parachute':
+      cyl(ctx, sh, Math.min(a, tip), Math.max(a, tip), b0, b1, ORANGE);
+      break;
+    case 'solar':
+      rect(ctx, Math.min(a, a + s * 0.2), b0 + h * 0.4, Math.max(a, a + s * 0.2), b0 + h * 0.6, sh(LEG));
+      rect(ctx, Math.min(a + s * 0.2, tip), b0, Math.max(a + s * 0.2, tip), b1, sh(PANEL, s));
+      break;
+    case 'battery':
+      cyl(ctx, sh, Math.min(a, tip), Math.max(a, tip), b0, b1, GOLD);
+      break;
+    case 'sideDecoupler':
+      cyl(ctx, sh, Math.min(a, tip), Math.max(a, tip), b0, b1, DARK);
+      break;
+    default:
+      // Reaction wheel and anything new: a dark box.
+      cyl(ctx, sh, Math.min(a, tip), Math.max(a, tip), b0, b1, CAPSULE);
+  }
+}
+
+/** Draw one stack part. */
+function drawStackPart(ctx: Ctx, sh: Shade, p: LivePart, lowestTank: boolean): void {
+  const { a, b0, b1, def } = p;
+  switch (def.kind) {
+    case 'tank':
+      drawTank(ctx, sh, p, lowestTank);
+      break;
+    case 'engine':
+      drawEngine(ctx, sh, p);
+      break;
+    case 'capsule':
+      drawCapsule(ctx, sh, p);
+      break;
+    case 'probe':
+      drawProbe(ctx, sh, p);
+      break;
+    case 'decoupler':
+      cyl(ctx, sh, a - def.diameterBottom / 2 - 0.05, a + def.diameterBottom / 2 + 0.05, b0, b1, DARK);
+      break;
+    case 'adapter':
+      cone(ctx, sh, a, b0, b1, def.diameterBottom / 2, def.diameterTop / 2, WHITE);
+      break;
+    case 'nose':
+      cone(ctx, sh, a, b0, b1 - (b1 - b0) * 0.12, def.diameterBottom / 2, def.diameterBottom * 0.06, WHITE);
+      cone(ctx, sh, a, b1 - (b1 - b0) * 0.12, b1, def.diameterBottom * 0.06, 0.01, DARK);
+      break;
+    default:
+      cyl(ctx, sh, a - radiusAt(def, 0), a + radiusAt(def, 0), b0, b1, WHITE);
+  }
+}
+
+/** All the parts: side parts behind the stack, then the stack bottom to top with seams between. */
+function drawParts(ctx: Ctx, sh: Shade, parts: readonly LivePart[]): void {
+  for (const p of parts) if (!p.def.stack) drawSidePart(ctx, sh, p);
+  let lowest: LivePart | null = null;
+  for (const p of parts) if (p.def.kind === 'tank' && (!lowest || p.b0 < lowest.b0)) lowest = p;
+  for (const p of parts) if (p.def.stack) drawStackPart(ctx, sh, p, p === lowest);
+  for (const p of parts) {
+    if (p.def.stack && p.def.kind !== 'engine' && p.def.diameterBottom > 0) seam(ctx, sh, p.a, p.b0, p.def.diameterBottom / 2);
+  }
 }
 
 /** Exhaust flame below the engine bell. It flickers, and spreads wide in the thin air near space. */
-function drawFlame(ctx: Ctx, throttle: number, vacuum: number, time: number): void {
+function drawFlame(ctx: Ctx, throttle: number, vacuum: number, time: number, exit: number): void {
   const flicker = 0.9 + 0.07 * Math.sin(time * 53) * Math.sin(time * 37 + 1.3) + 0.06 * (Math.random() - 0.5);
-  const len = (14 + 30 * throttle) * flicker * mix(1, 1.3, vacuum);
-  const exit = 5.4;
+  // Sized from the bell's mouth: the prototype's flame was drawn for a 5.4 m one.
+  const k = exit / 5.4;
+  const len = (14 + 30 * throttle) * k * flicker * mix(1, 1.3, vacuum);
   const spread = mix(0.12, 0.62, vacuum);
+  const B0 = 0;
   const half = exit + spread * len * 0.55;
   const tip = B0 - len;
 
   // Soft additive glow around the nozzle.
   ctx.globalCompositeOperation = 'lighter';
-  const glowR = 10 + 18 * throttle;
+  const glowR = (10 + 18 * throttle) * k;
   const glow = ctx.createRadialGradient(0, B0 - len * 0.25, 0, 0, B0 - len * 0.25, glowR);
   glow.addColorStop(0, `rgba(255,170,80,${(0.42 * throttle).toFixed(3)})`);
   glow.addColorStop(1, 'rgba(255,120,40,0)');
@@ -121,10 +242,19 @@ function drawFlame(ctx: Ctx, throttle: number, vacuum: number, time: number): vo
   ctx.fill();
 }
 
-/** The rocket, lit from the Sun's real direction (the flame makes its own light). */
+/** The vessel, lit from the Sun's real direction (the flames make their own light). */
 export function drawRocket(ctx: Ctx, cam: Camera, rocket: RocketView, time: number, light: RocketLight): void {
   const [x, y] = rocket.pointAt(0, 0);
   cam.applyLocal(ctx, x, y, rocket.angle);
-  if (rocket.throttle > 0.001) drawFlame(ctx, rocket.throttle, rocket.vacuum, time);
-  drawBody(ctx, shader(light));
+  const parts = rocket.parts.parts;
+  if (rocket.thrustShare > 0.001) {
+    for (const e of parts) {
+      if (!e.lit) continue;
+      ctx.save();
+      ctx.translate(e.a, e.b0);
+      drawFlame(ctx, rocket.thrustShare, rocket.vacuum, time, (e.def.diameterBottom / 2) * 0.8);
+      ctx.restore();
+    }
+  }
+  drawParts(ctx, shader(light), parts);
 }

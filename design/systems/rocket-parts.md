@@ -2,12 +2,12 @@
 
 > The parts catalog: what each part does and what it costs.
 
-**Status:** idea  <!-- idea | draft | agreed | built -->
-**Code:** <!-- where it lives in src/ once built -->
-**Last reviewed:** 2026-12-08
+**Status:** draft  <!-- idea | draft | agreed | built -->
+**Code:** <!-- where it lives in src/ once built --> in progress: `src/vessel/` (milestone 1 steps 9–12)
+**Last reviewed:** 2026-12-09
 
 ## Purpose
-<!-- What the player does and feels. Why this system exists in the game. -->
+Parts are the building blocks of every vessel. The player picks them for what they do (hold fuel, push, steer, store power, land) and pays for them in mass, so every design is a trade-off: more fuel means more weight to lift. The catalog is small and readable on a phone; every number is visible on the part's info card.
 
 ## Consumes / Produces
 <!-- Everything that crosses into or out of this system. These lists feed ../systems-map.md. -->
@@ -18,10 +18,10 @@
 | Produces | part numbers: mass, thrust, fuel, electricity, crash speed, drawing | to `orbits-and-flight` | data |
 
 ## State
-<!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->
+Nothing of its own. The catalog is data (`../data/parts.csv`), the same in every save. What a vessel's parts are doing (fuel left in each tank, which engines are lit, which parts are broken) is vessel state, saved by `orbits-and-flight`.
 
 ## Offline behavior
-<!-- Pick one and explain: calculable for any moment (closed-form) / rates until the next event / scheduled events / feedback system (coarse model) / not allowed offline (frozen). -->
+Not applicable: the catalog doesn't change. Fuel burns only while a vessel is *flying*, which the background flight covers (`foundations/time-and-simulation.md`).
 
 ## Rules and numbers
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
@@ -43,13 +43,35 @@
 ### How parts attach (decided 2026-12-08)
 [0013](../decisions/0013-parts-stack-and-side-attach.md): stack parts snap into a column through top and bottom attach points; side parts (fins, legs, solar panels, reaction wheels, parachutes, side boosters through a side decoupler) attach to the sides of stack parts. Mirror symmetry (left/right) is on by default. Stack parts come in three diameters to start with (small 1.5 m, medium 3 m, large 5 m; placeholders in [`../data/sizes.csv`](../data/sizes.csv)), with adapters between them.
 
+### Real-sized parts, and the prototype rocket (decided 2026-12-09)
+Parts keep the real sizes in `parts.csv` (the developer chose this at the start of step 9). So the old 105 m, 17 m wide prototype rocket is gone: rebuilt from parts, the same design is a capsule on two long medium tanks with a medium launch engine and fins, 17.5 m tall and 3 m wide (the reference design above). The camera's ground view follows the vessel's size (11 × its height), so any vessel fills about the same share of the screen at launch; the launch tower and swing arms are drawn to fit the vessel on the pad.
+
+### How the numbers work (decided 2026-12-09, step 9)
+- **Units in the code** are SI: thrust in newtons and torque in newton-metres (the CSV gives kN and kN·m), masses in kg, lengths in m.
+- **Fuel** = mass full − mass empty. There is one kind of fuel (no separate oxidiser).
+- **Engines:** thrust is the same in air and in vacuum; what changes is the fuel it costs. Fuel used per second = thrust ÷ exhaust speed, and the exhaust speed slides from `ve_vacuum` to `ve_sea_level` as the air thickens (by relative air density, 0 in space, 1 at sea level). So a vacuum engine fired low down pushes as hard but drinks its fuel three times as fast.
+- **Fuel groups:** parts joined without a decoupler between them form a fuel group. An engine burns fuel only from tanks in its own group, so each stage burns its own tanks. Within a group, every tank drains in proportion, so the centre of mass moves smoothly.
+- **Side parts** have no diameter; how far they stick out sideways is `reach_m` in the `stats` column (added 2026-12-09).
+- **Pointed tops:** a nose cone or capsule on top halves the frontal area the air pushes on (`DRAG_NOSE_FACTOR` in `src/config.ts`).
+
+### Built in milestone 1 so far
+Step 9 (2026-12-09):
+
+- **The catalog:** `npm run parts` (`scripts/parts-table.mjs`) copies `parts.csv` into `src/vessel/partTable.ts`, so the game, the tests and a later server read the parts without reading files; a test fails if the two differ. `src/vessel/parts.ts` turns each row into a typed `PartDef`, with a `kind` (capsule, tank, engine, fins…) that decides how it behaves and is drawn.
+- **Drawing:** every part kind has a drawing in `src/render/rocketDraw.ts` (tanks with roll-pattern bands, engine bells, capsule with window, probe core, decouplers, adapters, nose cones, fins, legs, parachute canister, battery, solar panel, reaction wheel); side parts behind the stack, seams between stack parts, one flame per lit engine sized from its bell. Paint colours come with the editor (step 15).
 
 ## Mobile UI
-<!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
+The part info card and the part tray belong to the editor (`vehicle-assembly.md`, step 15). In flight, parts show only through the vessel's readouts (fuel, Δv).
 
 ## Edge cases and failure modes
+- **A vessel with no engine** has no thrust and 0 Δv; the throttle does nothing.
+- **A group of engines with no tanks** (an engine straight under a decoupler) never lights usefully: its Δv is 0. The editor's staging warnings (step 15) should flag it.
+- **The CSV changes** but `npm run parts` isn't run: the parts test fails, so it can't go unnoticed.
 
 ## Open questions
 <!-- Also add blocking ones to ../open-questions.md. -->
+- Are the placeholder sizes right on the phone? A 3 m rocket on the big pad (sized for the old 105 m rocket) looks small; the pad could shrink, or bigger part sizes could come later (`sizes.csv` already expects them).
 
 ## Out of scope
+- Separate fuel and oxidiser, fuel transfer between tanks, cross-feed between stages (asparagus): not in milestone 1.
+- Air drag that depends on which way the vessel faces: drag is nose-first area only, for now.

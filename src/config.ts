@@ -101,16 +101,20 @@ export const MU = EARTH.body.mu;
 export const SURFACE_GRAVITY = MU / (PLANET_RADIUS * PLANET_RADIUS);
 export const CIRCUMFERENCE = 2 * Math.PI * PLANET_RADIUS;
 
-// ---- Rocket ----
-/** Thrust ÷ weight on Earth. The thrust itself is fixed, so on the Moon the same rocket is about 12× its weight. */
-export const THRUST_TO_WEIGHT = 2;
-export const MAX_THRUST_ACCEL = THRUST_TO_WEIGHT * SURFACE_GRAVITY;
-/** From the fin tips to the top of the escape tower. */
-export const ROCKET_HEIGHT = 105;
-/** Centre of mass, measured up from the fin tips. */
-export const ROCKET_COM = 38;
-/** Moment of inertia divided by mass (m²). Bigger = slower to start and stop spinning. */
-export const ROCKET_INERTIA = 1100;
+// ---- Vessels (milestone 1 step 9: numbers from the parts, design/data/parts.csv) ----
+/**
+ * Creative mode's infinite fuel and power switch (design/systems/orbits-and-flight.md). Off by
+ * default; debug.infiniteFuel() turns it on. Saved with the creative settings from step 13.
+ */
+export const INFINITE_FUEL_AND_POWER = false;
+/**
+ * Air drag on a vessel grows with its drag area per kilogram (src/vessel/assembly.ts). The
+ * body's terminal speed in design/data/atmospheres.csv (160 m/s on Earth) is for a vessel with
+ * this much area per kilogram: the prototype design, full, at launch.
+ */
+export const DRAG_REF_AREA_PER_KG = 4.9e-5;
+/** A pointed part on top (nose cone, capsule) cuts the frontal area the air pushes on to this share. */
+export const DRAG_NOSE_FACTOR = 0.5;
 /** Spin acceleration while a rotate control is held (rad/s²). */
 export const TURN_ACCEL = 3;
 export const MAX_TURN_RATE = 1.2;
@@ -120,10 +124,6 @@ export const SAS_DAMPING = 5;
 export const KEY_THROTTLE_RATE = 0.8;
 
 // ---- Ground contact ----
-/** Landing faster than this on the fins explodes the rocket (m/s). */
-export const CRASH_SPEED_LEGS = 11;
-/** Any other part of the rocket hitting the ground faster than this explodes it. */
-export const CRASH_SPEED_BODY = 3;
 export const GROUND_FRICTION = 0.9;
 export const GROUND_BOUNCE = 0.05;
 /** Seconds after an explosion before the rocket is back on the pad. */

@@ -1,72 +1,55 @@
 import {
-  CRASH_SPEED_BODY,
-  CRASH_SPEED_LEGS,
+  DRAG_REF_AREA_PER_KG,
   GROUND_BOUNCE,
   GROUND_FRICTION,
-  MAX_THRUST_ACCEL,
+  INFINITE_FUEL_AND_POWER,
   MAX_TURN_RATE,
   PAD_S,
   RAILS_CHECK_STEP,
-  ROCKET_COM,
-  ROCKET_HEIGHT,
-  ROCKET_INERTIA,
   SAS_DAMPING,
   TURN_ACCEL,
 } from '../config';
 import { clamp, wrapAngle } from '../math/util';
 import { fromSurface, groundVelocity, toSurface } from '../world/arc';
 import type { Body } from '../world/system';
+import { Assembly } from '../vessel/assembly';
+import { PROTOTYPE, type RocketDesign } from '../vessel/design';
 import { orbitFromState, propagate, type StateVec } from './orbit';
 import { changeFrame, nextSoiChange, soiChangeNow } from './soi';
-
-interface ContactPoint {
-  /** Sideways offset from the rocket's axis (right is positive). */
-  a: number;
-  /** Height above the fin tips. */
-  b: number;
-  /** Fins and engine bell can take a firm landing; anything else touching down hard is a crash. */
-  leg: boolean;
-  /** −1 / +1 for the left and right fin tips, which must both be down to count as landed. */
-  side: -1 | 0 | 1;
-}
-
-/** Points on the rocket's outline that can touch the ground. */
-const CONTACTS: readonly ContactPoint[] = [
-  { a: -17, b: 0, leg: true, side: -1 },
-  { a: 17, b: 0, leg: true, side: 1 },
-  { a: -6.6, b: 1, leg: true, side: 0 },
-  { a: 6.6, b: 1, leg: true, side: 0 },
-  { a: -17, b: 6, leg: true, side: 0 },
-  { a: 17, b: 6, leg: true, side: 0 },
-  { a: -8.5, b: 24, leg: false, side: 0 },
-  { a: 8.5, b: 24, leg: false, side: 0 },
-  { a: -8.5, b: 55, leg: false, side: 0 },
-  { a: 8.5, b: 55, leg: false, side: 0 },
-  { a: -7, b: 77, leg: false, side: 0 },
-  { a: 7, b: 77, leg: false, side: 0 },
-  { a: 0, b: ROCKET_HEIGHT, leg: false, side: 0 },
-];
 
 export type RocketEvent =
   | { type: 'liftoff' }
   | { type: 'touchdown'; speed: number }
   | { type: 'crash'; speed: number }
+  /** The lit engines have burnt all the fuel they can reach. */
+  | { type: 'flameout' }
   /** Crossed into another body's sphere of influence; the position is now relative to `to`. */
   | { type: 'soi'; from: Body; to: Body };
 
 /**
- * Space-frame position of a point given in rocket coordinates (a to the right of the axis,
- * b up from the fin tips), for a rocket whose centre of mass is at (x, y), nose along `angle`.
+ * Position of a point given in vessel coordinates (a to the right of the axis, b up from the
+ * design's lowest point), for a vessel whose centre of mass, at (comA, comB) in those
+ * coordinates, is at (x, y), nose along `angle`.
  */
-export function rocketPoint(x: number, y: number, angle: number, a: number, b: number): [number, number] {
+export function rocketPoint(
+  x: number,
+  y: number,
+  angle: number,
+  a: number,
+  b: number,
+  comA: number,
+  comB: number,
+): [number, number] {
   const sa = Math.sin(angle);
   const ca = Math.cos(angle);
-  const bb = b - ROCKET_COM;
-  return [x + a * sa + bb * ca, y - a * ca + bb * sa];
+  const aa = a - comA;
+  const bb = b - comB;
+  return [x + aa * sa + bb * ca, y - aa * ca + bb * sa];
 }
 
 /**
- * The rocket as a single rigid body. Positions are in the space frame (see world/arc.ts) of
+ * A vessel as a single rigid body (decision 0012): its parts (`parts`) set its mass, centre of
+ * mass, inertia, thrust and the points that touch the ground, which change as fuel drains. Positions are in the space frame (see world/arc.ts) of
  * the body whose sphere of influence it is in (`body`), relative to that body's centre, and
  * (x, y) is the centre of mass. Only that body's gravity, ground and air count (patched
  * conics). Numbers are 64-bit, which keeps orbits precise.
@@ -84,6 +67,12 @@ export class Rocket implements StateVec {
   spin = 0;
   /** 0..1, set by the controls. */
   throttle = 0;
+  /** The vessel's parts, and what they add up to. */
+  parts: Assembly;
+  /** Creative mode: engines use no fuel. */
+  infiniteFuel = INFINITE_FUEL_AND_POWER;
+  /** Thrust the engines gave in the last physics step (N). */
+  thrust = 0;
   /** Rotation input: +1 = turn left (anticlockwise), −1 = turn right, 0 = hold attitude. */
   turn = 0;
 
@@ -103,8 +92,24 @@ export class Rocket implements StateVec {
   private tippedTime = 0;
   private contactImpact = 0;
 
-  constructor(body: Body) {
+  constructor(body: Body, design: RocketDesign = PROTOTYPE) {
     this.body = body;
+    this.parts = Assembly.fromDesign(design);
+  }
+
+  /** Replace the vessel's parts with a fresh build of a design (full tanks). */
+  rebuild(design: RocketDesign): void {
+    this.parts = Assembly.fromDesign(design);
+  }
+
+  /** True when the throttle is up and a lit engine has fuel: the engines are pushing. */
+  get thrusting(): boolean {
+    return this.throttle > 0 && this.parts.maxThrust > 0 && (this.infiniteFuel || !this.parts.outOfFuel);
+  }
+
+  /** Acceleration the engines give at the current throttle (m/s²), 0 with no fuel. */
+  get thrustAccel(): number {
+    return this.thrusting ? (this.throttle * this.parts.maxThrust) / this.parts.mass : 0;
   }
 
   get radius(): number {
@@ -123,7 +128,7 @@ export class Rocket implements StateVec {
 
   /** Space-frame position of a point given in rocket coordinates (a to the right, b up from the fin tips). */
   pointAt(a: number, b: number): [number, number] {
-    return rocketPoint(this.x, this.y, this.angle, a, b);
+    return rocketPoint(this.x, this.y, this.angle, a, b, this.parts.comA, this.parts.comB);
   }
 
   /** Stand the rocket on Earth's launch pad as it is at universe time `time` (the ground turns). */
@@ -136,11 +141,12 @@ export class Rocket implements StateVec {
     this.body = body;
     const R = body.radius;
     const phi = s / R;
-    // Put the fin tips (offset sideways from the axis) a hair into the ground,
+    // Put the lowest points (offset sideways from the axis) a hair into the ground,
     // so the very first physics step already feels it.
     const ground = R + body.terrain.groundHeight(s) - 0.005;
-    const fin = CONTACTS[0].a;
-    const r = Math.sqrt(ground * ground - fin * fin) + ROCKET_COM;
+    const parts = this.parts;
+    const foot = Math.max(...parts.contacts.filter((c) => c.b <= parts.bottom + 1e-6).map((c) => Math.abs(c.a - parts.comA)));
+    const r = Math.sqrt(ground * ground - foot * foot) + parts.comB - parts.bottom;
     const turn = body.turnAt(time);
     [this.x, this.y] = fromSurface(r * Math.sin(phi), r * Math.cos(phi), turn);
     [this.vx, this.vy] = groundVelocity(this.x, this.y, body.turnRate);
@@ -148,6 +154,7 @@ export class Rocket implements StateVec {
     // Turning with the ground: clockwise, which is negative in the anticlockwise-positive convention.
     this.spin = -body.turnRate;
     this.throttle = 0;
+    this.thrust = 0;
     this.turn = 0;
     this.touching = true;
     this.landed = true;
@@ -182,16 +189,21 @@ export class Rocket implements StateVec {
    * the step, which says how far the ground has turned and where the moons are.
    */
   step(dt: number, time: number): void {
-    if (this.crashed) return;
+    this.thrust = 0;
+    // A wreck lies where it fell and turns with the ground.
+    if (this.crashed) {
+      this.ride(dt);
+      return;
+    }
     // Standing still on the ground with not enough thrust to lift off: just turn with the ground.
-    if (this.landed && this.throttle * MAX_THRUST_ACCEL < this.weight * 0.98) {
+    if (this.landed && this.thrustAccel < this.weight * 0.98) {
       this.ride(dt);
       this.onRails = false;
       return;
     }
     this.updateSpin(dt);
     const r = this.radius;
-    const coasting = this.throttle <= 0 && !this.touching && r > this.railsFloor;
+    const coasting = !this.thrusting && !this.touching && r > this.railsFloor;
     if (coasting) {
       if (!this.onRails) this.startRails();
       this.railTime += dt;
@@ -232,7 +244,7 @@ export class Rocket implements StateVec {
 
   /** True when time can jump ahead without stepping the physics: coasting on rails or landed, engine off. */
   get canJump(): boolean {
-    return !this.crashed && this.throttle <= 0 && (this.onRails || this.landed);
+    return !this.crashed && !this.thrusting && (this.onRails || this.landed);
   }
 
   /**
@@ -330,22 +342,27 @@ export class Rocket implements StateVec {
   /**
    * Gravity, thrust and drag, integrated with semi-implicit Euler (stable for orbits). The air
    * turns with the ground, so drag works against the rocket's speed through the moving air.
+   * The engines burn fuel, which makes the vessel lighter and moves its centre of mass.
    */
   private integrate(dt: number, r: number): void {
     const body = this.body;
     const g = body.mu / (r * r * r);
     let ax = -g * this.x;
     let ay = -g * this.y;
-    const thrust = this.throttle * MAX_THRUST_ACCEL;
-    ax += thrust * Math.cos(this.angle);
-    ay += thrust * Math.sin(this.angle);
     const air = body.air;
     const rho = air ? air.density(r - body.radius) : 0;
+    this.burn(rho, dt);
+    const parts = this.parts;
+    const thrust = this.thrust / parts.mass;
+    ax += thrust * Math.cos(this.angle);
+    ay += thrust * Math.sin(this.angle);
     if (air && rho > 0) {
       const [wx, wy] = groundVelocity(this.x, this.y, body.turnRate);
       const ux = this.vx - wx;
       const uy = this.vy - wy;
-      const k = air.seaLevelDrag * rho * Math.hypot(ux, uy);
+      // Lighter vessels with more area are slowed more (prototype design full = the body's terminal speed).
+      const shape = parts.dragArea / parts.mass / DRAG_REF_AREA_PER_KG;
+      const k = air.seaLevelDrag * shape * rho * Math.hypot(ux, uy);
       ax -= k * ux;
       ay -= k * uy;
     }
@@ -354,6 +371,34 @@ export class Rocket implements StateVec {
     this.x += this.vx * dt;
     this.y += this.vy * dt;
     this.angle += this.spin * dt;
+  }
+
+  /** Run the engines for one step at air density `rho`, and update the mass and centre of mass. */
+  private burn(rho: number, dt: number): void {
+    const parts = this.parts;
+    const before = !parts.outOfFuel;
+    const { thrust, used } = parts.burn(this.throttle, rho, dt, this.infiniteFuel);
+    this.thrust = thrust;
+    if (used > 0) this.refreshParts();
+    if (before && parts.outOfFuel && !this.infiniteFuel) this.events.push({ type: 'flameout' });
+  }
+
+  /**
+   * Recompute the parts' numbers after they changed (fuel used, parts lost). The parts stay where
+   * they are; the centre of mass, which (x, y) follows, moves among them.
+   */
+  refreshParts(): void {
+    const parts = this.parts;
+    const a0 = parts.comA;
+    const b0 = parts.comB;
+    parts.refresh();
+    const da = parts.comA - a0;
+    const db = parts.comB - b0;
+    if (da === 0 && db === 0) return;
+    const sa = Math.sin(this.angle);
+    const ca = Math.cos(this.angle);
+    this.x += da * sa + db * ca;
+    this.y += -da * ca + db * sa;
   }
 
   /**
@@ -370,17 +415,24 @@ export class Rocket implements StateVec {
     let touching = false;
     let left = false;
     let right = false;
-    let legImpact = 0;
-    let bodyImpact = 0;
+    const parts = this.parts;
+    const I = parts.inertia;
+    const ca0 = parts.comA;
+    const cb0 = parts.comB;
+    // How far past its crash speed the hardest-hit part was hit (> 1 breaks it).
+    let worst = 0;
+    let worstSpeed = 0;
+    let impact = 0;
     let deepest = 0;
     let pushX = 0;
     let pushY = 0;
 
     for (let iter = 0; iter < 4; iter++) {
-      for (const c of CONTACTS) {
-        const b = c.b - ROCKET_COM;
-        const ox = c.a * sa + b * ca;
-        const oy = -c.a * ca + b * sa;
+      for (const c of parts.contacts) {
+        const a = c.a - ca0;
+        const b = c.b - cb0;
+        const ox = a * sa + b * ca;
+        const oy = -a * ca + b * sa;
         const px = this.x + ox;
         const py = this.y + oy;
         const pr = Math.hypot(px, py);
@@ -391,8 +443,9 @@ export class Rocket implements StateVec {
         if (pen <= 0) continue;
         if (iter === 0) {
           touching = true;
-          if (c.side < 0) left = true;
-          else if (c.side > 0) right = true;
+          // Standing needs points down on both sides of the centre of mass.
+          if (a < -0.2) left = true;
+          else if (a > 0.2) right = true;
           if (pen > deepest) {
             deepest = pen;
             pushX = px / pr;
@@ -407,24 +460,28 @@ export class Rocket implements StateVec {
         const vn = (this.vx - this.spin * oy - gx) * nx + (this.vy + this.spin * ox - gy) * ny;
         if (vn >= 0) continue;
         if (iter === 0) {
-          if (c.leg) legImpact = Math.max(legImpact, -vn);
-          else bodyImpact = Math.max(bodyImpact, -vn);
+          impact = Math.max(impact, -vn);
+          const over = -vn / parts.parts[c.part].def.crashSpeed;
+          if (over > worst) {
+            worst = over;
+            worstSpeed = -vn;
+          }
         }
         // Normal impulse: stop the point moving into the ground (with a tiny bounce).
         const rn = ox * ny - oy * nx;
-        const jn = (-(1 + GROUND_BOUNCE) * vn) / (1 + (rn * rn) / ROCKET_INERTIA);
+        const jn = (-(1 + GROUND_BOUNCE) * vn) / (1 + (rn * rn) / I);
         this.vx += jn * nx;
         this.vy += jn * ny;
-        this.spin += (jn * rn) / ROCKET_INERTIA;
+        this.spin += (jn * rn) / I;
         // Friction impulse along the ground, limited by how hard the point is pressed down.
         const tx = -ny;
         const ty = nx;
         const vt = (this.vx - this.spin * oy - gx) * tx + (this.vy + this.spin * ox - gy) * ty;
         const rt = ox * ty - oy * tx;
-        const jt = clamp(-vt / (1 + (rt * rt) / ROCKET_INERTIA), -GROUND_FRICTION * jn, GROUND_FRICTION * jn);
+        const jt = clamp(-vt / (1 + (rt * rt) / I), -GROUND_FRICTION * jn, GROUND_FRICTION * jn);
         this.vx += jt * tx;
         this.vy += jt * ty;
-        this.spin += (jt * rt) / ROCKET_INERTIA;
+        this.spin += (jt * rt) / I;
       }
     }
     if (deepest > 0) {
@@ -432,8 +489,8 @@ export class Rocket implements StateVec {
       this.y += pushY * deepest;
     }
 
-    if (legImpact > CRASH_SPEED_LEGS || bodyImpact > CRASH_SPEED_BODY) {
-      this.crash(Math.max(legImpact, bodyImpact));
+    if (worst > 1) {
+      this.crash(worstSpeed);
       return;
     }
 
@@ -450,9 +507,9 @@ export class Rocket implements StateVec {
     }
 
     this.airTime = touching ? 0 : this.airTime + dt;
-    this.contactImpact = touching ? Math.max(this.contactImpact, legImpact) : 0;
+    this.contactImpact = touching ? Math.max(this.contactImpact, impact) : 0;
 
-    // Settled = standing on both fins, still compared with the ground, without enough thrust to rise.
+    // Settled = standing on both sides, still compared with the ground, without enough thrust to rise.
     const [gx, gy] = groundVelocity(this.x, this.y, w);
     const settled =
       touching &&
@@ -460,7 +517,7 @@ export class Rocket implements StateVec {
       right &&
       Math.hypot(this.vx - gx, this.vy - gy) < 0.6 &&
       Math.abs(this.spin + w) < 0.05 &&
-      this.throttle * MAX_THRUST_ACCEL < this.weight * 0.98;
+      this.thrustAccel < this.weight * 0.98;
     if (settled) {
       this.vx = gx;
       this.vy = gy;
@@ -480,6 +537,7 @@ export class Rocket implements StateVec {
     this.crashed = true;
     this.onRails = false;
     this.throttle = 0;
+    this.thrust = 0;
     this.events.push({ type: 'crash', speed });
   }
 }

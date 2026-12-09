@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATMOSPHERE_HEIGHT, MAX_THRUST_ACCEL, MU, PHYSICS_DT, PLANET_RADIUS, WORLD_SEED } from '../config';
+import { ATMOSPHERE_HEIGHT, MU, PHYSICS_DT, PLANET_RADIUS, WORLD_SEED } from '../config';
 import { clamp, wrapAngle } from '../math/util';
 import { groundVelocity, toSurface } from '../world/arc';
 import { buildHomeSystem } from '../world/home';
@@ -35,6 +35,9 @@ function steer(r: Rocket, target: number): void {
   r.turn = clamp(3 * wrapAngle(target - r.angle) - 1.2 * r.spin, -1, 1);
 }
 
+/** Acceleration at full throttle right now (m/s²): thrust ÷ the vessel's mass, which falls as fuel burns. */
+const fullAccel = (r: Rocket): number => r.parts.maxThrust / r.parts.mass;
+
 function lift(r: Rocket, metres: number): void {
   const k = (r.radius + metres) / r.radius;
   r.x *= k;
@@ -62,7 +65,8 @@ describe('rocket on the ground', () => {
     const start = r.altitude;
     r.throttle = 1;
     run(r, 5);
-    expect(r.altitude - start).toBeGreaterThan(60);
+    // Thrust is about 1.4 times the weight, so it climbs at about 3 m/s² (a little more as fuel burns).
+    expect(r.altitude - start).toBeGreaterThan(30);
     expect(r.events.map((e) => e.type)).toContain('liftoff');
   });
 
@@ -86,7 +90,7 @@ describe('rocket on the ground', () => {
     // Hover throttle keeps the descent speed roughly constant.
     run(r, 15, (rk) => {
       const g = MU / rk.radius ** 2;
-      rk.throttle = rk.touching ? 0 : g / MAX_THRUST_ACCEL;
+      rk.throttle = rk.touching ? 0 : g / fullAccel(rk);
     });
     expect(r.crashed).toBe(false);
     expect(r.landed).toBe(true);
@@ -127,7 +131,7 @@ describe('rocket in flight', () => {
       } else if (phase === 'coast') {
         steer(rk, up - Math.PI / 2);
         rk.throttle = 0;
-        const burnTime = Math.max(0, Math.sqrt(MU / o.apoapsis) - vh) / MAX_THRUST_ACCEL;
+        const burnTime = Math.max(0, Math.sqrt(MU / o.apoapsis) - vh) / fullAccel(rk);
         if (apAlt < 1.25 * ATMOSPHERE_HEIGHT) phase = 'ascent'; // drag pulled the high point down: burn a little more
         else if (vr < 0.5 * g * burnTime + 1 && rk.altitude > 0.8 * ATMOSPHERE_HEIGHT) phase = 'circularise';
       } else if (phase === 'circularise') {
@@ -151,7 +155,8 @@ describe('rocket in flight', () => {
     expect(r.onRails).toBe(true);
     console.log(
       `orbit: Ap ${(o.apoapsis - PLANET_RADIUS).toFixed(0)} m, Pe ${(o.periapsis - PLANET_RADIUS).toFixed(0)} m, ` +
-        `period ${o.period.toFixed(0)} s, reached after ${elapsed.toFixed(0)} s of flight`,
+        `period ${o.period.toFixed(0)} s, reached after ${elapsed.toFixed(0)} s of flight, ` +
+        `fuel left ${((100 * r.parts.fuel) / r.parts.fuelCapacity).toFixed(0)}%, Δv left ${r.parts.deltaV(0).toFixed(0)} m/s`,
     );
   });
 
@@ -180,7 +185,7 @@ describe('rocket in flight', () => {
       } else if (phase === 'coast') {
         rk.throttle = 0; // X
         keys(rk, up - Math.PI / 2); // nose flat along the horizon, the way it is moving
-        if (vertical < 60) phase = 'burn'; // well before the top: the burn takes a while
+        if (vertical < 25) phase = 'burn'; // a little before the top: the burn takes a while
       } else if (phase === 'burn') {
         rk.throttle = 1; // Z
         keys(rk, up - Math.PI / 2);
@@ -303,7 +308,7 @@ describe('Earth spins (once an hour)', () => {
         } else if (phase === 'coast') {
           steer(rk, up - (dir * Math.PI) / 2);
           rk.throttle = 0;
-          const burnTime = Math.max(0, Math.sqrt(MU / o.apoapsis) - vh) / MAX_THRUST_ACCEL;
+          const burnTime = Math.max(0, Math.sqrt(MU / o.apoapsis) - vh) / fullAccel(rk);
           if (o.apoapsis - PLANET_RADIUS < 1.25 * ATMOSPHERE_HEIGHT) phase = 'ascent';
           else if (vr < 0.5 * g * burnTime + 1 && rk.altitude > 0.8 * ATMOSPHERE_HEIGHT) phase = 'circularise';
         } else if (phase === 'circularise') {
@@ -313,7 +318,7 @@ describe('Earth spins (once an hour)', () => {
         } else {
           rk.throttle = 0;
         }
-        dv += rk.throttle * MAX_THRUST_ACCEL * PHYSICS_DT;
+        dv += (rk.thrust / rk.parts.mass) * PHYSICS_DT;
       });
       expect(phase).toBe('done');
       return dv;

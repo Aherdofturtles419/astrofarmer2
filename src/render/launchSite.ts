@@ -47,8 +47,9 @@ export class LaunchSiteView {
 
   /**
    * @param liftoffAge seconds since the rocket left the pad, or a negative number while it is still on it
+   * @param vessel height and radius (m) of the vessel on the pad: the tower and its arms fit it
    */
-  draw(ctx: Ctx, cam: Camera, time: number, liftoffAge: number): void {
+  draw(ctx: Ctx, cam: Camera, time: number, liftoffAge: number, vessel: { height: number; radius: number }): void {
     if (cam.zoom * 140 < 3) return;
     const view = cam.visibleArc(10);
     if (!inArc(view, (VAB_S + PAD_S) / 2, 300)) return;
@@ -68,7 +69,7 @@ export class LaunchSiteView {
     }
     if (inArc(view, PAD_S, 70)) {
       this.frameAt(ctx, cam, PAD_S);
-      this.drawPad(ctx, px, time, liftoffAge);
+      this.drawPad(ctx, px, time, liftoffAge, vessel);
     }
   }
 
@@ -110,26 +111,31 @@ export class LaunchSiteView {
     disc(ctx, ring[16], ring[17], 1.1, 'rgb(255,140,60)');
   }
 
-  private drawPad(ctx: Ctx, px: number, time: number, liftoffAge: number): void {
+  private drawPad(ctx: Ctx, px: number, time: number, liftoffAge: number, vessel: { height: number; radius: number }): void {
     rect(ctx, -64, -6, 64, 3, rgb(CONC));
     rect(ctx, -64, 2, 64, 3.2, 'rgb(206,206,202)');
     // The mount the rocket stands on (its top is where the physics puts the ground).
     rect(ctx, -PAD_MOUNT_HALF, 3, PAD_MOUNT_HALF, PAD_MOUNT_TOP, 'rgb(128,130,134)');
     rect(ctx, -PAD_MOUNT_HALF, PAD_MOUNT_TOP - 0.7, PAD_MOUNT_HALF, PAD_MOUNT_TOP, 'rgb(156,158,162)');
-    rect(ctx, -8, 3, 8, PAD_MOUNT_TOP - 0.7, 'rgb(38,38,42)'); // flame trench
+    const trench = Math.max(2, vessel.radius * 1.6);
+    rect(ctx, -trench, 3, trench, PAD_MOUNT_TOP - 0.7, 'rgb(38,38,42)'); // flame trench
 
-    // Service tower: two legs and a criss-cross truss.
-    const ta0 = -33;
-    const ta1 = -23;
-    const ttop = 128;
+    // Service tower: two legs and a criss-cross truss, standing beside the vessel and a little
+    // taller (the prototype's 105 m rocket had a 10 m wide, 128 m tall tower).
+    const H = vessel.height;
+    const wide = Math.min(10, Math.max(3, H * 0.1));
+    const ta1 = -vessel.radius - Math.max(3, H * 0.15);
+    const ta0 = ta1 - wide;
+    const ttop = Math.max(20, H * 1.12 + PAD_MOUNT_TOP);
+    const rung = wide * 0.8;
     for (const a of [ta0, ta1]) rect(ctx, a - 0.7, 3, a + 0.7, ttop, rgb(TOWER));
     const diag = new Path2D();
     const rungs = new Path2D();
-    for (let bb = 3; bb < ttop - 7; bb += 8) {
+    for (let bb = 3; bb < ttop - rung + 1; bb += rung) {
       diag.moveTo(ta0, bb);
-      diag.lineTo(ta1, bb + 8);
+      diag.lineTo(ta1, bb + rung);
       diag.moveTo(ta1, bb);
-      diag.lineTo(ta0, bb + 8);
+      diag.lineTo(ta0, bb + rung);
       rungs.moveTo(ta0, bb);
       rungs.lineTo(ta1, bb);
     }
@@ -139,19 +145,22 @@ export class LaunchSiteView {
     ctx.lineWidth = Math.max(0.5, 0.5 * px);
     ctx.strokeStyle = rgb(TOWER);
     ctx.stroke(rungs);
-    rect(ctx, ta0 - 1.5, ttop, ta1 + 1.5, ttop + 3, rgb(TOWER, 0.85));
-    line(ctx, [ta0 + 5, ttop + 3, ta0 + 5, ttop + 16], 'rgb(90,90,95)', Math.max(0.5, 0.5 * px));
+    const k = wide / 10; // the prototype's tower details were drawn for a 10 m wide tower
+    rect(ctx, ta0 - 1.5 * k, ttop, ta1 + 1.5 * k, ttop + 3 * k, rgb(TOWER, 0.85));
+    const mast = ta0 + 5 * k;
+    line(ctx, [mast, ttop + 3 * k, mast, ttop + 16 * k], 'rgb(90,90,95)', Math.max(0.5 * k, 0.5 * px));
     const blink = 0.5 + 0.5 * Math.sin(time * 3.2);
-    disc(ctx, ta0 + 5, ttop + 16, 1.0, `rgba(255,70,60,${(0.35 + 0.65 * blink).toFixed(3)})`);
-    if (blink > 0.6) disc(ctx, ta0 + 5, ttop + 16, 2.6, `rgba(255,90,70,${((blink - 0.6) * 0.5).toFixed(3)})`);
+    disc(ctx, mast, ttop + 16 * k, Math.max(1.0 * k, 0.6 * px), `rgba(255,70,60,${(0.35 + 0.65 * blink).toFixed(3)})`);
+    if (blink > 0.6) disc(ctx, mast, ttop + 16 * k, Math.max(2.6 * k, 1.5 * px), `rgba(255,90,70,${((blink - 0.6) * 0.5).toFixed(3)})`);
 
     // Swing arms reach the rocket and pull back into the tower after liftoff.
-    const B0 = PAD_MOUNT_TOP + 1;
+    const B0 = PAD_MOUNT_TOP;
     const retract = liftoffAge < 0 ? 0 : smoothstep(0.1, 1.6, liftoffAge);
-    const arm1 = -8.2 + (ta1 + 1.5 - -8.2) * retract;
-    const arm2 = -4.0 + (ta1 + 1.5 - -4.0) * retract;
-    rect(ctx, ta1, B0 + 62, arm1, B0 + 64.5, rgb(TOWER, 0.9));
-    rect(ctx, ta1, B0 + 86, arm2, B0 + 88.3, rgb(TOWER, 0.9));
+    const reach = -vessel.radius * 0.9;
+    const arm = reach + (ta1 + 1.5 - reach) * retract;
+    const t = Math.max(0.5, H * 0.025);
+    rect(ctx, ta1, B0 + H * 0.6, arm, B0 + H * 0.6 + t, rgb(TOWER, 0.9));
+    rect(ctx, ta1, B0 + H * 0.82, arm, B0 + H * 0.82 + t, rgb(TOWER, 0.9));
 
     for (const [a, h] of [
       [-52, 34],

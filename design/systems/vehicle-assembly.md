@@ -2,12 +2,13 @@
 
 > Designing rockets and building them, by hand and automated.
 
-**Status:** idea  <!-- idea | draft | agreed | built -->
+**Status:** draft  <!-- idea | draft | agreed | built -->
 **Code:** <!-- where it lives in src/ once built -->
-**Last reviewed:** 2026-12-08
+**Last reviewed:** 2026-12-09
 
 ## Purpose
 <!-- What the player does and feels. Why this system exists in the game. -->
+The player designs rockets from parts in the editor, in the VAB, and rolls them out to the pad. Designing is half the fun: a design that works is the player's own, and a design that fails shows them what to change.
 
 ## Consumes / Produces
 <!-- Everything that crosses into or out of this system. These lists feed ../systems-map.md. -->
@@ -25,9 +26,12 @@
 
 ## State
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->
+- **The design library** (outside any save slot): each design's name, paint colours and its parts list in the format below.
+- **In each save slot:** the parts of every vessel already built (saved by `orbits-and-flight` with the vessel), so changing or deleting a design never changes a vessel.
 
 ## Offline behavior
 <!-- Pick one and explain: calculable for any moment (closed-form) / rates until the next event / scheduled events / feedback system (coarse model) / not allowed offline (frozen). -->
+Not allowed offline (frozen): building only happens while the player is in the editor. Automated building is a later milestone.
 
 ## Rules and numbers
 <!-- The mechanics. Put tuning tables in ../data/ and link them here. -->
@@ -52,6 +56,13 @@
 - **Only one vessel can be on the pad.** If one is there, the player is asked to recover it or cancel.
 - **Recover** removes a vessel from the game. In creative mode, any vessel anywhere can be recovered from the vessel list. (Later, in survival: only near the launch site, refunding part of the cost.)
 - Recovering a vessel with the astronaut inside puts the astronaut next to the VAB.
+
+### The design format (decided 2026-12-09, step 9)
+`src/vessel/design.ts`. A design is a list of parts forming a tree, as the editor builds it: the first part is the root, and every other part names the part it attaches to (`parent`) and how (`below` or `above` it in the stack, or on its `left` or `right` side). Side parts also say how far along their parent they sit (`along`: 0 is level with the parent's bottom). A stack part on the side of a side decoupler is a booster, centred on the decoupler.
+
+Each part also names its **stage** (`stage`): 0 is lit at rollout (the launch engines), and the stage button fires 1, then 2, and so on (step 10). Laying out a design gives every part its place in the vessel's frame: metres right of the main axis, and up from the lowest point.
+
+Until the editor exists (step 15), the game launches one fixed design, `PROTOTYPE` (capsule, two long medium tanks, a medium launch engine and fins). RESET rolls out a fresh one, tanks full.
 
 ### What the prototype already does
 Built in milestone 0 (the one-planet prototype). Tuning values are in `src/config.ts` under the names given. Where a milestone 1 decision changes it, that is noted.
@@ -79,8 +90,11 @@ Controls:
 
 
 ## Edge cases and failure modes
+- **A part attached to one that comes later in the list** is refused when the design is laid out (the editor only ever adds parts to ones already placed).
+- **Parts that overlap** (two side parts in the same spot) are not checked yet; the editor's snapping (step 15) prevents them.
 
 ## Open questions
 <!-- Also add blocking ones to ../open-questions.md. -->
+- The launch pad and tower were drawn for the 105 m prototype; with real-sized parts most rockets are 15–40 m. The tower now fits the vessel, but the pad's mount and slab are still the old size. Shrink the pad, or keep it big (as KSP does)?
 
 ## Out of scope

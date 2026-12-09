@@ -2,6 +2,7 @@ import { AIRLESS_SURFACE_SPEEDS } from '../config';
 import { smoothstep } from '../math/util';
 import { rocketPoint, type Rocket } from '../physics/rocket';
 import { groundVelocity, toSurface } from '../world/arc';
+import type { Assembly } from '../vessel/assembly';
 
 /**
  * The rocket as it is drawn: in the surface frame, which turns with the ground
@@ -32,6 +33,10 @@ export class RocketView {
   vacuum = 1;
   crashed = false;
   landed = true;
+  /** The vessel's parts (shared with the physics, not copied: drawing only reads them). */
+  parts!: Assembly;
+  /** Thrust in the last physics step as a share of the most the lit engines can give (0..1). */
+  thrustShare = 0;
 
   /** Copy the rocket's state, turned by how far its body's ground has turned now. */
   update(r: Rocket, turn: number): void {
@@ -50,6 +55,9 @@ export class RocketView {
     if (this.navOrbital) [this.navVx, this.navVy] = toSurface(r.vx, r.vy, turn);
     else [this.navVx, this.navVy] = [this.vx, this.vy];
     this.throttle = r.throttle;
+    this.parts = r.parts;
+    const max = r.parts.maxThrust;
+    this.thrustShare = max > 0 ? r.thrust / max : 0;
     this.altitude = r.altitude;
     this.crashed = r.crashed;
     this.landed = r.landed;
@@ -59,6 +67,11 @@ export class RocketView {
     return Math.hypot(this.x, this.y);
   }
 
+  /** The vessel's height from its lowest point to its top (m). */
+  get height(): number {
+    return this.parts.height;
+  }
+
   /** World angle of "up" (away from the planet) at the rocket. */
   get localUp(): number {
     return Math.atan2(this.y, this.x);
@@ -66,6 +79,6 @@ export class RocketView {
 
   /** Surface-frame position of a point given in rocket coordinates (a to the right, b up from the fin tips). */
   pointAt(a: number, b: number): [number, number] {
-    return rocketPoint(this.x, this.y, this.angle, a, b);
+    return rocketPoint(this.x, this.y, this.angle, a, b, this.parts.comA, this.parts.comB);
   }
 }

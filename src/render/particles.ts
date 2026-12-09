@@ -81,16 +81,21 @@ export class Particles {
   /** Smoke from the engine while it burns in the lower atmosphere. */
   emitExhaust(rocket: RocketView, dt: number): void {
     const density = rocket.air;
-    if (rocket.throttle <= 0.01 || density < 0.03) {
+    const engines = rocket.parts.engines;
+    const share = rocket.thrustShare;
+    if (share <= 0.01 || density < 0.03 || !engines.length) {
       this.emitDebt = 0;
       return;
     }
-    this.emitDebt += dt * 55 * rocket.throttle * Math.min(1, density * 2);
+    this.emitDebt += dt * 55 * share * Math.min(1, density * 2);
     const nx = Math.cos(rocket.angle);
     const ny = Math.sin(rocket.angle);
     while (this.emitDebt >= 1) {
       this.emitDebt -= 1;
-      const [x, y] = rocket.pointAt((Math.random() - 0.5) * 7, -2 - Math.random() * 5);
+      // Puffs come out below a lit engine, spread over the width of its bell.
+      const e = engines[Math.floor(Math.random() * engines.length)];
+      const r = e.def.diameterBottom / 2;
+      const [x, y] = rocket.pointAt(e.a + (Math.random() - 0.5) * 1.3 * r, e.b0 - (0.4 + Math.random()) * r);
       const speed = 30 + 25 * Math.random();
       this.add({
         kind: 'smoke',
@@ -108,6 +113,13 @@ export class Particles {
 
   explode(rocket: RocketView): void {
     const { x, y, vx, vy } = rocket;
+    // The effects were drawn for the 105 m prototype; scale them to this vessel (never tiny).
+    const parts = rocket.parts;
+    const h = parts.height;
+    const w = Math.max(parts.right - parts.left, 1);
+    const mid = (parts.left + parts.right) / 2;
+    const k = Math.max(0.35, Math.sqrt(h / 100));
+    const at = (spread: number, up: number): [number, number] => rocket.pointAt(mid + (Math.random() - 0.5) * spread * w, parts.bottom + Math.random() * up * h);
     this.flash = 1;
     this.flashX = x;
     this.flashY = y;
@@ -118,8 +130,8 @@ export class Particles {
     };
     for (let i = 0; i < 46; i++) {
       const [dx, dy] = rnd();
-      const sp = 10 + 40 * Math.random();
-      const [px, py] = rocket.pointAt((Math.random() - 0.5) * 16, Math.random() * 90);
+      const sp = (10 + 40 * Math.random()) * k;
+      const [px, py] = at(1, 0.9);
       this.add({
         kind: 'fire',
         x: px,
@@ -127,15 +139,15 @@ export class Particles {
         vx: vx * 0.2 + dx * sp,
         vy: vy * 0.2 + dy * sp,
         life: 0.5 + 0.7 * Math.random(),
-        size0: 5 + 5 * Math.random(),
-        size1: 16 + 14 * Math.random(),
+        size0: (5 + 5 * Math.random()) * k,
+        size1: (16 + 14 * Math.random()) * k,
         alpha: 0.9,
       });
     }
     for (let i = 0; i < 34; i++) {
       const [dx, dy] = rnd();
-      const sp = 4 + 16 * Math.random();
-      const [px, py] = rocket.pointAt((Math.random() - 0.5) * 20, Math.random() * 90);
+      const sp = (4 + 16 * Math.random()) * k;
+      const [px, py] = at(1.3, 0.9);
       this.add({
         kind: 'dark',
         x: px,
@@ -143,15 +155,15 @@ export class Particles {
         vx: vx * 0.15 + dx * sp,
         vy: vy * 0.15 + dy * sp,
         life: 3 + 3 * Math.random(),
-        size0: 8 + 6 * Math.random(),
-        size1: 30 + 20 * Math.random(),
+        size0: (8 + 6 * Math.random()) * k,
+        size1: (30 + 20 * Math.random()) * k,
         alpha: 0.6,
       });
     }
     for (let i = 0; i < 26; i++) {
       const [dx, dy] = rnd();
-      const sp = 15 + 45 * Math.random();
-      const [px, py] = rocket.pointAt((Math.random() - 0.5) * 14, Math.random() * 100);
+      const sp = (15 + 45 * Math.random()) * k;
+      const [px, py] = at(0.9, 1);
       this.add({
         kind: 'debris',
         x: px,
@@ -161,8 +173,8 @@ export class Particles {
         life: 4 + 3 * Math.random(),
         rot: Math.random() * TAU,
         spin: (Math.random() - 0.5) * 12,
-        w: 1.5 + 3.5 * Math.random(),
-        h: 0.8 + 1.8 * Math.random(),
+        w: (1.5 + 3.5 * Math.random()) * k,
+        h: (0.8 + 1.8 * Math.random()) * k,
         color: DEBRIS_COLORS[Math.floor(Math.random() * DEBRIS_COLORS.length)],
         alpha: 1,
       });

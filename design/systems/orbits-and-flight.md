@@ -2,9 +2,9 @@
 
 > Rocket physics, orbits on rails, patched conics, spheres of influence.
 
-**Status:** idea  <!-- idea | draft | agreed | built -->
+**Status:** draft  <!-- idea | draft | agreed | built -->
 **Code:** <!-- where it lives in src/ once built -->
-**Last reviewed:** 2026-12-08
+**Last reviewed:** 2026-12-09
 
 ## Purpose
 <!-- What the player does and feels. Why this system exists in the game. -->
@@ -133,10 +133,23 @@ Phase B, step 5 (2026-12-09):
 - **Ghosts** (`src/physics/ghosts.ts`): where a moon will be when the path gets near it. With an encounter, a faint copy of the moon and its sphere at the moment of entry. Without one, when a patch passes within `ghost_near_orbit` × the moon's sphere radius of the moon's orbital path (`../data/map.csv`), the copy shows where the moon will be as the ship crosses, with "Moon: miss 30 km, 4 min early". Early means burn later (or slower); late means burn sooner.
 - **The first Moon trip** is checked by a test: from a 3.6 km orbit, burn prograde a little before the Hohmann departure point until the map shows an encounter (about 10 s at full thrust), coast about half an hour into the Moon's sphere, burn retrograde at the Moon periapsis until captured, and still be in orbit a day later.
 
+Phase D, step 9 (2026-12-09):
+
+- **A vessel's numbers come from its parts** (`src/vessel/assembly.ts`, `Assembly`; decision 0012): mass, centre of mass, inertia, height and width, drag area, thrust and the points that can touch the ground are summed from the parts and recomputed as fuel burns. The physics (`Rocket` in `src/physics/rocket.ts`) keeps its outside (`step`, `jump`, `standAt`, events) and reads these instead of fixed constants. When fuel drains, the parts stay where they are and the centre of mass, which the physics follows, moves among them.
+- **Fuel and engines** work as in `rocket-parts.md` ("How the numbers work"). Engines in stage 0 are lit at rollout, so full throttle on the pad lifts off. When the lit engines' fuel groups run dry, the thrust stops, a **flameout** event shows "OUT OF FUEL", and a coasting vessel goes on rails even with the throttle up.
+- **Infinite fuel and power:** `INFINITE_FUEL_AND_POWER` in `src/config.ts` (off), per vessel (`Rocket.infiniteFuel`), and `debug.infiniteFuel()`. The creative settings menu comes in step 18.
+- **Air drag** grows with the vessel's drag area per kilogram: a = drag strength × air density × speed² × (area ÷ mass) ÷ the prototype's (area ÷ mass), so the body's terminal speed in `../data/atmospheres.csv` is the full prototype's, and an empty stage falls faster. Drag ignores which way the vessel faces, for now.
+- **Crash speeds per part:** a vessel is destroyed when any point touching the ground hits faster than its own part's crash speed (engine bells 4 m/s, tanks 8 m/s, legs 12 m/s), or when it lies on its side. Parts breaking off one at a time comes in step 12. Standing still needs points down on both sides of the centre of mass. A wreck lies where it fell and turns with the ground.
+- **The prototype rebuilt from parts:** about 91 t, thrust-to-weight 1.41, Δv 845 m/s at sea level and 1,014 m/s in vacuum. Flown well it reaches orbit in about a minute with about 15% of its fuel (320 m/s) left: enough to reach the Moon's sphere of influence, not enough to land there and come back. Δv to orbit: about 660 m/s east, 760 m/s west (checked by tests).
+- **Readouts:** a fuel panel above the throttle shows the fuel the lit engines can reach (share of the vessel's full load) and the Δv it gives at the current air density (∞ with infinite fuel).
+
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->
+- *Built (step 9):* the fuel panel (FUEL %, bar, ΔV) sits above the throttle bar on the right, out of the thumbs' way. It turns amber below 15% and red when empty.
 
 ## Edge cases and failure modes
+- **Throttle up with no fuel:** no thrust; the vessel counts as coasting, so warp and skip work.
+- **Fuel running out mid-step:** the last step gives only the share of thrust the remaining fuel pays for, so the fuel used is exact.
 
 ## Open questions
 <!-- Also add blocking ones to ../open-questions.md. -->

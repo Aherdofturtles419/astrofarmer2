@@ -32,6 +32,14 @@ export interface HudValues {
   periapsis: number | null;
 }
 
+/** What the fuel panel shows. */
+export interface FuelValues {
+  /** Fuel the lit engines can reach, as a share of what the vessel holds when full (0..1). */
+  share: number;
+  /** Speed change that fuel gives (m/s), or Infinity with infinite fuel. */
+  deltaV: number;
+}
+
 /** What the time bar shows. */
 export interface TimeBarValues {
   /** Universe time as text, e.g. "T+ 0:12:34". */
@@ -62,6 +70,12 @@ export class Hud {
   private readonly throttleLabel = byId('throttle-label');
   private readonly throttleEl = byId('throttle');
   private readonly mapButton = byId('b-map');
+  private readonly fuel = {
+    pct: byId('fuel-pct'),
+    fill: byId('fuel-fill'),
+    dv: byId('fuel-dv'),
+  };
+  private lastFuel = -1;
   private readonly time = {
     label: byId('time-label'),
     warp: byId('warp-label'),
@@ -86,6 +100,19 @@ export class Hud {
     this.set(this.fields.hs, formatSpeed(v.horizontal));
     this.set(this.fields.ap, v.apoapsis === null ? '—' : formatDistance(v.apoapsis));
     this.set(this.fields.pe, v.periapsis === null ? '—' : formatDistance(v.periapsis));
+  }
+
+  setFuel(v: FuelValues): void {
+    const infinite = !Number.isFinite(v.deltaV);
+    this.set(this.fuel.pct, infinite ? '∞' : `${Math.round(v.share * 100)}%`);
+    this.set(this.fuel.dv, infinite ? '∞' : `${Math.round(v.deltaV).toLocaleString('en-US')} m/s`);
+    const w = Math.round((infinite ? 1 : v.share) * 1000);
+    if (w !== this.lastFuel) {
+      this.lastFuel = w;
+      this.fuel.fill.style.width = `${w / 10}%`;
+      const cls = infinite ? '' : v.share <= 0.0005 ? 'empty' : v.share < 0.15 ? 'low' : '';
+      if (this.fuel.fill.className !== cls) this.fuel.fill.className = cls;
+    }
   }
 
   setStatus(text: string, kind: '' | 'good' | 'warn' | 'bad'): void {

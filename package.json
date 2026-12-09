@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "check": "tsc --noEmit",
     "test": "vitest run",
-    "shots": "node scripts/shots.mjs"
+    "shots": "node scripts/shots.mjs",
+    "parts": "node scripts/parts-table.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.65.2",

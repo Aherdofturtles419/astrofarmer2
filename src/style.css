@@ -267,6 +267,58 @@ button {
 }
 
 /* ---- Throttle ---- */
+/* ---- Fuel and delta-v, above the throttle bar ---- */
+#fuel {
+  position: absolute;
+  right: 8px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 256px);
+  width: 92px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(5, 9, 22, 0.55);
+  pointer-events: none;
+}
+
+#fuel .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+#fuel .k {
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: #8fb0d6;
+}
+
+#fuel .v {
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+#fuel-bar {
+  height: 5px;
+  margin: 3px 0 4px;
+  border-radius: 3px;
+  background: rgba(143, 176, 214, 0.25);
+  overflow: hidden;
+}
+
+#fuel-fill {
+  height: 100%;
+  width: 100%;
+  background: #7dffb0;
+}
+
+#fuel-fill.low {
+  background: #ffd166;
+}
+
+#fuel-fill.empty {
+  background: #ff7b6b;
+}
+
 #throttle {
   position: absolute;
   right: 14px;

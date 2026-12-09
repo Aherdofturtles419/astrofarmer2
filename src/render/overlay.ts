@@ -1,4 +1,3 @@
-import { ROCKET_HEIGHT } from '../config';
 import { TAU } from '../math/util';
 import type { RocketView } from './rocketView';
 import type { Patch, Trajectory } from '../physics/trajectory';
@@ -138,7 +137,7 @@ export function drawMarkers(ctx: Ctx, cam: Camera, traj: Patch, first = true): v
 
 /** When the rocket is too small to see, mark it with an arrow pointing where its nose points. */
 export function drawRocketMarker(ctx: Ctx, cam: Camera, rocket: RocketView): void {
-  if (ROCKET_HEIGHT * cam.zoom > 18 || rocket.crashed) return;
+  if (rocket.height * cam.zoom > 18 || rocket.crashed) return;
   const [x, y] = cam.toScreen(rocket.x, rocket.y);
   const rel = rocket.angle - cam.up;
   cam.applyScreen(ctx);

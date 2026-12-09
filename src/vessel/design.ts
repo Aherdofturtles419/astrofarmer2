@@ -1,0 +1,133 @@
+// Rocket designs: which parts, how they attach, and which stage each one fires in
+// (design/systems/vehicle-assembly.md). Browser-free.
+//
+// A design is a tree, like the editor builds it: the first part is the root, and every other
+// part hangs off one already placed: below or above it (stack), or on its left or right side.
+// Coordinates of a laid-out design: a = metres to the right of the main axis, b = metres up
+// from the design's lowest point.
+
+import { part, type PartDef } from './parts';
+
+export type AttachAt = 'below' | 'above' | 'left' | 'right';
+
+export interface DesignPart {
+  /** Part id from design/data/parts.csv. */
+  part: string;
+  /** Index (in the design's list) of the part this one attaches to. Left out for the root. */
+  parent?: number;
+  at?: AttachAt;
+  /**
+   * Side parts: where the part's bottom sits along its parent, as a fraction of the parent's
+   * length from its bottom (0 = level with the parent's bottom, may be negative to hang below).
+   */
+  along?: number;
+  /**
+   * The stage this part acts in: engines light, decouplers fire, parachutes open. Stage 0 is
+   * lit at rollout (the launch engines); the STAGE button fires 1, then 2, and so on.
+   */
+  stage?: number;
+}
+
+export interface RocketDesign {
+  name: string;
+  parts: DesignPart[];
+}
+
+/** One part of a laid-out design. */
+export interface PlacedPart {
+  /** Index in the design's part list. */
+  index: number;
+  def: PartDef;
+  /** Index of the part it attaches to, or −1 for the root. */
+  parent: number;
+  at: AttachAt | null;
+  /** −1 / +1 for parts on a left / right side, 0 for parts on the main axis or a booster's axis. */
+  side: -1 | 0 | 1;
+  /** Stack parts: the axis it sits on. Side parts: where it is attached (the parent's surface). */
+  a: number;
+  /** Bottom and top (m up from the design's lowest point). */
+  b0: number;
+  b1: number;
+  /** Left and right edges (m). */
+  a0: number;
+  a1: number;
+  stage: number;
+}
+
+/** Radius of a stack part at a height `t` (0 bottom … 1 top) along it. */
+export function radiusAt(def: PartDef, t: number): number {
+  return (def.diameterBottom + (def.diameterTop - def.diameterBottom) * t) / 2;
+}
+
+/** Place every part of a design. Throws if a part attaches to one that isn't placed before it. */
+export function layout(design: RocketDesign): PlacedPart[] {
+  const placed: PlacedPart[] = [];
+  design.parts.forEach((d, index) => {
+    const def = part(d.part);
+    const stage = d.stage ?? 0;
+    if (d.parent === undefined) {
+      placed.push(box({ index, def, parent: -1, at: null, side: 0, a: 0, b0: 0, b1: def.length, a0: 0, a1: 0, stage }));
+      return;
+    }
+    const p = placed[d.parent];
+    if (!p) throw new Error(`${design.name}: part ${index} attaches to part ${d.parent}, which comes later`);
+    const at = d.at ?? 'below';
+    if (at === 'below' || at === 'above') {
+      const b0 = at === 'below' ? p.b0 - def.length : p.b1;
+      placed.push(box({ index, def, parent: d.parent, at, side: 0, a: p.a, b0, b1: b0 + def.length, a0: 0, a1: 0, stage }));
+      return;
+    }
+    const s = at === 'left' ? -1 : 1;
+    const along = d.along ?? 0;
+    if (def.stack) {
+      // A stack part on the side of a side decoupler: a booster, centred on the decoupler.
+      const r = Math.max(def.diameterBottom, def.diameterTop) / 2;
+      const outer = p.side === 0 ? p.a + s * Math.max(p.a1 - p.a, p.a - p.a0) : s > 0 ? p.a1 : p.a0;
+      const mid = (p.b0 + p.b1) / 2;
+      const b0 = mid - def.length / 2 + along * def.length;
+      placed.push(box({ index, def, parent: d.parent, at, side: 0, a: outer + s * r, b0, b1: b0 + def.length, a0: 0, a1: 0, stage }));
+      return;
+    }
+    const b0 = p.b0 + along * (p.b1 - p.b0);
+    const t = Math.min(1, Math.max(0, (b0 + def.length / 2 - p.b0) / (p.b1 - p.b0)));
+    const a = p.a + s * radiusAt(p.def, t);
+    placed.push(box({ index, def, parent: d.parent, at, side: s, a, b0, b1: b0 + def.length, a0: 0, a1: 0, stage }));
+  });
+  // Put the lowest point at b = 0.
+  const low = Math.min(...placed.map((p) => p.b0));
+  for (const p of placed) {
+    p.b0 -= low;
+    p.b1 -= low;
+  }
+  return placed;
+}
+
+/** Fill in a part's left and right edges. */
+function box(p: PlacedPart): PlacedPart {
+  if (p.def.stack) {
+    const r = Math.max(p.def.diameterBottom, p.def.diameterTop) / 2;
+    p.a0 = p.a - r;
+    p.a1 = p.a + r;
+  } else {
+    p.a0 = p.side < 0 ? p.a - p.def.reach : p.a;
+    p.a1 = p.side < 0 ? p.a : p.a + p.def.reach;
+  }
+  return p;
+}
+
+/**
+ * The prototype rocket rebuilt from parts (milestone 1 step 9): the reference design of
+ * design/systems/rocket-parts.md. A capsule on two long medium tanks and a medium launch
+ * engine, with fins: enough for orbit, not for the Moon.
+ */
+export const PROTOTYPE: RocketDesign = {
+  name: 'Prototype',
+  parts: [
+    { part: 'capsule' },
+    { part: 'tank_medium_long', parent: 0, at: 'below' },
+    { part: 'tank_medium_long', parent: 1, at: 'below' },
+    { part: 'engine_launch_medium', parent: 2, at: 'below', stage: 0 },
+    { part: 'fins', parent: 2, at: 'left', along: -0.05 },
+    { part: 'fins', parent: 2, at: 'right', along: -0.05 },
+  ],
+};

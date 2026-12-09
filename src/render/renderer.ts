@@ -183,7 +183,7 @@ export class Renderer {
         this.ground.drawTrees(w, cam, false);
         this.ground.drawBushes(w, cam);
         this.ground.drawGrass(w, cam);
-        this.site.draw(w, cam, f.time, f.liftoffAge);
+        this.site.draw(w, cam, f.time, f.liftoffAge, { height: f.rocket.height, radius: f.rocket.parts.stackRadius });
         this.weather.drawClouds(w, cam, f.time);
       } else if (f.body.terrain instanceof MoonTerrain) {
         this.moonGround ??= new MoonGroundView(f.body.terrain);

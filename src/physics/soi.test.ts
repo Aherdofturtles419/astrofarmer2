@@ -19,8 +19,13 @@ function coasting(body = earth, state = moonTransfer(earth, moon, 0, LEO, 25000)
   r.touching = false;
   r.landed = false;
   r.spin = 0;
+  // These tests follow the path, not the fuel: the prototype design can't reach the Moon on its own tanks.
+  r.infiniteFuel = true;
   return r;
 }
+
+/** Throttle that holds the vessel's weight on `body`'s surface right now. */
+const hover = (r: Rocket): number => r.body.mu / r.radius ** 2 / (r.parts.maxThrust / r.parts.mass);
 
 /** Step the physics from universe time t0 for `seconds`, as the game does at 1×. Returns the end time. */
 function run(r: Rocket, t0: number, seconds: number, each?: (r: Rocket, t: number) => void): number {
@@ -124,8 +129,8 @@ describe('on the Moon', () => {
     expect(r.landed).toBe(true);
     expect(r.crashed).toBe(false);
     expect(r.body).toBe(moon);
-    // The same rocket is about 12 times its weight here.
-    r.throttle = 0.3;
+    // The same rocket is about 8 times its weight here.
+    r.throttle = 0.5;
     run(r, 5, 3);
     expect(r.landed).toBe(false);
     expect(r.altitude - start).toBeGreaterThan(10);
@@ -145,7 +150,7 @@ describe('on the Moon', () => {
 // How far before the Hohmann departure point to burn (rad): the ship gets there before the Moon.
 const LEAD = 0.1;
 
-describe('the first Moon trip (prototype rocket, unlimited fuel)', () => {
+describe('the first Moon trip (prototype design, unlimited fuel)', () => {
   it('burns from low orbit until the map shows an encounter, coasts there and gets captured', () => {
     // Circling Earth in low orbit, clockwise, a little before the departure point.
     const depart = Math.atan2(moonTransfer(earth, moon, 0, LEO).y, moonTransfer(earth, moon, 0, LEO).x);
@@ -220,13 +225,13 @@ describe('landing in a mare', () => {
     r.standAt(moon, s, 0);
     const ground = r.altitude;
     // A short hop, nose kept straight up (as a player holding it level would), then a slow descent.
-    r.throttle = 0.2;
+    r.throttle = 2.4 * hover(r);
     let t = run(r, 0, 2, (rk) => (rk.angle = rk.localUp));
     expect(r.landed).toBe(false);
     let top = 0;
     for (let i = 0; i < 4000 && !(r.landed && i > 40) && !r.crashed; i++) {
       const down = -(r.x * r.vx + r.y * r.vy) / r.radius;
-      r.throttle = down > 1.5 ? 0.11 : 0.06;
+      r.throttle = (down > 1.5 ? 1.3 : 0.72) * hover(r);
       t = run(r, t, 0.05, (rk) => (rk.angle = rk.localUp));
       top = Math.max(top, r.altitude - ground);
     }

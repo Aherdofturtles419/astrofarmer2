@@ -1,4 +1,4 @@
-import { CIRCUMFERENCE, MAX_PATCHES, PAD_S, PHYSICS_DT, RESET_DELAY, ROCKET_COM, WORLD_SEED } from './config';
+import { CIRCUMFERENCE, MAX_PATCHES, PAD_S, PHYSICS_DT, RESET_DELAY, WORLD_SEED } from './config';
 import { clamp, mix, smoothstep, wrapAngle, wrapDelta } from './math/util';
 import { orbitFromState, type StateVec } from './physics/orbit';
 import { Rocket } from './physics/rocket';
@@ -20,10 +20,19 @@ import { buildHomeSystem, type HomeSystem } from './world/home';
 import type { Planet } from './world/planet';
 import type { Body } from './world/system';
 import { Vegetation } from './world/vegetation';
-/** On the pad the view slides towards the VAB by this fraction of the screen width, so both buildings are on screen. */
-const PAD_VIEW_SHIFT = -0.25;
-/** Metres of world shown top to bottom while near the ground (before the player zooms). */
-const GROUND_VIEW_HEIGHT = 1200;
+import { PROTOTYPE } from './vessel/design';
+/**
+ * On the pad the view slides this fraction of the screen width (negative: towards the VAB, to
+ * the west), so the rocket stands a little right of the middle, clear of the fuel panel.
+ */
+const PAD_VIEW_SHIFT = -0.06;
+/**
+ * Near the ground the screen shows this many times the vessel's height top to bottom (before the
+ * player zooms), so any vessel is drawn about the same size at launch; but never less than
+ * GROUND_VIEW_MIN metres.
+ */
+const GROUND_VIEW_PER_HEIGHT = 11;
+const GROUND_VIEW_MIN = 120;
 /**
  * At most this many physics steps per frame (enough for 4× physics warp at 15 frames per
  * second); if the computer falls further behind, the game slows down instead.
@@ -266,6 +275,8 @@ export class Game {
   }
 
   reset(): void {
+    // A fresh build of the design, tanks full (the editor comes in step 15).
+    this.rocket.rebuild(PROTOTYPE);
     this.rocket.placeOnPad(this.home.earth, this.time);
     this.particles.clear();
     this.controls.throttle = 0;
@@ -407,6 +418,8 @@ export class Game {
       } else if (e.type === 'touchdown') {
         this.orbitAnnounced = false;
         this.hud.showMessage(`TOUCHDOWN\n${e.speed.toFixed(1)} m/s`, 'good', 2.5);
+      } else if (e.type === 'flameout') {
+        this.hud.showMessage('OUT OF FUEL', 'bad', 2.5);
       } else if (e.type === 'soi') {
         // The drawing frame moves to the new body: the smoke left behind would jump with it.
         this.particles.clear();
@@ -465,6 +478,12 @@ export class Game {
       this.hud.showMessage('ORBIT ACHIEVED', 'good', 3);
     }
     this.hud.setThrottle(r.crashed ? 0 : this.controls.throttle);
+    const parts = r.parts;
+    const capacity = parts.fuelCapacity;
+    this.hud.setFuel({
+      share: capacity > 0 ? parts.reachableFuel / capacity : 0,
+      deltaV: r.infiniteFuel ? Infinity : r.crashed ? 0 : parts.deltaV(v.air),
+    });
     const clock = this.clock;
     this.hud.setTime({
       clock: formatUniverseTime(clock.time),
@@ -484,11 +503,13 @@ export class Game {
     const onEarth = body === this.home.earth;
     const s = Math.atan2(r.x, r.y) * R;
     // Height of the rocket's base above the ground below it.
-    const clearance = r.radius - (R + body.terrain.groundHeight(s)) - ROCKET_COM;
+    const parts = r.parts;
+    const clearance = r.radius - (R + body.terrain.groundHeight(s)) - (parts.comB - parts.bottom);
 
     // Zoom out smoothly as the rocket climbs (the smoothing is done on the logarithm, so it feels even).
     const k = 1 - Math.exp(-dt * 2.5);
-    const autoZoom = cam.height / (GROUND_VIEW_HEIGHT + 2.2 * Math.max(0, r.altitude - 150));
+    const ground = Math.max(GROUND_VIEW_MIN, GROUND_VIEW_PER_HEIGHT * parts.height);
+    const autoZoom = cam.height / (ground + 2.2 * Math.max(0, clearance - 0.8 * ground));
     this.followZoomLog += (Math.log(autoZoom) - this.followZoomLog) * k;
     const followZoom = Math.exp(this.followZoomLog) * this.userZoom;
 
@@ -649,7 +670,7 @@ export class Game {
       r.placeOnPad(earth, this.time);
       const turn = this.turn;
       const R = earth.radius;
-      const radius = R + this.planet.groundHeight(s) + ROCKET_COM + 120;
+      const radius = R + this.planet.groundHeight(s) + r.parts.comB + 120;
       const phi = s / R;
       [r.x, r.y] = fromSurface(radius * Math.sin(phi), radius * Math.cos(phi), turn);
       // Falling at 30 m/s, and moving along with the turning ground and air.
@@ -675,6 +696,10 @@ export class Game {
       this.snapCamera();
     },
     map: (on = true): void => this.setMap(on),
+    /** Creative mode's infinite fuel and power switch (off by default). */
+    infiniteFuel: (on = true): void => {
+      this.rocket.infiniteFuel = on;
+    },
     /** Centre the map on a body ('sun', 'earth', 'moon'), or on the rocket (null). */
     focus: (bodyId: string | null): void => {
       this.mapFocus = bodyId ? this.home.system.get(bodyId) : null;

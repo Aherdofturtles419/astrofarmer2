@@ -85,6 +85,14 @@ await shot('ascent', () => {
   g.controls.held.clear();
   g.draw();
 });
+await shot('flameout', () => {
+  // Straight up at full throttle until the tanks run dry (about 41 s), then a moment of coasting.
+  const d = window.__game.debug;
+  const g = window.__game.game;
+  d.setThrottle(1);
+  for (let i = 0; i < 60 * 45 && g.rocket.parts.reachableFuel > 0; i++) g.update(1 / 60);
+  d.advance(1.5);
+});
 await shot('orbit', () => {
   window.__game.debug.orbit();
   window.__game.debug.advance(1.5);
@@ -198,11 +206,12 @@ const extra = () =>
 if (!only.length || only.includes('controls')) {
   await page.evaluate(() => window.__game.game.reset());
   const start = await extra();
+  const onPad = (await state()).altitude;
   await page.keyboard.press('KeyZ');
   await page.waitForTimeout(2500);
   const climbing = await state();
-  // Thrust is twice the weight, so the rocket climbs at 7 m/s²: about 20 m in the first 2.5 s.
-  if (climbing.altitude < 62) problems.push(`Z (full throttle) did not lift off: altitude ${climbing.altitude.toFixed(1)}`);
+  // Thrust is about 1.4 times the weight, so the rocket climbs at about 3 m/s²: some 9 m in the first 2.5 s.
+  if (climbing.altitude < onPad + 4) problems.push(`Z (full throttle) did not lift off: altitude ${onPad.toFixed(1)} -> ${climbing.altitude.toFixed(1)}`);
   await page.keyboard.down('KeyD');
   await page.waitForTimeout(700);
   await page.keyboard.up('KeyD');

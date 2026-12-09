@@ -57,7 +57,7 @@ The order follows dependencies: the world's scale and clock first, because every
 
 ## Phase D: vessels made of parts
 
-- [ ] **9. Parts and fuel.**
+- [x] **9. Parts and fuel.** *Done 2026-12-09 (`src/vessel/`; parts copied from the CSV by `npm run parts`): parts kept at their real sizes (the developer's choice), so the prototype is now a 17.5 m capsule-tanks-engine design with thrust-to-weight 1.4 and about 1,000 m/s of Δv; it reaches orbit with about 320 m/s left, short of a Moon landing. The camera's ground view and the launch tower follow the vessel's size.*
   Part definitions from `data/parts.csv`. A vessel's mass, centre of mass and inertia come from its parts and change as fuel drains. Engines with thrust and exhaust speed. The prototype rocket rebuilt as a fixed design made of parts. Infinite fuel and power switch. Fuel and Δv readouts.
   *Try it:* run out of fuel; see that orbit is reachable but the Moon isn't, without staging.
 
