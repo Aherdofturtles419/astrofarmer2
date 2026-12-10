@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>AstroFarmer robot concepts</title>
+<style>
+  body { margin: 0; background: #070b18; color: #dfe6f3; font: 14px/1.35 system-ui, sans-serif; }
+  h1 { font-size: 22px; margin: 18px 24px 2px; font-weight: 600; }
+  p.sub { margin: 0 24px 14px; color: #8f9bb3; }
+  #grid { display: grid; grid-template-columns: repeat(4, 300px); gap: 14px; padding: 0 24px 24px; }
+  .card { background: #0f1528; border: 1px solid #1d2742; border-radius: 10px; overflow: hidden; }
+  .card canvas { display: block; }
+  .card .t { padding: 8px 12px 10px; }
+  .card b { font-size: 15px; }
+  .card .n { color: #8f9bb3; font-size: 12.5px; }
+</style></head>
+<body>
+<h1>Robot crew — 10 concept designs</h1>
+<p class="sub">Drawn with the astronaut's shapes, palette and lighting (light from the right). Each card: the design large, and bottom-right at roughly in-game size. Card 0 is today's astronaut for comparison.</p>
+<div id="grid"></div>
+<script>
+// ---- the same tiny toolkit the game uses (y runs up, metres) ----
+let ctx, SIDE = 1;
+const rgb = (c, k) => `rgb(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0})`;
+// Same rule as rocketDraw's shader: brighter toward the lit side, a little darker at the edges.
+const sh = (c, u = 0, k = 1) => rgb(c, k * Math.max(0.15, 1 + 0.6 * u * SIDE) * (1 - 0.12 * u * u));
+const rect = (a0, b0, a1, b1, c) => { ctx.fillStyle = c; ctx.fillRect(a0, b0, a1 - a0, b1 - b0); };
+const poly = (p, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.closePath(); ctx.fill(); };
+const disc = (a, b, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(a, b, r, 0, 7); ctx.fill(); };
+const ell = (a, b, rx, ry, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(a, b, rx, ry, 0, 0, 7); ctx.fill(); };
+const line = (p, c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.stroke(); };
+const rrect = (a0, b0, a1, b1, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(a0, b0, a1 - a0, b1 - b0, r); ctx.fill(); };
+// A box shaded in five strips, like the game's cylinders, so bodies read as rounded.
+const box = (a0, b0, a1, b1, c, r = 0) => { const w = a1 - a0; for (let i = 0; i < 5; i++) { const u = (((i + 0.5) / 5) * 2 - 1) * 0.55; const x0 = a0 + (w * i) / 5, x1 = a0 + (w * (i + 1)) / 5 + (i < 4 ? 0.02 * w : 0); if (r && (i === 0 || i === 4)) { ctx.save(); ctx.beginPath(); ctx.roundRect(a0, b0, w, b1 - b0, r); ctx.clip(); rect(x0, b0, x1, b1, sh(c, u)); ctx.restore(); } else rect(x0, b0, x1, b1, sh(c, u)); } };
+
+const SUIT = [236, 236, 233], SUIT_DARK = [196, 198, 200], VISOR = [26, 30, 44], PACK = [176, 180, 186], BOOT = [80, 82, 88];
+const RUST = [214, 160, 92], GLASS = [150, 200, 235];
+const hex = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const glint = (a, b, a2, b2) => line([a, b, a2, b2], 'rgba(220,235,255,0.55)', 0.04);
+// A forward-facing camera eye: housing, dark lens, glow.
+const eye = (a, b, r, accent, glow = '#9fe3ff') => { disc(a, b, r, sh(SUIT_DARK, 0.3)); disc(a + r * 0.18, b, r * 0.72, sh(VISOR, 0.5, 1.4)); disc(a + r * 0.32, b + r * 0.12, r * 0.22, glow); };
+// A tread: rounded loop, dark rubber, wheels, plates.
+const tread = (a0, a1, b0, h) => { rrect(a0, b0, a1, b0 + h, h / 2, sh(BOOT, 0, 0.9)); for (let x = a0 + h / 2; x <= a1 - h / 2 + 1e-6; x += (a1 - a0 - h) / 2) { disc(x, b0 + h / 2, h * 0.32, sh(PACK, 0.2)); disc(x, b0 + h / 2, h * 0.1, sh(BOOT)); } for (let x = a0 + 0.05; x < a1 - 0.05; x += 0.09) rect(x, b0, x + 0.04, b0 + 0.035, sh(BOOT, 0, 0.6)); };
+
+// ---- the designs (feet at y = 0, facing right) ----
+const designs = [
+  { name: '0 · Astronaut (today)', note: 'For comparison: 1.8 m, white suit, dark visor, accent stripe.', h: 1.9, accent: '#e8743b', draw(A) {
+    line([0, 0.9, -0.2, 0.48, -0.25, 0.02], sh(SUIT_DARK, -0.2), 0.28); disc(-0.21, 0.02, 0.15, sh(BOOT));
+    line([0, 1.4, -0.05, 1.08, 0.05, 0.8], sh(SUIT_DARK, -0.2), 0.19);
+    rect(-0.52, 0.98, -0.2, 1.56, sh(PACK, -0.6)); rect(-0.52, 1.5, -0.2, 1.56, sh(BOOT, -0.6));
+    poly([-0.27, 0.84, 0.27, 0.84, 0.3, 1.5, -0.28, 1.5], sh(SUIT, 0.1)); rect(-0.275, 1.12, 0.285, 1.22, sh(A, 0.1)); rect(-0.27, 0.84, 0.27, 0.92, sh(SUIT_DARK));
+    line([0, 0.9, 0.2, 0.48, 0.25, 0.02], sh(SUIT, 0.3), 0.28); disc(0.29, 0.02, 0.15, sh(BOOT, 0.3));
+    line([0, 1.4, 0.08, 1.1, 0.2, 0.85], sh(SUIT, 0.4), 0.19);
+    disc(0.02, 1.6, 0.3, sh(SUIT, 0.2)); poly([0.04, 1.46, 0.29, 1.5, 0.32, 1.7, 0.08, 1.8], sh(VISOR, 0.5, 1.4)); glint(0.14, 1.7, 0.25, 1.66);
+  } },
+  { name: '1 · Trundle', note: 'Boxy treaded worker. Binocular eyes on a neck, folding claw arm. The everyman.', h: 1.6, accent: '#e8743b', draw(A) {
+    tread(-0.55, 0.55, 0, 0.36);
+    box(-0.45, 0.36, 0.45, 1.06, SUIT, 0.04); rect(-0.45, 0.62, 0.45, 0.72, sh(A, 0.1)); rect(-0.45, 0.36, 0.45, 0.42, sh(SUIT_DARK));
+    rect(-0.05, 1.06, 0.05, 1.22, sh(BOOT, 0.2)); rrect(-0.22, 1.18, 0.3, 1.46, 0.1, sh(SUIT, 0.2));
+    eye(0.22, 1.32, 0.13, A); eye(0.08, 1.33, 0.12, A); glint(0.25, 1.4, 0.3, 1.37);
+    line([0.2, 0.86, 0.48, 0.74, 0.72, 0.86], sh(SUIT_DARK, 0.4), 0.11); line([0.72, 0.86, 0.84, 0.94], sh(BOOT, 0.4), 0.06); line([0.72, 0.86, 0.85, 0.8], sh(BOOT, 0.4), 0.06);
+  } },
+  { name: '2 · Drift', note: 'Sleek egg that hovers on a soft thruster glow. Visor band, glowing eyes, fin arms.', h: 1.9, accent: '#3fb8d9', draw(A) {
+    const g = ctx.createRadialGradient(0, 0.1, 0, 0, 0.1, 0.5); g.addColorStop(0, 'rgba(120,220,255,0.55)'); g.addColorStop(1, 'rgba(120,220,255,0)'); ctx.fillStyle = g; ctx.fillRect(-0.6, -0.2, 1.2, 0.8);
+    ell(0, 0.02, 0.32, 0.04, 'rgba(0,0,0,0.35)');
+    ctx.save(); ctx.beginPath(); ctx.ellipse(0, 0.85, 0.36, 0.6, 0, 0, 7); ctx.clip(); box(-0.36, 0.25, 0.36, 1.45, SUIT); rect(-0.4, 0.6, 0.4, 0.66, sh(A, 0.1)); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.ellipse(0.02, 1.55, 0.3, 0.26, 0, 0, 7); ctx.clip(); box(-0.3, 1.25, 0.32, 1.85, SUIT); rrect(-0.02, 1.46, 0.4, 1.68, 0.1, sh(VISOR, 0.5, 1.4)); ctx.restore();
+    ell(0.2, 1.57, 0.06, 0.035, '#8ff0ff'); ell(0.06, 1.58, 0.045, 0.03, '#5fc8e0'); glint(0.1, 1.65, 0.22, 1.64);
+    ell(0.18, 0.95, 0.08, 0.3, sh(SUIT, 0.6)); ell(0.18, 0.72, 0.06, 0.06, sh(SUIT, 0.6));
+  } },
+  { name: '3 · Mop', note: 'Knee-high cleaner on a ball wheel. One beacon antenna, a scrub-brush arm. Fussy.', h: 0.9, accent: '#d94f4f', draw(A) {
+    disc(0, 0.13, 0.13, sh(BOOT, 0.2)); disc(0.03, 0.16, 0.04, sh(PACK, 0.4));
+    box(-0.2, 0.22, 0.2, 0.6, SUIT, 0.06); rect(-0.2, 0.4, 0.2, 0.46, sh(A, 0.1));
+    disc(0.02, 0.68, 0.18, sh(SUIT, 0.2)); rrect(0.04, 0.6, 0.22, 0.76, 0.06, sh(VISOR, 0.5, 1.4)); disc(0.15, 0.68, 0.035, '#ffd36b');
+    line([-0.04, 0.84, -0.08, 1.02], sh(BOOT, 0), 0.02); disc(-0.08, 1.03, 0.04, A);
+    line([0.15, 0.45, 0.35, 0.3, 0.42, 0.08], sh(SUIT_DARK, 0.4), 0.06); rrect(0.32, 0.02, 0.54, 0.1, 0.03, sh(A, 0.2)); for (let x = 0.34; x < 0.53; x += 0.04) line([x, 0.0, x, -0.02], sh(RUST, 0), 0.015);
+  } },
+  { name: '4 · Packer', note: 'Closest to the astronaut: two legs, round visor, but with a big cargo bin on its back.', h: 1.9, accent: '#e8b13b', draw(A) {
+    line([0, 0.8, -0.15, 0.42, -0.2, 0.06], sh(SUIT_DARK, -0.2), 0.3); rrect(-0.35, 0, -0.02, 0.12, 0.05, sh(BOOT));
+    box(-0.82, 0.7, -0.24, 1.6, PACK, 0.06); rect(-0.82, 1.5, -0.24, 1.6, sh(BOOT, -0.4)); rect(-0.78, 0.9, -0.28, 0.98, sh(A, -0.3));
+    box(-0.3, 0.72, 0.32, 1.5, SUIT, 0.08); rect(-0.3, 1.08, 0.32, 1.18, sh(A, 0.1)); rect(-0.3, 0.72, 0.32, 0.8, sh(SUIT_DARK));
+    line([0, 0.8, 0.18, 0.42, 0.2, 0.06], sh(SUIT, 0.3), 0.3); rrect(0.04, 0, 0.38, 0.12, 0.05, sh(BOOT, 0.3));
+    line([0.05, 1.38, 0.2, 1.08, 0.36, 0.95], sh(SUIT, 0.4), 0.17); disc(0.38, 0.94, 0.07, sh(BOOT, 0.4));
+    disc(0.04, 1.66, 0.25, sh(SUIT, 0.2)); ell(0.16, 1.66, 0.14, 0.12, sh(VISOR, 0.5, 1.4)); disc(0.2, 1.67, 0.04, '#9fe3ff'); glint(0.15, 1.74, 0.24, 1.72);
+  } },
+  { name: '5 · Stilt', note: 'Tall, thin surveyor on three legs. One big camera eye on a telescoping neck.', h: 2.3, accent: '#7bc96f', draw(A) {
+    line([0, 0.9, -0.45, 0.4, -0.55, 0], sh(SUIT_DARK, -0.3), 0.07); line([0, 0.9, 0.1, 0.45, -0.02, 0], sh(SUIT_DARK, -0.1), 0.07);
+    box(-0.22, 0.82, 0.22, 1.2, SUIT, 0.1); rect(-0.22, 0.95, 0.22, 1.01, sh(A, 0.1));
+    line([0.1, 0.9, 0.5, 0.45, 0.6, 0], sh(SUIT, 0.3), 0.07); [-0.55, -0.02, 0.6].forEach(x => rrect(x - 0.08, 0, x + 0.08, 0.04, 0.02, sh(BOOT)));
+    rect(-0.03, 1.2, 0.03, 1.8, sh(PACK, 0.3)); rect(-0.045, 1.4, 0.045, 1.46, sh(BOOT));
+    disc(0.03, 1.98, 0.22, sh(SUIT, 0.2)); disc(0.11, 1.98, 0.16, sh(SUIT_DARK, 0.3)); disc(0.15, 1.98, 0.12, sh(VISOR, 0.5, 1.4)); disc(0.19, 2.01, 0.04, '#b6ff9e'); glint(0.12, 2.06, 0.2, 2.07);
+    line([-0.1, 2.15, -0.22, 2.32], sh(BOOT), 0.02); disc(-0.22, 2.32, 0.03, A);
+  } },
+  { name: '6 · Bin', note: 'A walking crate on four stubby wheel-legs. Lid is its head; eyes peek out under it.', h: 1.3, accent: '#9a6be0', draw(A) {
+    [-0.42, -0.1].forEach(x => { line([x, 0.3, x, 0.1], sh(BOOT, -0.3), 0.08); disc(x, 0.1, 0.1, sh(BOOT, -0.3)); });
+    box(-0.55, 0.28, 0.45, 0.98, SUIT, 0.03); rect(-0.55, 0.5, 0.45, 0.58, sh(A, 0.1));
+    for (let x = -0.45; x < 0.4; x += 0.15) rect(x, 0.66, x + 0.06, 0.9, sh(SUIT_DARK, 0.1));
+    rect(-0.5, 0.98, 0.4, 1.04, sh(VISOR, 0.5, 1.3)); eye(0.3, 1.02, 0.07, A); eye(0.15, 1.02, 0.065, A);
+    poly([-0.6, 1.06, 0.5, 1.12, 0.52, 1.22, -0.58, 1.2], sh(SUIT, 0.3));
+    [0.12, 0.38].forEach(x => { line([x, 0.3, x, 0.1], sh(BOOT, 0.2), 0.08); disc(x, 0.1, 0.1, sh(BOOT, 0.2)); disc(x, 0.1, 0.04, sh(PACK, 0.3)); });
+  } },
+  { name: '7 · Rolla', note: 'Self-balancing on two big wheels. Dome head with one wide lens, tool-rack arms.', h: 1.7, accent: '#3fb8d9', draw(A) {
+    disc(-0.08, 0.32, 0.32, sh(BOOT, -0.2)); disc(0.08, 0.32, 0.32, sh(BOOT, 0.2)); disc(0.08, 0.32, 0.18, sh(SUIT_DARK, 0.3)); disc(0.08, 0.32, 0.06, sh(A, 0.3));
+    poly([-0.08, 0.4, 0.14, 0.4, 0.2, 0.85, -0.14, 0.85], sh(SUIT_DARK, 0.2));
+    box(-0.28, 0.8, 0.3, 1.32, SUIT, 0.1); rect(-0.28, 1.02, 0.3, 1.1, sh(A, 0.1));
+    ctx.save(); ctx.beginPath(); ctx.arc(0.01, 1.32, 0.3, 0, Math.PI); ctx.closePath(); ctx.clip(); box(-0.29, 1.32, 0.31, 1.62, SUIT); rrect(0.0, 1.38, 0.34, 1.54, 0.05, sh(VISOR, 0.5, 1.4)); ctx.restore();
+    ell(0.2, 1.46, 0.07, 0.04, '#9fe3ff'); glint(0.07, 1.52, 0.18, 1.52);
+    line([0.18, 1.2, 0.36, 1.0, 0.5, 1.1], sh(SUIT, 0.4), 0.09); line([0.5, 1.1, 0.6, 1.1], sh(BOOT, 0.4), 0.05); disc(0.62, 1.1, 0.04, '#ffd36b');
+  } },
+  { name: '8 · Grub', note: 'Heavy miner: long tracks, low slanted cab, a drill arm. Built for farming the rock.', h: 1.5, accent: '#e8743b', draw(A) {
+    tread(-0.8, 0.6, 0, 0.32);
+    poly([-0.72, 0.32, 0.56, 0.32, 0.56, 0.66, 0.2, 0.98, -0.72, 0.98], sh(SUIT, 0)); poly([0.2, 0.98, 0.56, 0.66, 0.56, 0.72, 0.24, 1.0], sh(SUIT, 0.6));
+    rect(-0.72, 0.32, 0.56, 0.42, sh(SUIT_DARK)); for (let x = -0.68; x < 0.5; x += 0.14) poly([x, 0.52, x + 0.07, 0.52, x + 0.0, 0.6, x - 0.07, 0.6], sh(A, 0.1));
+    poly([0.2, 0.92, 0.48, 0.68, 0.5, 0.78, 0.26, 0.96], sh(VISOR, 0.5, 1.4)); eye(0.3, 0.84, 0.05, A); eye(0.42, 0.75, 0.05, A);
+    rect(-0.6, 0.98, -0.3, 1.18, sh(PACK, -0.4)); line([-0.45, 1.18, -0.45, 1.45], sh(BOOT), 0.03); disc(-0.45, 1.46, 0.035, A);
+    line([0.3, 0.55, 0.78, 0.75, 0.95, 0.42], sh(SUIT_DARK, 0.4), 0.13); poly([0.88, 0.46, 1.02, 0.4, 1.1, 0.12], sh(PACK, 0.6)); for (let t = 0.1; t < 0.9; t += 0.25) line([0.89 + 0.2 * t, 0.45 - 0.31 * t, 0.97 + 0.12 * t, 0.42 - 0.28 * t], sh(BOOT, 0.4), 0.02);
+  } },
+  { name: '9 · Bulb', note: 'Glass dome head with a little core inside, on four spidery legs. Curious, delicate.', h: 1.6, accent: '#e05fa8', draw(A) {
+    [[-0.1, -0.6], [0.05, -0.25]].forEach(([h, f]) => line([h, 0.62, h + f * 0.6, 0.85, h + f, 0], sh(SUIT_DARK, -0.3), 0.06));
+    box(-0.32, 0.5, 0.32, 0.86, SUIT, 0.06); rect(-0.32, 0.62, 0.32, 0.68, sh(A, 0.1)); rect(-0.34, 0.86, 0.34, 0.92, sh(SUIT_DARK, 0.2));
+    [[0.0, 0.35], [0.12, 0.7]].forEach(([h, f]) => line([h, 0.62, h + f * 0.6, 0.85, h + f, 0], sh(SUIT, 0.3), 0.06));
+    ctx.globalAlpha = 0.35; disc(0, 1.2, 0.32, rgb(GLASS, 1)); ctx.globalAlpha = 1;
+    disc(0.05, 1.18, 0.13, sh(SUIT, 0.2)); disc(0.11, 1.18, 0.07, sh(VISOR, 0.5, 1.4)); disc(0.13, 1.19, 0.025, '#ffb6e0');
+    ctx.strokeStyle = 'rgba(220,235,255,0.6)'; ctx.lineWidth = 0.025; ctx.beginPath(); ctx.arc(0, 1.2, 0.32, 0.2, 1.3); ctx.stroke(); ctx.strokeStyle = 'rgba(220,235,255,0.25)'; ctx.beginPath(); ctx.arc(0, 1.2, 0.32, 0, 7); ctx.stroke();
+  } },
+  { name: '10 · Sprout', note: 'Tiny farm helper: round body, small treads, a solar leaf on its back that tilts to the sun.', h: 0.9, accent: '#7bc96f', draw(A) {
+    line([-0.15, 0.4, -0.3, 0.7], sh(BOOT, 0), 0.03); poly([-0.3, 0.7, -0.62, 0.82, -0.5, 1.02, -0.18, 0.9], sh([40, 60, 110], -0.2)); for (let t = 0.25; t < 1; t += 0.25) line([-0.3 - 0.32 * t + 0.12 * 0, 0.7 + 0.12 * t, -0.18 - 0.32 * t, 0.9 + 0.12 * t], 'rgba(160,190,255,0.5)', 0.012); line([-0.3, 0.7, -0.62, 0.82, -0.5, 1.02, -0.18, 0.9, -0.3, 0.7], sh(A, 0), 0.02);
+    tread(-0.28, 0.28, 0, 0.18);
+    disc(0, 0.42, 0.26, sh(SUIT, 0.15)); rect(-0.25, 0.32, 0.25, 0.36, sh(A, 0.1));
+    eye(0.18, 0.5, 0.085, A); eye(0.06, 0.52, 0.08, A); glint(0.2, 0.56, 0.24, 0.55);
+    line([0.18, 0.34, 0.32, 0.26, 0.38, 0.32], sh(SUIT_DARK, 0.4), 0.04);
+  } },
+];
+
+// ---- layout: one card per design ----
+const W = 300, H = 300, DPR = 2;
+const grid = document.getElementById('grid');
+for (const d of designs) {
+  const card = document.createElement('div'); card.className = 'card';
+  const cv = document.createElement('canvas'); cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  card.appendChild(cv);
+  const t = document.createElement('div'); t.className = 't'; t.innerHTML = `<b>${d.name}</b><div class="n">${d.note}</div>`; card.appendChild(t);
+  grid.appendChild(card);
+  ctx = cv.getContext('2d'); ctx.scale(DPR, DPR);
+  // Sky and ground, like a lunar surface at dusk.
+  const sky = ctx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#0a1024'); sky.addColorStop(1, '#1b2340'); ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#5c5c5a'; ctx.fillRect(0, 252, W, 48); ctx.fillStyle = '#6e6e6b'; ctx.fillRect(0, 252, W, 4);
+  // A 1 m scale tick on the left.
+  const S = 105; ctx.fillStyle = '#4a5677'; ctx.fillRect(16, 252 - S, 2, S); ctx.fillRect(12, 252 - S, 10, 2); ctx.font = '10px system-ui'; ctx.fillText('1 m', 22, 252 - S + 9);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const accent = hex(d.accent);
+  // Large view.
+  ctx.save(); ctx.translate(140, 252); ctx.scale(S, -S); SIDE = 1; d.draw(accent); ctx.restore();
+  // In-game size (about 14 px per metre, a close-ish zoom) bottom-right.
+  ctx.fillStyle = "#c9ced8"; ctx.fillText("in-game", 244, 297);
+  ctx.save(); ctx.translate(270, 284); ctx.scale(14, -14); d.draw(accent); ctx.restore();
+  ctx.lineCap = 'round';
+}
+</script>
+</body></html>
