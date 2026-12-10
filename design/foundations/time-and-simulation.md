@@ -19,11 +19,13 @@
 | Consumes | whether pause, warp and skip are allowed | from `progression` | data |
 | Consumes | scheduled events: background flight results, battery full | from `orbits-and-flight` | event |
 | Consumes | pause, warp, skip | from `ui-mobile` | event |
+| Consumes | scheduled events: a supply runs out, a colony fills up, a tier is reached | from `colonies` | event |
 | Produces | clock and event queue to save | to `persistence` | data |
 | Produces | universe time | to `star-systems` | data |
 | Produces | universe time | to `climate-and-weather` | data |
 | Produces | universe time; catch-up (advance from, to) | to `orbits-and-flight` | data |
 | Produces | universe time and warp speed | to `ui-mobile` | data |
+| Produces | universe time; catch-up (advance from, to) | to `colonies` | data |
 
 ## State
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->

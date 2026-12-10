@@ -20,6 +20,7 @@
 | Consumes | astronaut position; context buttons | from `astronaut` | data |
 | Consumes | vessel readouts, predicted paths, ghosts, maneuver nodes | from `orbits-and-flight` | data |
 | Consumes | game mode and creative settings, to show in the ☰ menu | from `progression` | data |
+| Consumes | colony population, needs and stage, to show and draw | from `colonies` | data |
 | Produces | flight controls: throttle, turn, stage, SAS, nodes; switch vessel | to `orbits-and-flight` | data |
 | Produces | walking controls | to `astronaut` | data |
 | Produces | editor input | to `vehicle-assembly` | data |

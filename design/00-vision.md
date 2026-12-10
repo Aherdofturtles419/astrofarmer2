@@ -7,7 +7,7 @@
 A 2d KSP factory simulation and automation game. 
 
 ## Player fantasy
-They get to colonize the entire galaxy. 
+They get to colonize the entire galaxy. Their robots go first, preparing world after world (the Moon, other planets, other stars, a black hole) until colonists can live there, and the growing colonies are the proof of how far they've come ([0014](decisions/0014-robots-prepare-worlds-for-colonists.md), [0015](decisions/0015-progression-through-colonies.md)).
 
 ## Pillars
 
@@ -26,7 +26,7 @@ It should run well while an insane amount of things are going on off your screen
 *Settles questions like:* "Can this system be simulated in full detail?" Only if it stays cheap at thousands of copies and over days of absence. Otherwise use a coarser model.
 
 ### 4. Do it by hand first, then automate it
-Every automated machine replaces something the player once did themselves. Progression goes from an astronaut gathering by hand to an industry spread across the galaxy.
+Every automated machine replaces something the player once did themselves. Progression goes from one robot gathering by hand to an industry spread across the galaxy.
 *Settles questions like:* "Should this be automatable from the start?" No. Automation is earned after doing the task by hand.
 
 ### 5. Industry has a price the living world pays

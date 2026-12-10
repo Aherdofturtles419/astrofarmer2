@@ -2,12 +2,13 @@
 
 > Research, unlocks, and the path from manual gathering to an interstellar industry.
 
-**Status:** idea  <!-- idea | draft | agreed | built -->
+**Status:** draft  <!-- idea | draft | agreed | built -->
 **Code:** <!-- where it lives in src/ once built -->
-**Last reviewed:** 2026-12-09
+**Last reviewed:** 2026-12-10
 
 ## Purpose
 <!-- What the player does and feels. Why this system exists in the game. -->
+In survival mode, better parts and machines are earned by settling ever farther, stranger places: the Moon, another planet, another star, a black hole ([0015](../decisions/0015-progression-through-colonies.md)). Each tier is a colony that has to be reached by rocket, built by robots and kept supplied, so the rocket game and the factory game both feed progress, and the progress stays in the world as colonies the player can see. Creative mode skips all of this.
 
 ## Consumes / Produces
 <!-- Everything that crosses into or out of this system. These lists feed ../systems-map.md. -->
@@ -16,6 +17,7 @@
 |---|---|---|---|
 | Consumes | saved game mode and creative settings | from `persistence` | data |
 | Consumes | change mode, creative settings | from `ui-mobile` | event |
+| Consumes | tier reached | from `colonies` | event |
 | Produces | game mode: free parts, editor anywhere | to `vehicle-assembly` | data |
 | Produces | creative settings: infinite fuel and power, auto-delete debris | to `orbits-and-flight` | data |
 | Produces | whether pause, warp and skip are allowed | to `time-and-simulation` | data |
@@ -46,6 +48,12 @@ Gathered from decisions made across milestone 1:
 - **A save slot can change mode** (☰ Menu), for development and testing. This will probably be revisited once survival exists, since switching would let survival progress be skipped.
 - Creative mode deliberately skips pillar 4 ("Do it by hand first, then automate it"); that pillar applies to the later survival mode.
 
+### Survival mode (draft, from 0015)
+- **Tiers come from colonies** (`colonies.md`, [`../data/colony-tiers.csv`](../data/colony-tiers.csv)). A tier unlocks when a colony at a place of that tier is stable at or above the tier's population.
+- **Unlocks are for the whole save and permanent.** A colony that later shrinks loses output, not unlocks.
+- **Unlocked does not mean free.** Every part and building costs materials to make (no money); the tier only makes the recipe available. Where it can be made depends on the factories built (`production.md`).
+- **The order is set by distance and strangeness:** each tier needs a farther flight than the last, so every tier is also a rocket and logistics challenge.
+- Pillar 4 still holds: the first colony is prepared by one robot the player controls by hand ([0014](../decisions/0014-robots-prepare-worlds-for-colonists.md)); automation comes after.
 
 ## Mobile UI
 <!-- How the player sees and controls this on a 360 px wide portrait phone screen, with thumbs. -->

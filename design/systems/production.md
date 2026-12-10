@@ -15,7 +15,7 @@
 | Direction | What | From / To | Kind (resource / data / event) |
 |---|---|---|---|
 | Consumes | | | |
-| Produces | | | |
+| Produces | supply rates from the colony's own machines (food, water, air, power) | to `colonies` | data |
 
 ## State
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->

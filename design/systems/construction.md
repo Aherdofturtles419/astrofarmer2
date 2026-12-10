@@ -15,7 +15,7 @@
 | Direction | What | From / To | Kind (resource / data / event) |
 |---|---|---|---|
 | Consumes | | | |
-| Produces | | | |
+| Produces | colony buildings finished (habitats, farms, life support) | to `colonies` | event |
 
 ## State
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->

@@ -11,6 +11,8 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Background flight | How a flying vessel nobody is watching moves: worked out at once, step by step, with its controls as they were, until it is on rails, landed or destroyed. Until universe time reaches that moment the vessel is *finishing its flight*: not drawn, and it can't be switched to. | `foundations/time-and-simulation.md` |
 | Body | Any natural object with gravity that things can orbit or land on: a star, planet or moon. Has a sphere of influence. | `systems/star-systems.md` |
 | Catch-up | Running the world from one universe time to a later one in one go: everything on rails is worked out from the time, flights are finished step by step, and the event queue is applied in time order. Runs when a save slot is opened (last save → now), after time away while open, and for time skip. | `foundations/time-and-simulation.md` |
+| Colonist | A person living in a colony. Counted, never controlled: a colony's colonists are one number, its population. | `systems/colonies.md` |
+| Colony | A place on a body where colonists live: a population, its stocks of supplies and its buildings, drawn on the surface. Robots build it; colonists arrive once it can support them. | `systems/colonies.md` |
 | Context button | The one button that offers what the astronaut can do where they are: ENTER VAB, BOARD a vessel, GET OUT. Hidden when there is nothing. | `systems/astronaut.md` |
 | Crash speed | How fast a part can hit the ground and survive (`crash_speed_ms` in `data/parts.csv`). Hit faster, it breaks off; water gives, so parts survive hitting it at twice this. | `systems/orbits-and-flight.md` |
 | Creative mode | The game mode of milestone 1: every part unlocked and free, plus time warp, time skip and pause for testing. Stored in the save. | `systems/progression.md` |
@@ -52,15 +54,18 @@ The exact meaning of each game term. Keep it alphabetical. When a doc uses one o
 | Reaction wheel | Turns a vessel using electricity, in air or in space. Built into capsules and probe cores, and a separate, stronger part. | `systems/orbits-and-flight.md` |
 | Recover | Remove a vessel from the game on purpose. In creative mode, any vessel anywhere. | `systems/vehicle-assembly.md` |
 | Regolith | The layer of fine grey dust on top of an airless body's ground (5 m on the Moon). | `systems/planets-and-terrain.md` |
+| Robot | A machine the player controls or sets to work. The player character is a robot ([0014](decisions/0014-robots-prepare-worlds-for-colonists.md)); the astronaut is replaced by one later. | `systems/astronaut.md` |
 | Rocket design | A saved plan of parts and stages, built in the editor. Launching it makes a new vessel. | `systems/vehicle-assembly.md` |
 | SAS | Holds the vessel pointing in one direction (hold, prograde or retrograde), using whatever turning force it has. Built into capsules and probe cores; needs electricity. | `systems/orbits-and-flight.md` |
 | Save slot | One saved universe, with its own name, seed and epoch. Several can exist; one is played at a time, and the others keep running in real time (catch-up runs when one is opened). Picked in the save-picker (☰). | `foundations/persistence.md` |
 | Sector | One square of the grid the galaxy is split into. Its stars are generated from the galaxy seed when first needed. | `systems/galaxy-generation.md` |
 | Sphere of influence (SOI) | The region around a body where only its gravity is used (patched conics). Radius = orbit distance × (body's μ ÷ parent's μ)^0.4. | `foundations/scale-and-units.md` |
+| Stable | A colony at its capacity with every supply coming in at least as fast as it is used. It stays as it is until the player changes it. | `systems/colonies.md` |
 | Stage list | A vessel's ordered list of stages. The Stage button fires the next one. | `systems/orbits-and-flight.md` |
 | Stage | A group of parts that fire or separate together, in the order the player sets. | `systems/orbits-and-flight.md` |
 | Star | A body at the centre of a star system. The Sun is the home star. Its sphere of influence ends at the system edge. | `systems/star-systems.md` |
 | System edge | The boundary of a star system: the star's sphere of influence. Crossing it leads to or from interstellar space. | `systems/galaxy-generation.md` |
+| Tier | A step of survival-mode progression, unlocked by a stable colony of enough colonists at a new kind of place (the Moon, another planet, another star…). Unlocks parts and machines for the whole save, permanently. | `systems/progression.md` |
 | Time skip | Creative mode only: jump universe time ahead by a chosen amount, using the same catch-up as returning after time away. | [0001](decisions/0001-no-time-warp.md) |
 | Time warp | Creative mode only: universe time runs faster than real time while the game is open. Not in normal play. | [0001](decisions/0001-no-time-warp.md) |
 | Universe time | Seconds since the save's epoch. Everything on rails is worked out from it. Real time plus an offset that only creative-mode warp, skip and pause change. | `foundations/time-and-simulation.md` |

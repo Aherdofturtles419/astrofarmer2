@@ -10,6 +10,8 @@
 <!-- What the player does and feels. Why this system exists in the game. -->
 The astronaut is the player's own person in the world: someone small standing next to big rockets and buildings. They walk to the VAB to build, walk out to the pad and climb aboard, and after a Moon landing they get out and hop around in the low gravity. That last moment is milestone 1's goal. Later the astronaut gathers resources by hand and carries an inventory (not in milestone 1).
 
+**Becoming a robot:** [0014](../decisions/0014-robots-prepare-worlds-for-colonists.md) replaces the astronaut with a robot the player controls. Milestone 1 keeps the astronaut; which robot, and whether this system is renamed, is open (concept sheet: `../../reference_material/robot_concepts/`).
+
 ## Consumes / Produces
 <!-- Everything that crosses into or out of this system. These lists feed ../systems-map.md. -->
 

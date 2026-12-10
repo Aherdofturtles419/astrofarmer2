@@ -22,6 +22,7 @@
 | Produces | the Sun's direction and eclipses | to `climate-and-weather` | data |
 | Produces | gravity; the Sun's direction | to `astronaut` | data |
 | Produces | bodies and their orbits for the map | to `ui-mobile` | data |
+| Produces | the place kind of a body (planet, moon, black hole system, pulsar system…) | to `colonies` | data |
 
 ## State
 <!-- Exactly what gets saved. Anything that can be regenerated from a seed is NOT saved. -->

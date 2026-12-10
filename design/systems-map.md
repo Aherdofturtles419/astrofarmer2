@@ -2,7 +2,7 @@
 
 How the systems connect. Built from the **Consumes / Produces** table in each system doc; when a table changes, update this diagram.
 
-**Last synced with the system docs:** 2026-12-09 (milestone 1 systems; systems still at *idea* have no flows yet)
+**Last synced with the system docs:** 2026-12-10 (milestone 1 systems, plus `colonies` and its flows; other systems still at *idea* have no flows of their own yet)
 
 ```mermaid
 flowchart LR
@@ -58,6 +58,18 @@ flowchart LR
   ui_mobile["ui-mobile"] -.->|"switch save slot, export, import"| persistence["persistence"]
   ui_mobile["ui-mobile"] -.->|"change mode, creative settings"| progression["progression"]
   progression["progression"] -->|"game mode and creative settin…"| ui_mobile["ui-mobile"]
+  persistence["persistence"] -->|"saved colonies"| colonies["colonies"]
+  time_and_simulation["time-and-simulation"] -->|"universe time; catch-up (advan…"| colonies["colonies"]
+  star_systems["star-systems"] -->|"the place kind of a body (plan…"| colonies["colonies"]
+  construction["construction"] -.->|"colony buildings finished (hab…"| colonies["colonies"]
+  production["production"] -->|"supply rates from the colony's…"| colonies["colonies"]
+  logistics["logistics"] -->|"supplies delivered (food, wate…"| colonies["colonies"]
+  colonies["colonies"] -->|"colonies to save"| persistence["persistence"]
+  colonies["colonies"] -.->|"scheduled events: a supply run…"| time_and_simulation["time-and-simulation"]
+  colonies["colonies"] -.->|"tier reached"| progression["progression"]
+  colonies["colonies"] -->|"demand for supplies at each co…"| logistics["logistics"]
+  colonies["colonies"] -->|"land used and waste made"| ecosystem["ecosystem"]
+  colonies["colonies"] -->|"colony population, needs and s…"| ui_mobile["ui-mobile"]
 ```
 
 Solid arrows are data; dotted arrows are events.
@@ -118,3 +130,15 @@ Solid arrows are data; dotted arrows are events.
 | ui-mobile | time-and-simulation | pause, warp, skip | event |
 | ui-mobile | persistence | switch save slot, export, import | event |
 | ui-mobile | progression | change mode, creative settings | event |
+| persistence | colonies | saved colonies | data |
+| time-and-simulation | colonies | universe time; catch-up (advance from, to) | data |
+| star-systems | colonies | the place kind of a body (planet, moon, black hole system, pulsar system…) | data |
+| construction | colonies | colony buildings finished (habitats, farms, life support) | event |
+| production | colonies | supply rates from the colony's own machines (food, water, air, power) | data |
+| logistics | colonies | supplies delivered (food, water, air, materials, colonists) | resource |
+| colonies | persistence | colonies to save | data |
+| colonies | time-and-simulation | scheduled events: a supply runs out, a colony fills up, a tier is reached | event |
+| colonies | progression | tier reached | event |
+| colonies | logistics | demand for supplies at each colony | data |
+| colonies | ecosystem | land used and waste made | data |
+| colonies | ui-mobile | colony population, needs and stage, to show and draw | data |

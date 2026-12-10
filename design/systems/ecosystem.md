@@ -14,7 +14,7 @@
 
 | Direction | What | From / To | Kind (resource / data / event) |
 |---|---|---|---|
-| Consumes | | | |
+| Consumes | land used and waste made | from `colonies` | data |
 | Produces | | | |
 
 ## State

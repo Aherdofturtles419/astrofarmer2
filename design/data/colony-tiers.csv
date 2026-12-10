@@ -1,0 +1,8 @@
+tier,place,example,population_needed,extra_needs,unlocks,notes
+1,the Moon,Earth's Moon,tbd,,tbd,First colony. Airless and low gravity.
+2,another planet,Mars,tbd,tbd,tbd,
+3,a farther planet,a moon of Jupiter or Saturn,tbd,tbd,tbd,Days of travel; deliveries must be automated.
+4,another star system,Alpha Centauri,tbd,tbd,tbd,First interstellar flight.
+5,a system around a black hole,tbd,tbd,tbd,tbd,Needs a reachable black hole system (galaxy-generation).
+6,a system around a pulsar,tbd,tbd,radiation shielding,tbd,Needs a reachable pulsar system (galaxy-generation).
+7,more exotic places,tbd,tbd,tbd,tbd,Not chosen yet.
